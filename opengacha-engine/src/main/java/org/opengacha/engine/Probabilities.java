@@ -29,34 +29,16 @@ public final class Probabilities {
 
     /** The odds of the next pull for a player with this pity state and target. */
     public static ProbabilityTable current(RateTable table, PityState state, @Nullable ItemId target) {
-        PullEngine.requireTargetable(table, target);
         Map<Integer, Fraction> tiers = new LinkedHashMap<>();
         for (Tier tier : table.tiers()) {
             tiers.put(tier.rarity(), Fraction.ZERO);
         }
         Map<String, Row> rows = new LinkedHashMap<>();
-
-        Deque<int[]> pending = new ArrayDeque<>();
-        pending.push(new int[0]);
-        while (!pending.isEmpty()) {
-            int[] prefix = pending.pop();
-            PathChooser chooser = new PathChooser(prefix);
-            RollResult result = Roller.roll(table, state, target, chooser).result();
-            Fraction probability = chooser.probability();
-
-            tiers.merge(result.rarity(), probability, Fraction::plus);
+        for (Transition transition : transitions(table, state, target)) {
+            RollResult result = transition.result();
+            tiers.merge(result.rarity(), transition.probability(), Fraction::plus);
             rows.computeIfAbsent(result.rarity() + "/" + result.item(), key -> new Row(result))
-                    .add(result, probability);
-
-            // Every alternative not yet taken at a choice made after the prefix is a new path.
-            for (int point = prefix.length; point < chooser.points(); point++) {
-                int[] weights = chooser.weights(point);
-                for (int option = chooser.chosen(point) + 1; option < weights.length; option++) {
-                    if (weights[option] > 0) {
-                        pending.push(chooser.prefixWith(point, option));
-                    }
-                }
-            }
+                    .add(result, transition.probability());
         }
 
         List<TierProbability> tierList = tiers.entrySet().stream()
@@ -69,6 +51,35 @@ public final class Probabilities {
                         .thenComparing(row -> row.item().value()))
                 .toList();
         return new ProbabilityTable(tierList, items);
+    }
+
+    /**
+     * Every possible outcome of the next pull, one per distinct path of choices, with the state
+     * after it. The probabilities add up to exactly 1. Used for the odds table and by the simulator's
+     * Markov chain.
+     */
+    public static List<Transition> transitions(RateTable table, PityState state, @Nullable ItemId target) {
+        PullEngine.requireTargetable(table, target);
+        List<Transition> transitions = new ArrayList<>();
+        Deque<int[]> pending = new ArrayDeque<>();
+        pending.push(new int[0]);
+        while (!pending.isEmpty()) {
+            int[] prefix = pending.pop();
+            PathChooser chooser = new PathChooser(prefix);
+            PullOutcome outcome = Roller.roll(table, state, target, chooser);
+            transitions.add(new Transition(outcome.result(), outcome.state(), chooser.probability()));
+
+            // Every alternative not yet taken at a choice made after the prefix is a new path.
+            for (int point = prefix.length; point < chooser.points(); point++) {
+                int[] weights = chooser.weights(point);
+                for (int option = chooser.chosen(point) + 1; option < weights.length; option++) {
+                    if (weights[option] > 0) {
+                        pending.push(chooser.prefixWith(point, option));
+                    }
+                }
+            }
+        }
+        return List.copyOf(transitions);
     }
 
     private static final class Row {

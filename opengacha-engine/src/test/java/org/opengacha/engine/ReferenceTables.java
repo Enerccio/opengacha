@@ -25,38 +25,38 @@ import org.opengacha.engine.table.Tier;
 import org.opengacha.engine.table.TierBase;
 import org.opengacha.engine.table.WeightedPool;
 
-/** The example tables from design.md, built in code. */
-final class ReferenceTables {
+/** The example tables from design.md, built in code. Shared with the simulator's tests. */
+public final class ReferenceTables {
 
-    static final CategoryId CHARACTER = new CategoryId("character");
-    static final CategoryId WEAPON = new CategoryId("weapon");
+    public static final CategoryId CHARACTER = new CategoryId("character");
+    public static final CategoryId WEAPON = new CategoryId("weapon");
 
-    static final Pool STANDARD_5 = pool("pool_standard_5", CHARACTER, "char_a", "char_b", "char_c", "char_d",
+    public static final Pool STANDARD_5 = pool("pool_standard_5", CHARACTER, "char_a", "char_b", "char_c", "char_d",
             "char_e", "char_f", "char_g");
-    static final Pool STANDARD_4 = new Pool(new PoolId("pool_standard_4"), List.of(
+    public static final Pool STANDARD_4 = new Pool(new PoolId("pool_standard_4"), List.of(
             PoolEntry.of(item("char_x"), CHARACTER),
             PoolEntry.of(item("char_y"), CHARACTER),
             PoolEntry.of(item("char_m"), CHARACTER),
             PoolEntry.of(item("char_n"), CHARACTER),
             PoolEntry.of(item("wpn_4a"), WEAPON),
             PoolEntry.of(item("wpn_4b"), WEAPON)));
-    static final Pool WEAPONS_3 = pool("pool_weapons_3", WEAPON, "wpn_3a", "wpn_3b", "wpn_3c", "wpn_3d", "wpn_3e");
-    static final Pool STANDARD_WEAPON_5 = pool("pool_standard_weapon_5", WEAPON, "wpn_s1", "wpn_s2", "wpn_s3",
+    public static final Pool WEAPONS_3 = pool("pool_weapons_3", WEAPON, "wpn_3a", "wpn_3b", "wpn_3c", "wpn_3d", "wpn_3e");
+    public static final Pool STANDARD_WEAPON_5 = pool("pool_standard_weapon_5", WEAPON, "wpn_s1", "wpn_s2", "wpn_s3",
             "wpn_s4", "wpn_s5");
-    static final Pool WEAPON_4 = pool("pool_weapon_4", WEAPON, "wpn_4a", "wpn_4b", "wpn_4c");
-    static final Pool STANDARD_5_FULL = pool("pool_standard_5_full", CHARACTER, "char_aria", "char_a", "char_b",
+    public static final Pool WEAPON_4 = pool("pool_weapon_4", WEAPON, "wpn_4a", "wpn_4b", "wpn_4c");
+    public static final Pool STANDARD_5_FULL = pool("pool_standard_5_full", CHARACTER, "char_aria", "char_a", "char_b",
             "char_c", "char_d", "char_e", "char_f", "char_g", "char_h");
-    static final Pool WINTER_RERUN_5 = pool("pool_winter_rerun_5", CHARACTER, "char_w1", "char_w2", "char_h");
+    public static final Pool WINTER_RERUN_5 = pool("pool_winter_rerun_5", CHARACTER, "char_w1", "char_w2", "char_h");
 
-    static final ItemId ARIA = item("char_aria");
-    static final ItemId BREN = item("char_bren");
-    static final ItemId HALBERD = item("wpn_halberd");
-    static final ItemId BOW = item("wpn_bow");
+    public static final ItemId ARIA = item("char_aria");
+    public static final ItemId BREN = item("char_bren");
+    public static final ItemId HALBERD = item("wpn_halberd");
+    public static final ItemId BOW = item("wpn_bow");
 
     private ReferenceTables() {}
 
     /** §7.1: 0.6 % with soft pity from 74 and hard pity at 90, 50/50 with a guarantee. */
-    static RateTable limitedCharacter() {
+    public static RateTable limitedCharacter() {
         return table("limited_char", Set.of(c("since_5"), c("since_4"), c("lost_5050"), c("lost_4_5050"), c("fate_points")),
                 new Tier(5, TierBase.fixed(6_000),
                         new PityRule(c("since_5"), 90, new PityCurve.Linear(74, new Ppm(60_000))),
@@ -70,7 +70,7 @@ final class ReferenceTables {
     }
 
     /** §7.2: weapon banner, hard pity 80, 75/25, the player targets one of two featured weapons. */
-    static RateTable limitedWeapon() {
+    public static RateTable limitedWeapon() {
         return table("limited_weapon", Set.of(c("w_since_5"), c("w_since_4"), c("w_lost_5"), c("w_fate")),
                 new Tier(5, TierBase.fixed(7_000),
                         new PityRule(c("w_since_5"), 80, new PityCurve.Linear(63, new Ppm(70_000))),
@@ -85,7 +85,7 @@ final class ReferenceTables {
     }
 
     /** §8.4: spark model, flat rates without pity or guarantee. */
-    static RateTable spark() {
+    public static RateTable spark() {
         return table("limited_spark", Set.of(),
                 new Tier(5, TierBase.fixed(40_000), null, Set.of(),
                         new Distribution.RateUp(new Ppm(500_000), null,
@@ -95,7 +95,7 @@ final class ReferenceTables {
     }
 
     /** §7.2: standard banner, the 5★ tier splits into characters and weapons with catch-up after 2. */
-    static RateTable standardSplit() {
+    public static RateTable standardSplit() {
         return table("standard", Set.of(c("std_since_5"), c("std_since_4"), c("std_no_char_5"), c("std_no_wpn_5")),
                 new Tier(5, TierBase.fixed(6_000),
                         new PityRule(c("std_since_5"), 90, new PityCurve.Linear(74, new Ppm(60_000))),
@@ -111,7 +111,7 @@ final class ReferenceTables {
     }
 
     /** §7.4/§7.5: two featured characters; off-rate from the standard pool (3) and a rerun pool (1). */
-    static RateTable multiFeatured() {
+    public static RateTable multiFeatured() {
         return table("limited_duo", Set.of(c("since_5"), c("since_4"), c("lost_5050"), c("lost_4_5050")),
                 new Tier(5, TierBase.fixed(6_000),
                         new PityRule(c("since_5"), 90, new PityCurve.Linear(74, new Ppm(60_000))),
@@ -126,31 +126,31 @@ final class ReferenceTables {
                 Tier.remainder(3, Distribution.uniform(WEAPONS_3)));
     }
 
-    static List<RateTable> all() {
+    public static List<RateTable> all() {
         return List.of(limitedCharacter(), limitedWeapon(), spark(), standardSplit(), multiFeatured());
     }
 
-    static RateTable table(String id, Set<CounterKey> counters, Tier... tiers) {
+    public static RateTable table(String id, Set<CounterKey> counters, Tier... tiers) {
         return new RateTable(new RateTableId(id), 1, new PityPoolId(id), counters, List.of(tiers));
     }
 
-    static Pool pool(String id, CategoryId category, String... items) {
+    public static Pool pool(String id, CategoryId category, String... items) {
         return new Pool(new PoolId(id), Arrays.stream(items).map(i -> PoolEntry.of(item(i), category)).toList());
     }
 
-    static List<FeaturedItem> featured(CategoryId category, String... items) {
+    public static List<FeaturedItem> featured(CategoryId category, String... items) {
         return Arrays.stream(items).map(i -> FeaturedItem.of(item(i), category)).toList();
     }
 
-    static ItemId item(String id) {
+    public static ItemId item(String id) {
         return new ItemId(id);
     }
 
-    static CounterKey c(String key) {
+    public static CounterKey c(String key) {
         return new CounterKey(key);
     }
 
-    static PityState state(Object... keysAndValues) {
+    public static PityState state(Object... keysAndValues) {
         PityState state = PityState.EMPTY;
         for (int i = 0; i < keysAndValues.length; i += 2) {
             state = state.with(c((String) keysAndValues[i]), (Integer) keysAndValues[i + 1]);

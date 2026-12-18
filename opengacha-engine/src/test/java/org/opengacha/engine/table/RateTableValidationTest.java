@@ -29,7 +29,7 @@ class RateTableValidationTest {
 
     @Test
     void referenceTablesAreValid() {
-        assertThatNoException().isThrownBy(org.opengacha.engine.ReferenceTablesAccess::all);
+        assertThatNoException().isThrownBy(org.opengacha.engine.ReferenceTables::all);
     }
 
     @Test

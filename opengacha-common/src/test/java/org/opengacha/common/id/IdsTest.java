@@ -21,6 +21,9 @@ class IdsTest {
         assertThat(new PityPoolId(value).value()).isEqualTo(value);
         assertThat(new RateTableId(value).value()).isEqualTo(value);
         assertThat(new CounterKey(value).toString()).isEqualTo(value);
+        assertThat(new Tag(value).value()).isEqualTo(value);
+        assertThat(new FundingSource(value).value()).isEqualTo(value);
+        assertThat(new RuleSetId(value).value()).isEqualTo(value);
     }
 
     @ParameterizedTest
@@ -34,6 +37,9 @@ class IdsTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new PityPoolId(value));
         assertThatIllegalArgumentException().isThrownBy(() -> new RateTableId(value));
         assertThatIllegalArgumentException().isThrownBy(() -> new CounterKey(value));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Tag(value));
+        assertThatIllegalArgumentException().isThrownBy(() -> new FundingSource(value));
+        assertThatIllegalArgumentException().isThrownBy(() -> new RuleSetId(value));
     }
 
     @Test
