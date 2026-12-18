@@ -40,6 +40,7 @@
         <module>opengacha-promo</module>
         <module>opengacha-shop</module>
         <module>opengacha-payments</module>
+        <module>opengacha-pricing</module>
         <module>opengacha-audit</module>
         <module>opengacha-admin</module>
 
@@ -62,6 +63,10 @@
              pass -Dtestcontainers.socket.override=/run/user/<uid>/docker.sock, or -Dtestcontainers.socket.override=
              (empty) to let Testcontainers decide. -->
         <testcontainers.socket.override>/var/run/docker.sock</testcontainers.socket.override>
+
+        <!-- spring-boot:run / test-run only apply to opengacha-server (it sets this to false),
+             so they can be started from the project root with -pl opengacha-server -am -->
+        <spring-boot.run.skip>true</spring-boot.run.skip>
 
         <!-- Plugins -->
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
@@ -94,6 +99,7 @@
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-promo</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-shop</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-payments</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-pricing</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-audit</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-admin</artifactId><version>${project.version}</version></dependency>
 
@@ -180,6 +186,12 @@
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <version>${spring-boot.version}</version>
+                    <configuration>
+                        <!-- spring-boot:test-run starts Testcontainers too -->
+                        <environmentVariables>
+                            <TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE>${testcontainers.socket.override}</TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE>
+                        </environmentVariables>
+                    </configuration>
                     <executions>
                         <execution>
                             <id>repackage</id>

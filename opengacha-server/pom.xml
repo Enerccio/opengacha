@@ -14,6 +14,10 @@
     <name>OpenGacha :: Server</name>
     <description>Application assembly: wiring, HTTP API, configuration, entry point.</description>
 
+    <properties>
+        <spring-boot.run.skip>false</spring-boot.run.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.opengacha</groupId>
@@ -58,6 +62,10 @@
         <dependency>
             <groupId>org.opengacha</groupId>
             <artifactId>opengacha-payments</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-pricing</artifactId>
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>

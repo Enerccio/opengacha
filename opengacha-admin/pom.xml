@@ -53,6 +53,10 @@
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-pricing</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
             <artifactId>opengacha-audit</artifactId>
         </dependency>
         <dependency>
