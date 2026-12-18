@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.opengacha</groupId>
+        <artifactId>opengacha-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>opengacha-server</artifactId>
+    <name>OpenGacha :: Server</name>
+    <description>Application assembly: wiring, HTTP API, configuration, entry point.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-persistence</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-account</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-catalog</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-wallet</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-inventory</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-rewards</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-shop</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-promo</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-gacha</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-payments</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-audit</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-admin</artifactId>
+        </dependency>
+
+        <!-- Spring Boot -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jooq</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Test -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-testing</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

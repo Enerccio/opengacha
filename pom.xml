@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.opengacha</groupId>
+    <artifactId>opengacha-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>OpenGacha</name>
+    <description>Server-authoritative, config-driven gacha and game economy backend.</description>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+        </license>
+    </licenses>
+
+    <modules>
+        <!-- Foundation -->
+        <module>opengacha-common</module>
+        <module>opengacha-persistence</module>
+        <module>opengacha-testing</module>
+
+        <!-- Pure gacha math: no I/O, no framework -->
+        <module>opengacha-engine</module>
+        <module>opengacha-simulator</module>
+        <module>opengacha-config</module>
+
+        <!-- Domain services -->
+        <module>opengacha-account</module>
+        <module>opengacha-catalog</module>
+        <module>opengacha-wallet</module>
+        <module>opengacha-inventory</module>
+        <module>opengacha-rewards</module>
+        <module>opengacha-gacha</module>
+        <module>opengacha-promo</module>
+        <module>opengacha-shop</module>
+        <module>opengacha-payments</module>
+        <module>opengacha-audit</module>
+        <module>opengacha-admin</module>
+
+        <!-- Assembly -->
+        <module>opengacha-server</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <maven.compiler.release>${java.version}</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- Spring Boot manages all third-party library versions (Jackson, JUnit, Testcontainers,
+             Flyway, jOOQ, PostgreSQL, HikariCP, Logback, …). Override a Boot property here only on purpose. -->
+        <spring-boot.version>4.2.1</spring-boot.version>
+
+        <!-- Docker socket path as seen by the Docker daemon, mounted into Testcontainers' Ryuk cleanup
+             container. Correct for Docker Desktop, Colima and standard Linux Docker. For rootless Docker
+             pass -Dtestcontainers.socket.override=/run/user/<uid>/docker.sock, or -Dtestcontainers.socket.override=
+             (empty) to let Testcontainers decide. -->
+        <testcontainers.socket.override>/var/run/docker.sock</testcontainers.socket.override>
+
+        <!-- Plugins -->
+        <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
+        <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+        <maven-failsafe-plugin.version>3.7.0</maven-failsafe-plugin.version>
+        <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
+        <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
+        <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
+        <maven-site-plugin.version>3.22.0</maven-site-plugin.version>
+        <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Internal modules -->
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-common</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-persistence</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-testing</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-engine</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-simulator</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-config</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-account</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-catalog</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-wallet</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-inventory</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-rewards</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-gacha</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-promo</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-shop</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-payments</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-audit</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-admin</artifactId><version>${project.version}</version></dependency>
+
+            <!-- Third-party versions -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Every module gets null-annotations and the same test stack -->
+    <dependencies>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-clean-plugin</artifactId><version>${maven-clean-plugin.version}</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>${maven-resources-plugin.version}</version></plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                        <compilerArgs>
+                            <arg>-Xlint:all,-processing,-serial</arg>
+                        </compilerArgs>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${maven-surefire-plugin.version}</version>
+                    <configuration>
+                        <environmentVariables>
+                            <TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE>${testcontainers.socket.override}</TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE>
+                        </environmentVariables>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <version>${maven-failsafe-plugin.version}</version>
+                    <configuration>
+                        <environmentVariables>
+                            <TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE>${testcontainers.socket.override}</TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE>
+                        </environmentVariables>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>integration-test</goal>
+                                <goal>verify</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>${maven-jar-plugin.version}</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-install-plugin</artifactId><version>${maven-install-plugin.version}</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-deploy-plugin</artifactId><version>${maven-deploy-plugin.version}</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-site-plugin</artifactId><version>${maven-site-plugin.version}</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>${maven-enforcer-plugin.version}</version></plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                    <executions>
+                        <execution>
+                            <id>repackage</id>
+                            <goals>
+                                <goal>repackage</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-build-environment</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[25,)</version>
+                                    <message>OpenGacha needs JDK 25 or newer to build (set JAVA_HOME).</message>
+                                </requireJavaVersion>
+                                <requireMavenVersion>
+                                    <version>[3.9,)</version>
+                                </requireMavenVersion>
+                                <dependencyConvergence/>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

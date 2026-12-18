@@ -1,0 +1,28 @@
+# Developer profile: run with --spring.profiles.active=dev (or SPRING_PROFILES_ACTIVE=dev).
+#
+# Machine-specific values (database host, passwords) live OUTSIDE the repository in
+#   ~/.config/opengacha/application-local.yml
+# Example of that file:
+#
+#   spring:
+#     datasource:
+#       url: jdbc:postgresql://db-host:5432/opengacha
+#       password: <postgres password>
+#     data:
+#       redis:
+#         host: db-host
+#         password: <valkey password>
+
+spring:
+  config:
+    import: optional:file:${user.home}/.config/opengacha/application-local.yml
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    org.opengacha: debug
+    org.jooq.tools.LoggerListener: debug   # log executed SQL
