@@ -1,5 +1,5 @@
 /**
- * Shared value types: typed IDs, fixed-point amounts (ppm), errors, clock abstraction.
+ * Shared value types: typed IDs, fixed-point amounts (ppm), money, errors, randomness. Time comes from {@link java.time.Clock}.
  */
 @NullMarked
 package org.opengacha.common;

@@ -1,0 +1,34 @@
+-- Privileges of the application role. Repeatable: Flyway re-runs it whenever this file changes,
+-- so every migration that adds a table must also add its grants here.
+--
+-- The schema is owned by the role that runs migrations. The application connects as a separate
+-- role (placeholder "approle") that cannot change the schema and cannot rewrite history:
+--   * read-only tables:   SELECT
+--   * append-only tables: SELECT, INSERT
+--   * mutable tables:     SELECT, INSERT, UPDATE (DELETE only where listed)
+--
+-- If the role does not exist (single-role development setup) this file does nothing.
+
+do $$
+declare
+    app_role text := '${approle}';
+begin
+    if not exists (select 1 from pg_roles where rolname = app_role) then
+        raise notice 'Role % does not exist; skipping grants', app_role;
+        return;
+    end if;
+
+    execute format('revoke all on all tables in schema %I from %I', current_schema(), app_role);
+    execute format('revoke create on schema %I from %I', current_schema(), app_role);
+    execute format('grant usage on schema %I to %I', current_schema(), app_role);
+
+    -- read-only
+    execute format('grant select on region to %I', app_role);
+
+    -- append-only
+    execute format('grant select, insert on idempotency to %I', app_role);
+
+    -- mutable
+    execute format('grant select, insert, update on player to %I', app_role);
+end
+$$;

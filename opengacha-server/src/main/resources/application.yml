@@ -26,6 +26,12 @@ spring:
     locations: classpath:db/migration
     # Migrations are the only way the schema changes
     clean-disabled: true
+    # Migrations can run as a separate schema-owner role. By default they use the application's credentials.
+    user: ${OPENGACHA_DB_MIGRATION_USER:${OPENGACHA_DB_USER:opengacha}}
+    password: ${OPENGACHA_DB_MIGRATION_PASSWORD:${OPENGACHA_DB_PASSWORD:}}
+    placeholders:
+      # Role that receives the restricted application grants (R__grants.sql). Skipped if it doesn't exist.
+      approle: ${OPENGACHA_DB_APP_ROLE:opengacha_app}
 
   jooq:
     sql-dialect: postgres

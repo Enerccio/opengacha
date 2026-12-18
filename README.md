@@ -2,7 +2,7 @@
 
 An open-source, self-hostable, game-agnostic **gacha and game economy backend**.
 
-> **Status: early development.** The project structure, build and server bootstrap are in place. The engine and services described below are being built. Nothing is production-ready yet.
+> **Status: early development.** The project structure, shared value types and database foundation (transactions, per-player locking, idempotency, migrations) are in place. The engine and services described below are being built. Nothing is production-ready yet.
 
 ## What it will be
 
@@ -110,6 +110,10 @@ Then run the server with the `dev` profile:
 ```
 
 Connection settings come from environment variables (`OPENGACHA_DB_HOST`, `OPENGACHA_DB_PASSWORD`, `OPENGACHA_VALKEY_HOST`, …), which default to localhost. With the `dev` profile, machine-specific settings can also go in `~/.config/opengacha/application-local.yml`, outside the repository.
+
+### Changing the database schema
+
+The schema changes only through Flyway migrations, and the type-safe SQL classes generated from them are committed. See [opengacha-persistence/README.md](opengacha-persistence/README.md) for the steps and the database roles.
 
 ## License
 
