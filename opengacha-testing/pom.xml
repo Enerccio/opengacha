@@ -12,9 +12,13 @@
 
     <artifactId>opengacha-testing</artifactId>
     <name>OpenGacha :: Testing</name>
-    <description>Test support: Postgres Testcontainers fixtures, deterministic RNG, fake clock.</description>
+    <description>Test support: shared Postgres fixture, @PersistenceTest extension, test data, scripted and seeded randomness, mutable clock.</description>
 
     <dependencies>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-common</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
             <artifactId>opengacha-persistence</artifactId>
@@ -22,10 +26,6 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -36,6 +36,11 @@
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
             <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>
