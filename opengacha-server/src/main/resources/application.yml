@@ -22,7 +22,8 @@ spring:
       auto-commit: false
 
   flyway:
-    enabled: true
+    # In production, set this to false and run migrations as a separate step with the owner role
+    enabled: ${OPENGACHA_DB_MIGRATE_ON_STARTUP:true}
     locations: classpath:db/migration
     # Migrations are the only way the schema changes
     clean-disabled: true
@@ -32,9 +33,6 @@ spring:
     placeholders:
       # Role that receives the restricted application grants (R__grants.sql). Skipped if it doesn't exist.
       approle: ${OPENGACHA_DB_APP_ROLE:opengacha_app}
-
-  jooq:
-    sql-dialect: postgres
 
   data:
     redis:
@@ -67,5 +65,18 @@ management:
       show-details: never
 
 logging:
+  pattern:
+    # request ID and player ID on every log line of a request
+    correlation: "[%X{requestId:-},%X{playerId:-}] "
   level:
     org.opengacha: info
+
+# OpenGacha's own settings. At least one region is required; there is no default, so that a
+# deployment never starts with a region nobody chose. Example:
+#
+# opengacha:
+#   regions:
+#     - id: 1                    # 1-32767; embedded in player IDs, can never change
+#       code: europe             # can never change either
+#       timezone: Europe/Berlin
+#       daily-reset: "04:00"     # local time; optional, 04:00 if omitted

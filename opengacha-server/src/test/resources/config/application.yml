@@ -1,0 +1,11 @@
+# Settings for tests and for `spring-boot:test-run`. Loaded on top of the main application.yml.
+opengacha:
+  regions:
+    - id: 1
+      code: europe
+      timezone: Europe/Berlin
+      daily-reset: "04:00"
+    - id: 2
+      code: asia
+      timezone: Asia/Tokyo
+      daily-reset: "05:00"

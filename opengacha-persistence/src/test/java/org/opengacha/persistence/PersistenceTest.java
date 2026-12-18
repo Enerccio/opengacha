@@ -246,7 +246,7 @@ class PersistenceTest {
         assertPermissionDenied(dsl -> dsl.update(IDEMPOTENCY).set(IDEMPOTENCY.RESPONSE, "forged").execute());
         assertPermissionDenied(dsl -> dsl.deleteFrom(IDEMPOTENCY).execute());
         assertPermissionDenied(dsl -> dsl.deleteFrom(PLAYER).execute());
-        assertPermissionDenied(dsl -> dsl.update(REGION).set(REGION.CODE, "renamed").execute());
+        assertPermissionDenied(dsl -> dsl.deleteFrom(REGION).execute());
         assertPermissionDenied(dsl -> dsl.execute("create table sneaky (id int)"));
         assertPermissionDenied(dsl -> dsl.execute("drop table idempotency"));
     }

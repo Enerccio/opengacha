@@ -2,7 +2,7 @@
 
 An open-source, self-hostable, game-agnostic **gacha and game economy backend**.
 
-> **Status: early development.** The project structure, shared value types and database foundation (transactions, per-player locking, idempotency, migrations) are in place. The engine and services described below are being built. Nothing is production-ready yet.
+> **Status: early development.** The foundation is in place: shared value types, database transactions with per-player locking, idempotency, migrations, region configuration, error responses, test support and CI. The gacha engine comes next. Nothing is production-ready yet.
 
 ## What it will be
 
@@ -108,6 +108,8 @@ Then run the server with the `dev` profile:
 ```bash
 ./mvnw -pl opengacha-server -am spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+
+Regions are configured under `opengacha.regions` (at least one is required; the `dev` profile defines one).
 
 Connection settings come from environment variables (`OPENGACHA_DB_HOST`, `OPENGACHA_DB_PASSWORD`, `OPENGACHA_VALKEY_HOST`, …), which default to localhost. With the `dev` profile, machine-specific settings can also go in `~/.config/opengacha/application-local.yml`, outside the repository.
 

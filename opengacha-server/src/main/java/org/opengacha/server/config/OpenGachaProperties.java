@@ -1,0 +1,87 @@
+package org.opengacha.server.config;
+
+import java.time.DateTimeException;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.opengacha.common.id.RegionId;
+import org.opengacha.persistence.region.Region;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * OpenGacha's own settings, under the {@code opengacha} prefix.
+ *
+ * <pre>
+ * opengacha:
+ *   regions:
+ *     - id: 1
+ *       code: europe
+ *       timezone: Europe/Berlin
+ *       daily-reset: "04:00"
+ * </pre>
+ */
+@ConfigurationProperties("opengacha")
+public record OpenGachaProperties(@Nullable List<RegionProperties> regions) {
+
+    private static final DateTimeFormatter HOURS_MINUTES = DateTimeFormatter.ofPattern("HH:mm");
+    private static final String DEFAULT_DAILY_RESET = "04:00";
+
+    /**
+     * One server region as written in configuration.
+     *
+     * @param id numeric region ID, 1 to 32767; it is embedded in player IDs and can never change
+     * @param code short name, e.g. {@code europe}; can never change either
+     * @param timezone IANA zone ID, e.g. {@code Europe/Berlin}
+     * @param dailyReset local time of the daily reset as {@code HH:mm}; 04:00 if omitted
+     */
+    public record RegionProperties(
+            @Nullable Integer id, @Nullable String code, @Nullable String timezone, @Nullable String dailyReset) {}
+
+    /**
+     * The configured regions, validated.
+     *
+     * @throws IllegalStateException with a message naming the faulty setting
+     */
+    public List<Region> validatedRegions() {
+        if (regions == null || regions.isEmpty()) {
+            throw new IllegalStateException(
+                    "No regions configured. Add at least one under 'opengacha.regions' (id, code, timezone).");
+        }
+        List<Region> result = new ArrayList<>();
+        for (int i = 0; i < regions.size(); i++) {
+            result.add(toRegion(regions.get(i), "opengacha.regions[" + i + "]"));
+        }
+        return List.copyOf(result);
+    }
+
+    private static Region toRegion(RegionProperties properties, String path) {
+        if (properties.id() == null) {
+            throw new IllegalStateException(path + ".id is required");
+        }
+        if (properties.code() == null) {
+            throw new IllegalStateException(path + ".code is required");
+        }
+        if (properties.timezone() == null) {
+            throw new IllegalStateException(path + ".timezone is required");
+        }
+        String dailyReset = properties.dailyReset() != null ? properties.dailyReset() : DEFAULT_DAILY_RESET;
+        try {
+            return new Region(
+                    new RegionId(properties.id()),
+                    properties.code(),
+                    ZoneId.of(properties.timezone()),
+                    LocalTime.parse(dailyReset, HOURS_MINUTES));
+        } catch (DateTimeParseException e) {
+            throw new IllegalStateException(path + ".daily-reset must be HH:mm, got: " + dailyReset, e);
+        } catch (DateTimeException e) {
+            throw new IllegalStateException(
+                    path + ".timezone is not a known time zone: " + properties.timezone(), e);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(path + " is invalid: " + e.getMessage(), e);
+        }
+    }
+}

@@ -17,6 +17,12 @@ spring:
   config:
     import: optional:file:${user.home}/.config/opengacha/application-local.yml
 
+opengacha:
+  regions:
+    - id: 1
+      code: dev
+      timezone: UTC
+
 management:
   endpoint:
     health:

@@ -3,7 +3,6 @@
 --
 -- The schema is owned by the role that runs migrations. The application connects as a separate
 -- role (placeholder "approle") that cannot change the schema and cannot rewrite history:
---   * read-only tables:   SELECT
 --   * append-only tables: SELECT, INSERT
 --   * mutable tables:     SELECT, INSERT, UPDATE (DELETE only where listed)
 --
@@ -22,13 +21,11 @@ begin
     execute format('revoke create on schema %I from %I', current_schema(), app_role);
     execute format('grant usage on schema %I to %I', current_schema(), app_role);
 
-    -- read-only
-    execute format('grant select on region to %I', app_role);
-
     -- append-only
     execute format('grant select, insert on idempotency to %I', app_role);
 
-    -- mutable
+    -- mutable, never deleted
+    execute format('grant select, insert, update on region to %I', app_role);
     execute format('grant select, insert, update on player to %I', app_role);
 end
 $$;
