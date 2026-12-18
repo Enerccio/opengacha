@@ -72,13 +72,13 @@ A modular monolith: one deployable server built from independent Maven modules. 
 ### Requirements
 
 - JDK 25 or newer
-- Maven 3.9 or newer
+- Maven 3.9 or newer (optional: the included `./mvnw` wrapper downloads it)
 - Docker (for the development services and the integration tests)
 
 ### Build and test
 
 ```bash
-mvn verify
+./mvnw verify
 ```
 
 The integration tests start throwaway PostgreSQL and Valkey containers through Testcontainers.
@@ -94,7 +94,7 @@ docker.host=unix:///Users/<you>/.colima/default/docker.sock
 To run the server against throwaway containers, with no setup:
 
 ```bash
-mvn -pl opengacha-server -am spring-boot:test-run
+./mvnw -pl opengacha-server -am spring-boot:test-run
 ```
 
 To run it against your own services, first start PostgreSQL and Valkey:
@@ -106,7 +106,7 @@ docker compose up -d
 Then run the server with the `dev` profile:
 
 ```bash
-mvn -pl opengacha-server -am spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw -pl opengacha-server -am spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
 Connection settings come from environment variables (`OPENGACHA_DB_HOST`, `OPENGACHA_DB_PASSWORD`, `OPENGACHA_VALKEY_HOST`, …), which default to localhost. With the `dev` profile, machine-specific settings can also go in `~/.config/opengacha/application-local.yml`, outside the repository.
