@@ -1,0 +1,34 @@
+# design.md §7.2: weapon banner with hard pity at 80, 75/25, and a targeted pick.
+
+pity_pools:
+  limited_weapon:
+    tags: [limited, weapon]
+    counters: [w_since_5, w_since_4, w_lost_5, w_fate]
+
+rate_table:
+  id: limited_weapon
+  version: 1
+  pity_pool: limited_weapon
+  tiers:
+    - rarity: 5
+      base: 7_000
+      pity: { counter: w_since_5, hard: 80, curve: { type: linear, start: 63, step: 70_000 } }
+      resets: [w_since_5, w_since_4]
+    - rarity: 4
+      base: 60_000
+      pity: { counter: w_since_4, hard: 10 }
+      resets: [w_since_4]
+    - rarity: 3
+      base: remainder
+  distribution:
+    5:
+      strategy: targeted
+      points: { counter: w_fate, to_guarantee: 1 }
+      inner:
+        strategy: rate_up
+        featured_share: 750_000          # 75/25
+        guarantee: { counter: w_lost_5, after_losses: 1 }
+        featured: [wpn_halberd, wpn_bow]
+        off_rate: { ref: pool_standard_weapon_5 }
+    4: { strategy: uniform, pool: { ref: pool_weapon_4 } }
+    3: { strategy: uniform, pool: { ref: pool_weapons_3 } }

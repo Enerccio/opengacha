@@ -1,0 +1,52 @@
+# design.md §8.3 and §6.6: pull rewards, and a consolation roll on a small cosmetic table.
+
+reward_rules:
+  id: std_pull_rewards
+  version: 3
+  groups:
+    - id: spark
+      match: all                       # every matching rule fires
+      rules:
+        - when: { funded_by: { any_of: [premium_paid, premium_free, ticket_limited] } }   # event tickets excluded
+          grant: { currency: spark_limited, amount: 1 }
+    - id: rarity_value
+      match: first                     # the first matching rule wins
+      rules:
+        - when: { rarity: 5 }
+          grant: { currency: exchange_star, amount: 10 }
+        - when: { rarity: 4 }
+          grant: { currency: exchange_star, amount: 2 }
+        - when: { rarity: 3 }
+          grant: { currency: exchange_dust, amount: 15 }
+    - id: consolation
+      match: first
+      rules:
+        - when: { not: { rarity: 5 } }   # the main roll missed the top tier
+          roll: { table: { id: cosmetic_roll, version: 1 } }
+
+---
+pity_pools:
+  cosmetic_roll: { counters: [] }
+
+rate_table:
+  id: cosmetic_roll
+  version: 1
+  pity_pool: cosmetic_roll
+  tiers:
+    - { rarity: 1, base: 20_000 }      # 2 %: a cosmetic
+    - { rarity: 0, base: remainder }   # nothing
+  distribution:
+    1: { strategy: uniform, pool: { ref: pool_cosmetics } }
+    0: { strategy: uniform, pool: { ref: pool_nothing } }
+  reward_rules: { id: cosmetic_rewards, version: 1 }
+
+---
+reward_rules:
+  id: cosmetic_rewards
+  version: 1
+  groups:
+    - id: token
+      match: first
+      rules:
+        - when: { rarity: 1 }
+          grant: { currency: cosmetic_token, amount: 1 }

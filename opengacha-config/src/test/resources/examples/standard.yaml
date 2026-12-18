@@ -1,0 +1,37 @@
+# design.md §7.2: standard banner; the 5★ tier splits into characters and weapons with catch-up.
+
+pity_pools:
+  standard:
+    tags: [standard]
+    counters: [std_since_5, std_since_4, std_no_char_5, std_no_wpn_5]
+
+rate_table:
+  id: standard
+  version: 1
+  pity_pool: standard
+  tiers:
+    - rarity: 5
+      base: 6_000
+      pity: { counter: std_since_5, hard: 90, curve: { type: linear, start: 74, step: 60_000 } }
+      resets: [std_since_5, std_since_4]
+    - rarity: 4
+      base: 51_000
+      pity: { counter: std_since_4, hard: 10 }
+      resets: [std_since_4]
+    - { rarity: 3, base: remainder }
+  distribution:
+    5:
+      strategy: split
+      branches:
+        - id: character
+          share: 500_000
+          categories: [character]
+          guarantee: { counter: std_no_char_5, after_losses: 2 }   # 2 weapons in a row → next is a character
+          then: { strategy: uniform, pool: { ref: pool_standard_5 } }
+        - id: weapon
+          share: 500_000
+          categories: [weapon]
+          guarantee: { counter: std_no_wpn_5, after_losses: 2 }
+          then: { strategy: uniform, pool: { ref: pool_standard_weapon_5 } }
+    4: { strategy: uniform, pool: { ref: pool_standard_4 } }
+    3: { strategy: uniform, pool: { ref: pool_weapons_3 } }

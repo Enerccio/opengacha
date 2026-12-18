@@ -1,0 +1,1118 @@
+package org.opengacha.config;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
+import org.opengacha.common.id.CategoryId;
+import org.opengacha.common.id.CounterKey;
+import org.opengacha.common.id.CurrencyId;
+import org.opengacha.common.id.FundingSource;
+import org.opengacha.common.id.ItemId;
+import org.opengacha.common.id.PityPoolId;
+import org.opengacha.common.id.PoolId;
+import org.opengacha.common.id.RateTableId;
+import org.opengacha.common.id.RuleSetId;
+import org.opengacha.common.id.Tag;
+import org.opengacha.common.value.Amount;
+import org.opengacha.common.value.Ppm;
+import org.opengacha.config.yaml.Location;
+import org.opengacha.config.yaml.YamlNode;
+import org.opengacha.engine.PityTrigger;
+import org.opengacha.engine.rules.Action;
+import org.opengacha.engine.rules.Condition;
+import org.opengacha.engine.rules.RewardRuleSet;
+import org.opengacha.engine.rules.Rule;
+import org.opengacha.engine.rules.RuleGroup;
+import org.opengacha.engine.table.Branch;
+import org.opengacha.engine.table.BranchId;
+import org.opengacha.engine.table.Distribution;
+import org.opengacha.engine.table.FeaturedItem;
+import org.opengacha.engine.table.Guarantee;
+import org.opengacha.engine.table.InvalidRateTableException;
+import org.opengacha.engine.table.OffRate;
+import org.opengacha.engine.table.PityCurve;
+import org.opengacha.engine.table.PityRule;
+import org.opengacha.engine.table.Pool;
+import org.opengacha.engine.table.PoolEntry;
+import org.opengacha.engine.table.RateTable;
+import org.opengacha.engine.table.Tier;
+import org.opengacha.engine.table.TierBase;
+import org.opengacha.engine.table.WeightedPool;
+
+/**
+ * Loads configuration files into the engine model.
+ *
+ * <p>A file holds one or more YAML documents. Each document is a mapping with any of the sections
+ * {@code categories}, {@code items}, {@code pools}, {@code pity_pools}, {@code rate_table} and
+ * {@code reward_rules}. Definitions can refer to each other across files. Everything is checked
+ * and every problem is reported at once, with file, line and path; unknown keys are problems.
+ */
+public final class ConfigLoader {
+
+    private static final int MAX_RARITY = 1_000;
+    private static final Pattern TIER_PROBLEM = Pattern.compile("^tier (\\d+)");
+
+    private record RawDef(VersionRef ref, Fields fields) {}
+
+    private record RawPool(PoolId id, Location keyLocation, YamlNode node) {}
+
+    private final Problems problems = new Problems();
+    private final Values values = new Values(problems);
+    private final Map<CategoryId, CategoryDef> categories = new LinkedHashMap<>();
+    private final Map<ItemId, ItemDef> items = new LinkedHashMap<>();
+    private final List<RawPool> rawPools = new ArrayList<>();
+    private final Map<PoolId, Pool> pools = new LinkedHashMap<>();
+    private final Map<PityPoolId, PityPoolDef> pityPools = new LinkedHashMap<>();
+    private final Map<VersionRef, RawDef> rawTables = new LinkedHashMap<>();
+    private final Map<VersionRef, RawDef> rawRules = new LinkedHashMap<>();
+    private final Map<VersionRef, Optional<ConfiguredTable>> tables = new LinkedHashMap<>();
+    private final Map<VersionRef, Optional<RewardRuleSet>> ruleSets = new LinkedHashMap<>();
+    private final Deque<String> resolving = new ArrayDeque<>();
+    private final Set<PoolId> knownPoolIds = new HashSet<>();
+
+    private ConfigLoader() {}
+
+    /** @throws InvalidConfigException listing every problem, if there are any */
+    public static LoadedConfig load(List<ConfigSource> sources) {
+        ConfigLoader loader = new ConfigLoader();
+        for (ConfigSource source : sources) {
+            for (YamlNode document : YamlParser.parse(source, loader.problems)) {
+                loader.collect(document);
+            }
+        }
+        loader.resolve();
+        loader.problems.throwIfAny();
+        Map<VersionRef, ConfiguredTable> tables = new LinkedHashMap<>();
+        // in definition order, not resolution order
+        loader.rawTables.keySet().forEach(ref -> loader.tables.get(ref).ifPresent(found -> tables.put(ref, found)));
+        Map<VersionRef, RewardRuleSet> rules = new LinkedHashMap<>();
+        loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
+        return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules);
+    }
+
+    public static LoadedConfig load(ConfigSource... sources) {
+        return load(List.of(sources));
+    }
+
+    // ---------------------------------------------------------------- collecting
+
+    private void collect(YamlNode document) {
+        Fields top = Fields.of(document, "", problems);
+        if (top == null) {
+            return;
+        }
+        forEachEntry(top.optional("categories"), "categories", this::category);
+        forEachEntry(top.optional("items"), "items", this::item);
+        forEachEntry(top.optional("pools"), "pools", (entry, path) -> {
+            PoolId id = parse(entry.key(), entry.keyLocation(), path, PoolId::new);
+            if (id != null && knownPoolIds.add(id)) {
+                rawPools.add(new RawPool(id, entry.keyLocation(), entry.value()));
+            } else if (id != null) {
+                problems.add(entry.keyLocation(), path, "pool " + id + " is defined more than once");
+            }
+        });
+        forEachEntry(top.optional("pity_pools"), "pity_pools", this::pityPool);
+        rawDefinition(top.optional("rate_table"), "rate_table", rawTables);
+        rawDefinition(top.optional("reward_rules"), "reward_rules", rawRules);
+        top.finish();
+    }
+
+    private void category(YamlNode.Entry entry, String path) {
+        CategoryId id = parse(entry.key(), entry.keyLocation(), path, CategoryId::new);
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return;
+        }
+        String acquisition = null;
+        YamlNode acquisitionNode = fields.optional("acquisition");
+        if (acquisitionNode != null) {
+            acquisition = reference(acquisitionNode, fields.path("acquisition"));
+        }
+        fields.finish();
+        if (categories.containsKey(id)) {
+            problems.add(entry.keyLocation(), path, "category " + id + " is already defined at " + categories.get(id).location());
+            return;
+        }
+        categories.put(id, new CategoryDef(id, acquisition, entry.keyLocation()));
+    }
+
+    private void item(YamlNode.Entry entry, String path) {
+        ItemId id = parse(entry.key(), entry.keyLocation(), path, ItemId::new);
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return;
+        }
+        CategoryId category = values.parsed(fields.required("category"), fields.path("category"), CategoryId::new);
+        Integer rarity = values.integer(fields.required("rarity"), fields.path("rarity"), 0, MAX_RARITY);
+        Set<Tag> tags = slugs(fields.optional("tags"), fields.path("tags"), Tag::new);
+        fields.finish();
+        if (items.containsKey(id)) {
+            problems.add(entry.keyLocation(), path, "item " + id + " is already defined at " + items.get(id).location());
+            return;
+        }
+        if (category != null && rarity != null) {
+            items.put(id, new ItemDef(id, category, rarity, tags, entry.keyLocation()));
+        }
+    }
+
+    private void pityPool(YamlNode.Entry entry, String path) {
+        PityPoolId id = parse(entry.key(), entry.keyLocation(), path, PityPoolId::new);
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return;
+        }
+        Set<Tag> tags = slugs(fields.optional("tags"), fields.path("tags"), Tag::new);
+        Set<CounterKey> counters = slugs(fields.required("counters"), fields.path("counters"), CounterKey::new);
+        fields.finish();
+        if (pityPools.containsKey(id)) {
+            problems.add(entry.keyLocation(), path, "pity pool " + id + " is already defined at " + pityPools.get(id).location());
+            return;
+        }
+        pityPools.put(id, new PityPoolDef(id, tags, counters, entry.keyLocation()));
+    }
+
+    private void rawDefinition(@Nullable YamlNode node, String section, Map<VersionRef, RawDef> target) {
+        Fields fields = Fields.of(node, section, problems);
+        if (fields == null) {
+            return;
+        }
+        String id = values.text(fields.required("id"), section + ".id");
+        Integer version = values.integer(fields.required("version"), section + ".version", 1, Integer.MAX_VALUE);
+        if (id == null || version == null) {
+            return;
+        }
+        VersionRef ref = new VersionRef(id, version);
+        Fields named = Fields.of(node, section + "(" + ref + ")", problems);
+        named.optional("id");
+        named.optional("version");
+        RawDef existing = target.get(ref);
+        if (existing != null) {
+            problems.add(fields.location(), section, section + " " + ref + " is already defined at " + existing.fields().location());
+            return;
+        }
+        target.put(ref, new RawDef(ref, named));
+    }
+
+    // ---------------------------------------------------------------- resolving
+
+    private void resolve() {
+        for (ItemDef item : items.values()) {
+            if (!categories.containsKey(item.category())) {
+                problems.add(item.location(), "items." + item.id(), "unknown category " + item.category());
+            }
+        }
+        for (RawPool raw : rawPools) {
+            pool(raw);
+        }
+        for (RawDef raw : rawRules.values()) {
+            resolveRules(raw.ref(), raw.fields().location(), "reward_rules");
+        }
+        for (RawDef raw : rawTables.values()) {
+            resolveTable(raw.ref(), raw.fields().location(), "rate_table");
+        }
+    }
+
+    private void pool(RawPool raw) {
+        String path = "pools." + raw.id();
+        Fields fields = Fields.of(raw.node(), path, problems);
+        if (fields == null) {
+            return;
+        }
+        List<YamlNode> entryNodes = values.list(fields.required("items"), fields.path("items"));
+        fields.finish();
+        if (entryNodes == null) {
+            return;
+        }
+        List<PoolEntry> entries = new ArrayList<>();
+        boolean complete = true;
+        for (int i = 0; i < entryNodes.size(); i++) {
+            String entryPath = path + ".items[" + i + "]";
+            YamlNode node = entryNodes.get(i);
+            ItemId item;
+            int weight = 1;
+            if (node instanceof YamlNode.MapNode) {
+                Fields entry = Fields.of(node, entryPath, problems);
+                item = values.parsed(entry.required("item"), entry.path("item"), ItemId::new);
+                Integer parsedWeight = values.integer(entry.optional("weight"), entry.path("weight"), 1, Integer.MAX_VALUE);
+                if (parsedWeight != null) {
+                    weight = parsedWeight;
+                }
+                entry.finish();
+            } else {
+                item = values.parsed(node, entryPath, ItemId::new);
+            }
+            ItemDef def = item == null ? null : itemDef(item, node.location(), entryPath);
+            if (def == null) {
+                complete = false;
+                continue;
+            }
+            entries.add(new PoolEntry(item, def.category(), weight));
+        }
+        if (complete) {
+            Pool pool = attempt(fields.location(), path, () -> new Pool(raw.id(), entries));
+            if (pool != null) {
+                pools.put(raw.id(), pool);
+            }
+        }
+    }
+
+    private @Nullable ConfiguredTable resolveTable(VersionRef ref, Location usedAt, String usedPath) {
+        Optional<ConfiguredTable> done = tables.get(ref);
+        if (done != null) {
+            return done.orElse(null);
+        }
+        RawDef raw = rawTables.get(ref);
+        if (raw == null) {
+            problems.add(usedAt, usedPath, "unknown rate_table " + ref);
+            return null;
+        }
+        String key = "rate_table " + ref;
+        if (resolving.contains(key)) {
+            problems.add(usedAt, usedPath, "reference cycle: " + String.join(" -> ", resolving) + " -> " + key);
+            return null;
+        }
+        resolving.addLast(key);
+        try {
+            ConfiguredTable table = buildTable(raw);
+            tables.put(ref, Optional.ofNullable(table));
+            return table;
+        } finally {
+            resolving.removeLast();
+        }
+    }
+
+    private @Nullable RewardRuleSet resolveRules(VersionRef ref, Location usedAt, String usedPath) {
+        Optional<RewardRuleSet> done = ruleSets.get(ref);
+        if (done != null) {
+            return done.orElse(null);
+        }
+        RawDef raw = rawRules.get(ref);
+        if (raw == null) {
+            problems.add(usedAt, usedPath, "unknown reward_rules " + ref);
+            return null;
+        }
+        String key = "reward_rules " + ref;
+        if (resolving.contains(key)) {
+            problems.add(usedAt, usedPath, "reference cycle: " + String.join(" -> ", resolving) + " -> " + key);
+            return null;
+        }
+        resolving.addLast(key);
+        try {
+            RewardRuleSet rules = buildRules(raw);
+            ruleSets.put(ref, Optional.ofNullable(rules));
+            return rules;
+        } finally {
+            resolving.removeLast();
+        }
+    }
+
+    // ---------------------------------------------------------------- rate tables
+
+    private @Nullable ConfiguredTable buildTable(RawDef raw) {
+        Fields fields = raw.fields();
+        String path = fields.path();
+        int before = problems.size();
+
+        PityPoolId pityPoolId = values.parsed(fields.required("pity_pool"), fields.path("pity_pool"), PityPoolId::new);
+        PityPoolDef pityPool = null;
+        if (pityPoolId != null) {
+            pityPool = pityPools.get(pityPoolId);
+            if (pityPool == null) {
+                problems.add(fields.location(), fields.path("pity_pool"), "unknown pity pool " + pityPoolId);
+            }
+        }
+        YamlNode scale = fields.optional("weight_scale");
+        Integer weightScale = values.integer(scale, fields.path("weight_scale"), 1, Integer.MAX_VALUE);
+        if (weightScale != null && weightScale != Ppm.SCALE) {
+            problems.add(scale.location(), fields.path("weight_scale"), "only 1_000_000 (parts per million) is supported");
+        }
+
+        RewardRuleSet rules = null;
+        YamlNode rulesNode = fields.optional("reward_rules");
+        if (rulesNode != null) {
+            VersionRef rulesRef = versionRef(rulesNode, fields.path("reward_rules"));
+            if (rulesRef != null) {
+                rules = resolveRules(rulesRef, rulesNode.location(), fields.path("reward_rules"));
+            }
+        }
+
+        Fields distributions = Fields.of(fields.required("distribution"), fields.path("distribution"), problems);
+        List<YamlNode> tierNodes = values.list(fields.required("tiers"), fields.path("tiers"));
+        List<Tier> tiers = new ArrayList<>();
+        Map<Integer, Location> tierLocations = new LinkedHashMap<>();
+        if (tierNodes != null) {
+            for (int i = 0; i < tierNodes.size(); i++) {
+                Tier tier = tier(tierNodes.get(i), path + ".tiers[" + i + "]", distributions);
+                if (tier != null) {
+                    tiers.add(tier);
+                    tierLocations.put(tier.rarity(), tierNodes.get(i).location());
+                }
+            }
+        }
+        if (distributions != null) {
+            distributions.finish();
+        }
+        fields.finish();
+        if (problems.size() > before || pityPool == null || tierNodes == null || tiers.size() != tierNodes.size()) {
+            return null;
+        }
+
+        RateTable table;
+        try {
+            table = new RateTable(new RateTableId(raw.ref().id()), raw.ref().version(), pityPool.id(),
+                    pityPool.counters(), tiers);
+        } catch (InvalidRateTableException e) {
+            for (String problem : e.problems()) {
+                Matcher matcher = TIER_PROBLEM.matcher(problem);
+                Location location = matcher.find()
+                        ? tierLocations.getOrDefault(Integer.parseInt(matcher.group(1)), fields.location())
+                        : fields.location();
+                problems.add(location, path, problem);
+            }
+            return null;
+        } catch (IllegalArgumentException e) {
+            problems.add(fields.location(), path, e.getMessage());
+            return null;
+        }
+        for (Tier tier : table.tiers()) {
+            Map<Integer, List<ItemId>> wrong = new TreeMap<>();
+            for (ItemId item : itemsOf(tier.distribution())) {
+                ItemDef def = items.get(item);
+                if (def != null && def.rarity() != tier.rarity()) {
+                    wrong.computeIfAbsent(def.rarity(), key -> new ArrayList<>()).add(item);
+                }
+            }
+            wrong.forEach((rarity, list) -> problems.add(tierLocations.get(tier.rarity()),
+                    path + ".distribution." + tier.rarity(),
+                    itemList(list) + " rarity " + rarity + ", but " + (list.size() == 1 ? "is" : "are") + " in tier " + tier.rarity()));
+        }
+        return new ConfiguredTable(table, rules, ContentHash.of(table, rules), fields.location());
+    }
+
+    private @Nullable Tier tier(YamlNode node, String path, @Nullable Fields distributions) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        Integer rarity = values.integer(fields.required("rarity"), fields.path("rarity"), 0, MAX_RARITY);
+        TierBase base = null;
+        YamlNode baseNode = fields.required("base");
+        if (baseNode instanceof YamlNode.ScalarNode scalar && "remainder".equals(scalar.value())) {
+            base = TierBase.REMAINDER;
+        } else if (baseNode != null) {
+            Integer ppm = values.integer(baseNode, fields.path("base"), 0, Ppm.SCALE);
+            base = ppm == null ? null : TierBase.fixed(ppm);
+        }
+        YamlNode pityNode = fields.optional("pity");
+        PityRule pity = pityNode == null ? null : pity(pityNode, fields.path("pity"));
+        Set<CounterKey> resets = slugs(fields.optional("resets"), fields.path("resets"), CounterKey::new);
+        fields.finish();
+        if (rarity == null || distributions == null) {
+            return null;
+        }
+        YamlNode distributionNode = distributions.optional(String.valueOf(rarity));
+        if (distributionNode == null) {
+            problems.add(distributions.location(), distributions.path(), "no distribution for tier " + rarity);
+            return null;
+        }
+        Distribution distribution = distribution(distributionNode, distributions.path(String.valueOf(rarity)), true);
+        if (base == null || distribution == null || (pityNode != null && pity == null)) {
+            return null;
+        }
+        TierBase finalBase = base;
+        return attempt(node.location(), path, () -> new Tier(rarity, finalBase, pity, resets, distribution));
+    }
+
+    private @Nullable PityRule pity(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        CounterKey counter = values.parsed(fields.required("counter"), fields.path("counter"), CounterKey::new);
+        YamlNode hardNode = fields.optional("hard");
+        Integer hard = values.integer(hardNode, fields.path("hard"), 1, Ppm.SCALE);
+        YamlNode curveNode = fields.optional("curve");
+        PityCurve curve = curveNode == null ? new PityCurve.None() : curve(curveNode, fields.path("curve"));
+        fields.finish();
+        if (counter == null || curve == null || (hardNode != null && hard == null)) {
+            return null;
+        }
+        return attempt(node.location(), path, () -> new PityRule(counter, hard, curve));
+    }
+
+    private @Nullable PityCurve curve(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        String type = values.choice(fields.required("type"), fields.path("type"), List.of("none", "linear", "table"));
+        PityCurve curve = null;
+        if ("none".equals(type)) {
+            curve = new PityCurve.None();
+        } else if ("linear".equals(type)) {
+            Integer start = values.integer(fields.required("start"), fields.path("start"), 1, Ppm.SCALE);
+            Integer step = values.integer(fields.required("step"), fields.path("step"), 1, Ppm.SCALE);
+            if (start != null && step != null) {
+                curve = attempt(node.location(), path, () -> new PityCurve.Linear(start, new Ppm(step)));
+            }
+        } else if ("table".equals(type)) {
+            Fields rates = Fields.of(fields.required("rates"), fields.path("rates"), problems);
+            if (rates != null) {
+                TreeMap<Integer, Ppm> map = new TreeMap<>();
+                boolean complete = true;
+                for (String key : rates.keys()) {
+                    Integer pull = values.integer(new YamlNode.ScalarNode(rates.keyLocation(key), key),
+                            rates.path(key), 1, Ppm.SCALE);
+                    Integer ppm = values.integer(rates.optional(key), rates.path(key), 0, Ppm.SCALE);
+                    if (pull == null || ppm == null) {
+                        complete = false;
+                    } else {
+                        map.put(pull, new Ppm(ppm));
+                    }
+                }
+                rates.finish();
+                if (complete) {
+                    curve = attempt(node.location(), path, () -> new PityCurve.Table(map));
+                }
+            }
+        }
+        fields.finish();
+        return curve;
+    }
+
+    private @Nullable Distribution distribution(YamlNode node, String path, boolean strategyRequired) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        String strategy = values.choice(
+                strategyRequired ? fields.required("strategy") : fields.optional("strategy"),
+                fields.path("strategy"), List.of("uniform", "split", "rate_up", "targeted"));
+        if (strategy == null) {
+            fields.finish();
+            return null;
+        }
+        Distribution distribution = switch (strategy) {
+            case "uniform" -> {
+                List<WeightedPool> weighted = poolChoice(fields);
+                yield weighted == null ? null : attempt(node.location(), path, () -> new Distribution.Uniform(weighted));
+            }
+            case "rate_up" -> rateUp(fields, node.location());
+            case "targeted" -> targeted(fields, node.location());
+            case "split" -> split(fields, node.location());
+            default -> null;
+        };
+        fields.finish();
+        return distribution;
+    }
+
+    private Distribution.@Nullable RateUp rateUp(Fields fields, Location location) {
+        Integer share = values.integer(fields.required("featured_share"), fields.path("featured_share"), 1, Ppm.SCALE);
+        YamlNode guaranteeNode = fields.optional("guarantee");
+        Guarantee guarantee = guaranteeNode == null ? null : guarantee(guaranteeNode, fields.path("guarantee"));
+        List<FeaturedItem> featured = featured(fields.required("featured"), fields.path("featured"));
+        YamlNode offRateNode = fields.optional("off_rate");
+        OffRate offRate = offRateNode == null ? null : offRate(offRateNode, fields.path("off_rate"));
+        if (share == null || featured == null || (guaranteeNode != null && guarantee == null)
+                || (offRateNode != null && offRate == null)) {
+            return null;
+        }
+        return attempt(location, fields.path(), () -> new Distribution.RateUp(new Ppm(share), guarantee, featured, offRate));
+    }
+
+    private Distribution.@Nullable Targeted targeted(Fields fields, Location location) {
+        Fields points = Fields.of(fields.required("points"), fields.path("points"), problems);
+        CounterKey counter = null;
+        Integer toGuarantee = null;
+        if (points != null) {
+            counter = values.parsed(points.required("counter"), points.path("counter"), CounterKey::new);
+            toGuarantee = values.integer(points.required("to_guarantee"), points.path("to_guarantee"), 1, Integer.MAX_VALUE);
+            points.finish();
+        }
+        YamlNode innerNode = fields.required("inner");
+        Distribution inner = innerNode == null ? null : distribution(innerNode, fields.path("inner"), false);
+        if (inner != null && !(inner instanceof Distribution.RateUp)) {
+            problems.add(innerNode.location(), fields.path("inner"), "the inner distribution of 'targeted' must be rate_up");
+            return null;
+        }
+        if (counter == null || toGuarantee == null || inner == null) {
+            return null;
+        }
+        CounterKey finalCounter = counter;
+        int finalToGuarantee = toGuarantee;
+        return attempt(location, fields.path(),
+                () -> new Distribution.Targeted((Distribution.RateUp) inner, finalCounter, finalToGuarantee));
+    }
+
+    private Distribution.@Nullable Split split(Fields fields, Location location) {
+        YamlNode prioritizedNode = fields.optional("prioritized");
+        Boolean prioritized = prioritizedNode == null ? Boolean.FALSE : values.bool(prioritizedNode, fields.path("prioritized"));
+        List<YamlNode> branchNodes = values.list(fields.required("branches"), fields.path("branches"));
+        if (branchNodes == null || prioritized == null) {
+            return null;
+        }
+        List<Branch> branches = new ArrayList<>();
+        for (int i = 0; i < branchNodes.size(); i++) {
+            Branch branch = branch(branchNodes.get(i), fields.path("branches") + "[" + i + "]");
+            if (branch == null) {
+                return null;
+            }
+            branches.add(branch);
+        }
+        return attempt(location, fields.path(), () -> new Distribution.Split(branches, prioritized));
+    }
+
+    private @Nullable Branch branch(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        BranchId id = values.parsed(fields.required("id"), fields.path("id"), BranchId::new);
+        Integer share = values.integer(fields.required("share"), fields.path("share"), 1, Ppm.SCALE);
+        YamlNode guaranteeNode = fields.optional("guarantee");
+        Guarantee guarantee = guaranteeNode == null ? null : guarantee(guaranteeNode, fields.path("guarantee"));
+        YamlNode categoriesNode = fields.optional("categories");
+        Set<CategoryId> allowed = slugs(categoriesNode, fields.path("categories"), CategoryId::new);
+        for (CategoryId category : allowed) {
+            if (!categories.containsKey(category)) {
+                problems.add(categoriesNode.location(), fields.path("categories"), "unknown category " + category);
+            }
+        }
+        YamlNode thenNode = fields.required("then");
+        Distribution then = thenNode == null ? null : distribution(thenNode, fields.path("then"), true);
+        fields.finish();
+        if (id == null || share == null || then == null || (guaranteeNode != null && guarantee == null)) {
+            return null;
+        }
+        if (categoriesNode != null) {
+            Map<String, List<ItemId>> wrong = new TreeMap<>();
+            for (ItemId item : itemsOf(then)) {
+                ItemDef def = items.get(item);
+                if (def != null && !allowed.contains(def.category())) {
+                    wrong.computeIfAbsent(def.category().value(), key -> new ArrayList<>()).add(item);
+                }
+            }
+            wrong.forEach((category, list) -> problems.add(thenNode.location(), fields.path("then"),
+                    itemList(list) + " in category " + category + ", but branch '" + id + "' is for "
+                            + allowed.stream().map(CategoryId::value).sorted().toList()));
+        }
+        return attempt(node.location(), path, () -> new Branch(id, new Ppm(share), guarantee, then));
+    }
+
+    private @Nullable Guarantee guarantee(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        CounterKey counter = values.parsed(fields.required("counter"), fields.path("counter"), CounterKey::new);
+        Integer afterLosses = values.integer(fields.required("after_losses"), fields.path("after_losses"), 1, Integer.MAX_VALUE);
+        fields.finish();
+        if (counter == null || afterLosses == null) {
+            return null;
+        }
+        return new Guarantee(counter, afterLosses);
+    }
+
+    private @Nullable List<FeaturedItem> featured(@Nullable YamlNode node, String path) {
+        List<YamlNode> entries = values.list(node, path);
+        if (entries == null) {
+            return null;
+        }
+        List<FeaturedItem> featured = new ArrayList<>();
+        boolean complete = true;
+        for (int i = 0; i < entries.size(); i++) {
+            String entryPath = path + "[" + i + "]";
+            YamlNode entry = entries.get(i);
+            ItemId item;
+            int weight = 1;
+            if (entry instanceof YamlNode.MapNode) {
+                Fields fields = Fields.of(entry, entryPath, problems);
+                item = values.parsed(fields.required("item"), fields.path("item"), ItemId::new);
+                Integer parsedWeight = values.integer(fields.optional("weight"), fields.path("weight"), 1, Integer.MAX_VALUE);
+                if (parsedWeight != null) {
+                    weight = parsedWeight;
+                }
+                fields.finish();
+            } else {
+                item = values.parsed(entry, entryPath, ItemId::new);
+            }
+            ItemDef def = item == null ? null : itemDef(item, entry.location(), entryPath);
+            if (def == null) {
+                complete = false;
+            } else {
+                featured.add(new FeaturedItem(item, def.category(), weight));
+            }
+        }
+        return complete ? featured : null;
+    }
+
+    private @Nullable OffRate offRate(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        YamlNode excludeNode = fields.optional("exclude_featured");
+        Boolean exclude = excludeNode == null ? Boolean.TRUE : values.bool(excludeNode, fields.path("exclude_featured"));
+        List<WeightedPool> weighted;
+        if (fields.has("ref")) {
+            fields.optional("ref");
+            Pool pool = poolRef(node, path);
+            weighted = pool == null ? null : List.of(WeightedPool.of(pool));
+        } else {
+            weighted = weightedPools(fields.required("pools"), fields.path("pools"));
+        }
+        fields.finish();
+        if (weighted == null || exclude == null) {
+            return null;
+        }
+        return attempt(node.location(), path, () -> new OffRate(weighted, exclude));
+    }
+
+    /** {@code pool: { ref: x }} for one pool, or {@code pools: [ { pool: x, weight: 3 } ]}. */
+    private @Nullable List<WeightedPool> poolChoice(Fields fields) {
+        boolean one = fields.has("pool");
+        boolean many = fields.has("pools");
+        if (one == many) {
+            problems.add(fields.location(), fields.path(), "give either 'pool' or 'pools'");
+            fields.optional("pool");
+            fields.optional("pools");
+            return null;
+        }
+        if (one) {
+            YamlNode node = fields.optional("pool");
+            Pool pool = poolRef(node, fields.path("pool"));
+            return pool == null ? null : List.of(WeightedPool.of(pool));
+        }
+        return weightedPools(fields.optional("pools"), fields.path("pools"));
+    }
+
+    private @Nullable List<WeightedPool> weightedPools(@Nullable YamlNode node, String path) {
+        List<YamlNode> entries = values.list(node, path);
+        if (entries == null) {
+            return null;
+        }
+        List<WeightedPool> weighted = new ArrayList<>();
+        boolean complete = true;
+        for (int i = 0; i < entries.size(); i++) {
+            Fields fields = Fields.of(entries.get(i), path + "[" + i + "]", problems);
+            if (fields == null) {
+                complete = false;
+                continue;
+            }
+            YamlNode poolNode = fields.required("pool");
+            Pool pool = poolNode == null ? null : poolRef(poolNode, fields.path("pool"));
+            YamlNode weightNode = fields.optional("weight");
+            Integer weight = weightNode == null ? Integer.valueOf(1)
+                    : values.integer(weightNode, fields.path("weight"), 1, Integer.MAX_VALUE);
+            fields.finish();
+            if (pool == null || weight == null) {
+                complete = false;
+            } else {
+                weighted.add(new WeightedPool(pool, weight));
+            }
+        }
+        return complete ? weighted : null;
+    }
+
+    /** A pool by {@code { ref: id }} or a plain {@code id}. */
+    private @Nullable Pool poolRef(@Nullable YamlNode node, String path) {
+        String id = reference(node, path);
+        if (id == null) {
+            return null;
+        }
+        PoolId poolId;
+        try {
+            poolId = new PoolId(id);
+        } catch (IllegalArgumentException e) {
+            problems.add(node.location(), path, e.getMessage());
+            return null;
+        }
+        Pool pool = pools.get(poolId);
+        if (pool == null && !knownPoolIds.contains(poolId)) {
+            problems.add(node.location(), path, "unknown pool " + poolId);
+        }
+        return pool;
+    }
+
+    // ---------------------------------------------------------------- reward rules
+
+    private @Nullable RewardRuleSet buildRules(RawDef raw) {
+        Fields fields = raw.fields();
+        int before = problems.size();
+        YamlNode depthNode = fields.optional("max_roll_depth");
+        Integer maxDepth = depthNode == null ? Integer.valueOf(RewardRuleSet.DEFAULT_MAX_ROLL_DEPTH)
+                : values.integer(depthNode, fields.path("max_roll_depth"), 0, 10);
+        List<YamlNode> groupNodes = values.list(fields.required("groups"), fields.path("groups"));
+        List<RuleGroup> groups = new ArrayList<>();
+        if (groupNodes != null) {
+            for (int i = 0; i < groupNodes.size(); i++) {
+                RuleGroup group = group(groupNodes.get(i), fields.path("groups") + "[" + i + "]");
+                if (group != null) {
+                    groups.add(group);
+                }
+            }
+        }
+        fields.finish();
+        if (problems.size() > before || maxDepth == null || groupNodes == null) {
+            return null;
+        }
+        return attempt(fields.location(), fields.path(),
+                () -> new RewardRuleSet(new RuleSetId(raw.ref().id()), raw.ref().version(), groups, maxDepth));
+    }
+
+    private @Nullable RuleGroup group(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        String id = values.text(fields.required("id"), fields.path("id"));
+        String match = values.choice(fields.required("match"), fields.path("match"), List.of("all", "first"));
+        List<YamlNode> ruleNodes = values.list(fields.required("rules"), fields.path("rules"));
+        fields.finish();
+        if (id == null || match == null || ruleNodes == null) {
+            return null;
+        }
+        List<Rule> rules = new ArrayList<>();
+        for (int i = 0; i < ruleNodes.size(); i++) {
+            Rule rule = rule(ruleNodes.get(i), path + ".rules[" + i + "]");
+            if (rule == null) {
+                return null;
+            }
+            rules.add(rule);
+        }
+        RuleGroup.Match mode = match.equals("all") ? RuleGroup.Match.ALL : RuleGroup.Match.FIRST;
+        return attempt(node.location(), path, () -> new RuleGroup(id, mode, rules));
+    }
+
+    private @Nullable Rule rule(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        YamlNode whenNode = fields.optional("when");
+        Condition when = whenNode == null ? Condition.always() : condition(whenNode, fields.path("when"));
+        List<Action> actions = new ArrayList<>();
+        boolean complete = true;
+        YamlNode grantNode = fields.optional("grant");
+        if (grantNode != null) {
+            List<YamlNode> grants = grantNode instanceof YamlNode.ListNode list ? list.items() : List.of(grantNode);
+            for (int i = 0; i < grants.size(); i++) {
+                Action grant = grant(grants.get(i), grantNode instanceof YamlNode.ListNode
+                        ? fields.path("grant") + "[" + i + "]" : fields.path("grant"));
+                if (grant == null) {
+                    complete = false;
+                } else {
+                    actions.add(grant);
+                }
+            }
+        }
+        YamlNode rollNode = fields.optional("roll");
+        if (rollNode != null) {
+            Action roll = roll(rollNode, fields.path("roll"));
+            if (roll == null) {
+                complete = false;
+            } else {
+                actions.add(roll);
+            }
+        }
+        fields.finish();
+        if (grantNode == null && rollNode == null) {
+            problems.add(node.location(), path, "a rule needs 'grant' or 'roll'");
+            return null;
+        }
+        if (when == null || !complete) {
+            return null;
+        }
+        return attempt(node.location(), path, () -> new Rule(when, actions));
+    }
+
+    private @Nullable Action grant(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        Action action = null;
+        if (fields.has("currency") == fields.has("item")) {
+            problems.add(node.location(), path, "a grant needs either 'currency' or 'item'");
+            fields.optional("currency");
+            fields.optional("item");
+            fields.optional("amount");
+            fields.optional("count");
+        } else if (fields.has("currency")) {
+            CurrencyId currency = values.parsed(fields.optional("currency"), fields.path("currency"), CurrencyId::new);
+            Long amount = values.integer(fields.required("amount"), fields.path("amount"), 1L, Long.MAX_VALUE);
+            if (currency != null && amount != null) {
+                action = new Action.GrantCurrency(currency, new Amount(amount));
+            }
+        } else {
+            YamlNode itemNode = fields.optional("item");
+            ItemId item = values.parsed(itemNode, fields.path("item"), ItemId::new);
+            YamlNode countNode = fields.optional("count");
+            Integer count = countNode == null ? Integer.valueOf(1) : values.integer(countNode, fields.path("count"), 1, Integer.MAX_VALUE);
+            if (item != null && itemDef(item, itemNode.location(), fields.path("item")) != null && count != null) {
+                action = new Action.GrantItem(item, count);
+            }
+        }
+        fields.finish();
+        return action;
+    }
+
+    private @Nullable Action roll(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        YamlNode tableNode = fields.required("table");
+        fields.finish();
+        VersionRef ref = tableNode == null ? null : versionRef(tableNode, fields.path("table"));
+        if (ref == null) {
+            return null;
+        }
+        ConfiguredTable table = resolveTable(ref, tableNode.location(), fields.path("table"));
+        return table == null ? null : new Action.Roll(table.table(), table.rules());
+    }
+
+    private @Nullable Condition condition(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        List<String> keys = fields.keys();
+        if (keys.isEmpty()) {
+            problems.add(node.location(), path, "empty condition; leave out 'when' to always apply");
+            return null;
+        }
+        List<Condition> conditions = new ArrayList<>();
+        boolean complete = true;
+        for (String key : keys) {
+            YamlNode value = fields.optional(key);
+            String keyPath = fields.path(key);
+            Condition condition = value == null ? null : switch (key) {
+                case "banner_tag" -> mapped(values.parsed(value, keyPath, Tag::new), Condition.BannerTag::new);
+                case "item_tag" -> mapped(values.parsed(value, keyPath, Tag::new), Condition.ItemTag::new);
+                case "category" -> {
+                    CategoryId category = values.parsed(value, keyPath, CategoryId::new);
+                    if (category != null && !categories.containsKey(category)) {
+                        problems.add(value.location(), keyPath, "unknown category " + category);
+                        yield null;
+                    }
+                    yield mapped(category, Condition.Category::new);
+                }
+                case "item" -> {
+                    ItemId item = values.parsed(value, keyPath, ItemId::new);
+                    yield item == null || itemDef(item, value.location(), keyPath) == null ? null : new Condition.Item(item);
+                }
+                case "rarity" -> rarity(value, keyPath);
+                case "featured" -> mapped(values.bool(value, keyPath),
+                        yes -> yes ? new Condition.Featured() : new Condition.Not(new Condition.Featured()));
+                case "guarantee_used" -> mapped(values.bool(value, keyPath),
+                        yes -> yes ? new Condition.GuaranteeUsed() : new Condition.Not(new Condition.GuaranteeUsed()));
+                case "pity_triggered" -> pityTriggered(value, keyPath);
+                case "funded_by" -> fundedBy(value, keyPath);
+                case "all" -> mapped(conditionList(value, keyPath), Condition.All::new);
+                case "any" -> {
+                    List<Condition> list = conditionList(value, keyPath);
+                    yield list == null ? null : attempt(value.location(), keyPath, () -> new Condition.Any(list));
+                }
+                case "not" -> mapped(condition(value, keyPath), Condition.Not::new);
+                default -> {
+                    problems.add(fields.keyLocation(key), path, "unknown condition '" + key + "'");
+                    yield null;
+                }
+            };
+            if (condition == null) {
+                complete = false;
+            } else {
+                conditions.add(condition);
+            }
+        }
+        if (!complete) {
+            return null;
+        }
+        return conditions.size() == 1 ? conditions.getFirst() : new Condition.All(conditions);
+    }
+
+    private @Nullable List<Condition> conditionList(YamlNode node, String path) {
+        List<YamlNode> nodes = values.list(node, path);
+        if (nodes == null) {
+            return null;
+        }
+        List<Condition> conditions = new ArrayList<>();
+        for (int i = 0; i < nodes.size(); i++) {
+            Condition condition = condition(nodes.get(i), path + "[" + i + "]");
+            if (condition == null) {
+                return null;
+            }
+            conditions.add(condition);
+        }
+        return conditions;
+    }
+
+    private @Nullable Condition rarity(YamlNode node, String path) {
+        if (node instanceof YamlNode.MapNode) {
+            Fields fields = Fields.of(node, path, problems);
+            Integer min = values.integer(fields.optional("min"), fields.path("min"), 0, MAX_RARITY);
+            YamlNode maxNode = fields.optional("max");
+            Integer max = maxNode == null ? Integer.valueOf(Integer.MAX_VALUE) : values.integer(maxNode, fields.path("max"), 0, MAX_RARITY);
+            fields.finish();
+            if (max == null) {
+                return null;
+            }
+            int finalMin = min == null ? 0 : min;
+            return attempt(node.location(), path, () -> new Condition.Rarity(finalMin, max));
+        }
+        Integer rarity = values.integer(node, path, 0, MAX_RARITY);
+        return rarity == null ? null : Condition.Rarity.exactly(rarity);
+    }
+
+    private @Nullable Condition pityTriggered(YamlNode node, String path) {
+        List<YamlNode> nodes = node instanceof YamlNode.ListNode list ? list.items() : List.of(node);
+        Set<PityTrigger> triggers = new LinkedHashSet<>();
+        for (YamlNode item : nodes) {
+            String trigger = values.choice(item, path, List.of("none", "soft", "hard"));
+            if (trigger == null) {
+                return null;
+            }
+            triggers.add(PityTrigger.valueOf(trigger.toUpperCase()));
+        }
+        return attempt(node.location(), path, () -> new Condition.PityTriggered(triggers));
+    }
+
+    private @Nullable Condition fundedBy(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        if (fields.has("any_of") == fields.has("all_of")) {
+            problems.add(node.location(), path, "give either 'any_of' or 'all_of'");
+            fields.optional("any_of");
+            fields.optional("all_of");
+            fields.finish();
+            return null;
+        }
+        boolean any = fields.has("any_of");
+        String key = any ? "any_of" : "all_of";
+        YamlNode sourcesNode = fields.optional(key);
+        Set<FundingSource> sources = slugs(sourcesNode, fields.path(key), FundingSource::new);
+        fields.finish();
+        return attempt(node.location(), path, () -> new Condition.FundedBy(sources,
+                any ? Condition.FundedBy.Match.ANY_OF : Condition.FundedBy.Match.ALL_OF));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void forEachEntry(@Nullable YamlNode node, String section, java.util.function.BiConsumer<YamlNode.Entry, String> action) {
+        if (node == null) {
+            return;
+        }
+        if (!(node instanceof YamlNode.MapNode map)) {
+            problems.add(node.location(), section, "expected a mapping of IDs to definitions");
+            return;
+        }
+        for (YamlNode.Entry entry : map.entries().values()) {
+            action.accept(entry, section + "." + entry.key());
+        }
+    }
+
+    private @Nullable ItemDef itemDef(ItemId item, Location location, String path) {
+        ItemDef def = items.get(item);
+        if (def == null) {
+            problems.add(location, path, "unknown item " + item);
+        }
+        return def;
+    }
+
+    /** {@code { ref: id }} or a plain {@code id}. */
+    private @Nullable String reference(@Nullable YamlNode node, String path) {
+        if (node instanceof YamlNode.MapNode) {
+            Fields fields = Fields.of(node, path, problems);
+            String id = values.text(fields.required("ref"), fields.path("ref"));
+            fields.finish();
+            return id;
+        }
+        return values.text(node, path);
+    }
+
+    private @Nullable VersionRef versionRef(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        String id = values.text(fields.required("id"), fields.path("id"));
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        fields.finish();
+        return id == null || version == null ? null : new VersionRef(id, version);
+    }
+
+    private <T> Set<T> slugs(@Nullable YamlNode node, String path, Function<String, T> parse) {
+        Set<T> result = new LinkedHashSet<>();
+        List<YamlNode> nodes = values.list(node, path);
+        if (nodes == null) {
+            return result;
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            T value = values.parsed(nodes.get(i), path + "[" + i + "]", parse);
+            if (value != null && !result.add(value)) {
+                problems.add(nodes.get(i).location(), path, value + " is listed more than once");
+            }
+        }
+        return result;
+    }
+
+    private <T> @Nullable T parse(String text, Location location, String path, Function<String, T> parse) {
+        try {
+            return parse.apply(text);
+        } catch (IllegalArgumentException e) {
+            problems.add(location, path, e.getMessage());
+            return null;
+        }
+    }
+
+    private <T> @Nullable T attempt(Location location, String path, Supplier<T> build) {
+        try {
+            return build.get();
+        } catch (IllegalArgumentException e) {
+            problems.add(location, path, e.getMessage());
+            return null;
+        }
+    }
+
+    private static String itemList(List<ItemId> items) {
+        String names = String.join(", ", items.stream().map(ItemId::value).toList());
+        return items.size() == 1 ? "item " + names + " is" : "items " + names + " are";
+    }
+
+    private static <A, B> @Nullable B mapped(@Nullable A value, Function<A, B> map) {
+        return value == null ? null : map.apply(value);
+    }
+
+    /** Every item a distribution can give: featured items and the entries of every pool it uses. */
+    static Set<ItemId> itemsOf(Distribution distribution) {
+        Set<ItemId> result = new LinkedHashSet<>();
+        switch (distribution) {
+            case Distribution.Uniform uniform -> uniform.pools().forEach(p -> p.pool().entries().forEach(e -> result.add(e.item())));
+            case Distribution.Split split -> split.branches().forEach(b -> result.addAll(itemsOf(b.then())));
+            case Distribution.RateUp rateUp -> {
+                result.addAll(rateUp.featuredItems());
+                if (rateUp.offRate() != null) {
+                    rateUp.offRate().pools().forEach(p -> p.pool().entries().forEach(e -> result.add(e.item())));
+                }
+            }
+            case Distribution.Targeted targeted -> result.addAll(itemsOf(targeted.inner()));
+        }
+        return result;
+    }
+}

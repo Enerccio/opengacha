@@ -1,0 +1,21 @@
+# design.md §8.4: spark model. Flat rates, no pity, no guarantee; spark points come from reward rules.
+
+pity_pools:
+  limited_spark: { tags: [limited, character], counters: [] }
+
+rate_table:
+  id: limited_spark
+  version: 1
+  pity_pool: limited_spark
+  tiers:
+    - { rarity: 5, base: 40_000 }      # flat 4 %
+    - { rarity: 4, base: 430_000 }
+    - { rarity: 3, base: remainder }
+  distribution:
+    5:
+      strategy: rate_up
+      featured_share: 500_000
+      featured: [char_aria]
+      off_rate: { ref: pool_standard_5 }
+    4: { strategy: uniform, pool: { ref: pool_standard_4 } }
+    3: { strategy: uniform, pool: { ref: pool_weapons_3 } }

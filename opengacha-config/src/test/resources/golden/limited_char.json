@@ -1,0 +1,286 @@
+{
+  "rate_table" : "limited_char",
+  "version" : 1,
+  "content_hash" : "ada50767a45b354b9026c71606ca94432423fce518ddf47122408db5f2d5c3e4",
+  "tiers" : [ {
+    "rarity" : 5,
+    "base_ppm" : 6000,
+    "consolidated_ppm" : 16052,
+    "soft_pity_start" : 74,
+    "soft_pity_step_ppm" : 60000,
+    "hard_pity" : 90,
+    "featured_share_ppm" : 500000,
+    "guarantee_after_losses" : 1
+  }, {
+    "rarity" : 4,
+    "base_ppm" : 51000,
+    "consolidated_ppm" : 117916,
+    "soft_pity_start" : null,
+    "soft_pity_step_ppm" : null,
+    "hard_pity" : 10,
+    "featured_share_ppm" : 500000,
+    "guarantee_after_losses" : 1
+  }, {
+    "rarity" : 3,
+    "base_ppm" : 943000,
+    "consolidated_ppm" : 866032,
+    "soft_pity_start" : null,
+    "soft_pity_step_ppm" : null,
+    "hard_pity" : null,
+    "featured_share_ppm" : null,
+    "guarantee_after_losses" : null
+  } ],
+  "items" : [ {
+    "item" : "char_aria",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : true,
+    "sources" : [ "featured" ],
+    "numerator" : "3",
+    "denominator" : "1000",
+    "ppm" : 3000
+  }, {
+    "item" : "char_a",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_b",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_c",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_d",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_e",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_f",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_g",
+    "category" : "character",
+    "rarity" : 5,
+    "featured" : false,
+    "sources" : [ "pool_standard_5" ],
+    "numerator" : "3",
+    "denominator" : "7000",
+    "ppm" : 429
+  }, {
+    "item" : "char_x",
+    "category" : "character",
+    "rarity" : 4,
+    "featured" : true,
+    "sources" : [ "featured" ],
+    "numerator" : "17",
+    "denominator" : "2000",
+    "ppm" : 8500
+  }, {
+    "item" : "char_y",
+    "category" : "character",
+    "rarity" : 4,
+    "featured" : true,
+    "sources" : [ "featured" ],
+    "numerator" : "17",
+    "denominator" : "2000",
+    "ppm" : 8500
+  }, {
+    "item" : "char_z",
+    "category" : "character",
+    "rarity" : 4,
+    "featured" : true,
+    "sources" : [ "featured" ],
+    "numerator" : "17",
+    "denominator" : "2000",
+    "ppm" : 8500
+  }, {
+    "item" : "char_m",
+    "category" : "character",
+    "rarity" : 4,
+    "featured" : false,
+    "sources" : [ "pool_standard_4" ],
+    "numerator" : "51",
+    "denominator" : "8000",
+    "ppm" : 6375
+  }, {
+    "item" : "char_n",
+    "category" : "character",
+    "rarity" : 4,
+    "featured" : false,
+    "sources" : [ "pool_standard_4" ],
+    "numerator" : "51",
+    "denominator" : "8000",
+    "ppm" : 6375
+  }, {
+    "item" : "wpn_4a",
+    "category" : "weapon",
+    "rarity" : 4,
+    "featured" : false,
+    "sources" : [ "pool_standard_4" ],
+    "numerator" : "51",
+    "denominator" : "8000",
+    "ppm" : 6375
+  }, {
+    "item" : "wpn_4b",
+    "category" : "weapon",
+    "rarity" : 4,
+    "featured" : false,
+    "sources" : [ "pool_standard_4" ],
+    "numerator" : "51",
+    "denominator" : "8000",
+    "ppm" : 6375
+  }, {
+    "item" : "wpn_3a",
+    "category" : "weapon",
+    "rarity" : 3,
+    "featured" : false,
+    "sources" : [ "pool_weapons_3" ],
+    "numerator" : "943",
+    "denominator" : "5000",
+    "ppm" : 188600
+  }, {
+    "item" : "wpn_3b",
+    "category" : "weapon",
+    "rarity" : 3,
+    "featured" : false,
+    "sources" : [ "pool_weapons_3" ],
+    "numerator" : "943",
+    "denominator" : "5000",
+    "ppm" : 188600
+  }, {
+    "item" : "wpn_3c",
+    "category" : "weapon",
+    "rarity" : 3,
+    "featured" : false,
+    "sources" : [ "pool_weapons_3" ],
+    "numerator" : "943",
+    "denominator" : "5000",
+    "ppm" : 188600
+  }, {
+    "item" : "wpn_3d",
+    "category" : "weapon",
+    "rarity" : 3,
+    "featured" : false,
+    "sources" : [ "pool_weapons_3" ],
+    "numerator" : "943",
+    "denominator" : "5000",
+    "ppm" : 188600
+  }, {
+    "item" : "wpn_3e",
+    "category" : "weapon",
+    "rarity" : 3,
+    "featured" : false,
+    "sources" : [ "pool_weapons_3" ],
+    "numerator" : "943",
+    "denominator" : "5000",
+    "ppm" : 188600
+  } ],
+  "featured" : {
+    "expected_pulls" : 93.45,
+    "median" : 80,
+    "p90" : 155,
+    "p99" : 161,
+    "worst_case" : 180
+  },
+  "secondary_rolls" : [ {
+    "rate_table" : "cosmetic_roll",
+    "version" : 1,
+    "trigger" : "not (rarity 5)",
+    "trigger_ppm" : 983948,
+    "items" : [ {
+      "item" : "cos_a",
+      "category" : "cosmetic",
+      "rarity" : 1,
+      "numerator" : "1",
+      "denominator" : "150",
+      "per_roll_ppm" : 6667,
+      "per_pull_ppm" : 6560
+    }, {
+      "item" : "cos_b",
+      "category" : "cosmetic",
+      "rarity" : 1,
+      "numerator" : "1",
+      "denominator" : "150",
+      "per_roll_ppm" : 6667,
+      "per_pull_ppm" : 6560
+    }, {
+      "item" : "cos_c",
+      "category" : "cosmetic",
+      "rarity" : 1,
+      "numerator" : "1",
+      "denominator" : "150",
+      "per_roll_ppm" : 6667,
+      "per_pull_ppm" : 6560
+    }, {
+      "item" : "nothing",
+      "category" : "nothing",
+      "rarity" : 0,
+      "numerator" : "49",
+      "denominator" : "50",
+      "per_roll_ppm" : 980000,
+      "per_pull_ppm" : 964269
+    } ]
+  } ],
+  "pull_rewards" : [ {
+    "group" : "spark",
+    "applies" : "every matching rule",
+    "when" : "paid at least partly with premium_free or premium_paid or ticket_limited",
+    "reward" : "+1 spark_limited"
+  }, {
+    "group" : "rarity_value",
+    "applies" : "first matching rule",
+    "when" : "rarity 5",
+    "reward" : "+10 exchange_star"
+  }, {
+    "group" : "rarity_value",
+    "applies" : "first matching rule",
+    "when" : "rarity 4",
+    "reward" : "+2 exchange_star"
+  }, {
+    "group" : "rarity_value",
+    "applies" : "first matching rule",
+    "when" : "rarity 3",
+    "reward" : "+15 exchange_dust"
+  }, {
+    "group" : "consolation",
+    "applies" : "first matching rule",
+    "when" : "not (rarity 5)",
+    "reward" : "a free roll on cosmetic_roll v1"
+  } ]
+}

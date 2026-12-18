@@ -1,0 +1,39 @@
+# design.md §7.4: two featured characters; off-rate from the standard pool (weight 3) and a rerun pool (weight 1).
+
+pity_pools:
+  limited_duo:
+    tags: [limited, character]
+    counters: [since_5, since_4, lost_5050, lost_4_5050]
+
+rate_table:
+  id: limited_duo
+  version: 1
+  pity_pool: limited_duo
+  tiers:
+    - rarity: 5
+      base: 6_000
+      pity: { counter: since_5, hard: 90, curve: { type: linear, start: 74, step: 60_000 } }
+      resets: [since_5, since_4]
+    - rarity: 4
+      base: 51_000
+      pity: { counter: since_4, hard: 10 }
+      resets: [since_4]
+    - { rarity: 3, base: remainder }
+  distribution:
+    5:
+      strategy: rate_up
+      featured_share: 500_000
+      guarantee: { counter: lost_5050, after_losses: 1 }
+      featured: [char_aria, char_bren]
+      off_rate:
+        exclude_featured: true
+        pools:
+          - { pool: pool_standard_5_full, weight: 3 }
+          - { pool: pool_winter_rerun_5, weight: 1 }
+    4:
+      strategy: rate_up
+      featured_share: 500_000
+      guarantee: { counter: lost_4_5050, after_losses: 1 }
+      featured: [char_x, char_y, char_z]
+      off_rate: { ref: pool_standard_4 }
+    3: { strategy: uniform, pool: { ref: pool_weapons_3 } }

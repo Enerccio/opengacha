@@ -1,0 +1,60 @@
+# Items, categories and pools used by the example rate tables.
+
+categories:
+  character: { acquisition: { ref: acq_character } }
+  weapon:    { acquisition: { ref: acq_weapon } }
+  cosmetic:  { acquisition: { ref: acq_cosmetic } }
+  nothing:   {}
+
+items:
+  # 5★ characters
+  char_aria: { category: character, rarity: 5, tags: [limited, fire] }
+  char_bren: { category: character, rarity: 5, tags: [limited, water] }
+  char_a:    { category: character, rarity: 5 }
+  char_b:    { category: character, rarity: 5 }
+  char_c:    { category: character, rarity: 5 }
+  char_d:    { category: character, rarity: 5 }
+  char_e:    { category: character, rarity: 5 }
+  char_f:    { category: character, rarity: 5 }
+  char_g:    { category: character, rarity: 5 }
+  char_h:    { category: character, rarity: 5 }
+  char_w1:   { category: character, rarity: 5, tags: [winter] }
+  char_w2:   { category: character, rarity: 5, tags: [winter] }
+  # 4★ characters
+  char_x: { category: character, rarity: 4 }
+  char_y: { category: character, rarity: 4 }
+  char_z: { category: character, rarity: 4 }
+  char_m: { category: character, rarity: 4 }
+  char_n: { category: character, rarity: 4 }
+  # weapons
+  wpn_halberd: { category: weapon, rarity: 5, tags: [limited, polearm] }
+  wpn_bow:     { category: weapon, rarity: 5, tags: [limited, bow] }
+  wpn_s1: { category: weapon, rarity: 5 }
+  wpn_s2: { category: weapon, rarity: 5 }
+  wpn_s3: { category: weapon, rarity: 5 }
+  wpn_s4: { category: weapon, rarity: 5 }
+  wpn_s5: { category: weapon, rarity: 5 }
+  wpn_4a: { category: weapon, rarity: 4 }
+  wpn_4b: { category: weapon, rarity: 4 }
+  wpn_4c: { category: weapon, rarity: 4 }
+  wpn_3a: { category: weapon, rarity: 3 }
+  wpn_3b: { category: weapon, rarity: 3 }
+  wpn_3c: { category: weapon, rarity: 3 }
+  wpn_3d: { category: weapon, rarity: 3 }
+  wpn_3e: { category: weapon, rarity: 3 }
+  # secondary roll results
+  cos_a:   { category: cosmetic, rarity: 1 }
+  cos_b:   { category: cosmetic, rarity: 1 }
+  cos_c:   { category: cosmetic, rarity: 1 }
+  nothing: { category: nothing, rarity: 0 }
+
+pools:
+  pool_standard_5:        { items: [char_a, char_b, char_c, char_d, char_e, char_f, char_g] }
+  pool_standard_5_full:   { items: [char_aria, char_a, char_b, char_c, char_d, char_e, char_f, char_g, char_h] }
+  pool_winter_rerun_5:    { items: [char_w1, char_w2, char_h] }
+  pool_standard_4:        { items: [char_x, char_y, char_m, char_n, wpn_4a, wpn_4b] }
+  pool_standard_weapon_5: { items: [wpn_s1, wpn_s2, wpn_s3, wpn_s4, wpn_s5] }
+  pool_weapon_4:          { items: [wpn_4a, wpn_4b, wpn_4c] }
+  pool_weapons_3:         { items: [wpn_3a, wpn_3b, wpn_3c, wpn_3d, wpn_3e] }
+  pool_cosmetics:         { items: [cos_a, cos_b, cos_c] }
+  pool_nothing:           { items: [nothing] }
