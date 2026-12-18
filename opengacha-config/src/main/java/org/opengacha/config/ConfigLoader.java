@@ -88,6 +88,7 @@ public final class ConfigLoader {
     private final Map<BannerTypeId, BannerTypeDef> bannerTypes = new LinkedHashMap<>();
     private final List<RawBanner> rawBanners = new ArrayList<>();
     private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
+    private final Map<CurrencyId, CurrencyDef> currencies = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
 
     private ConfigLoader() {}
@@ -108,7 +109,7 @@ public final class ConfigLoader {
         Map<VersionRef, RewardRuleSet> rules = new LinkedHashMap<>();
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
         return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
-                loader.bannerTypes, loader.banners);
+                loader.bannerTypes, loader.banners, loader.currencies);
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -136,6 +137,7 @@ public final class ConfigLoader {
         rawDefinition(top.optional("rate_table"), "rate_table", rawTables);
         rawDefinition(top.optional("reward_rules"), "reward_rules", rawRules);
         forEachEntry(top.optional("banner_types"), "banner_types", this::bannerType);
+        forEachEntry(top.optional("currencies"), "currencies", this::currency);
         YamlNode banner = top.optional("banner");
         if (banner != null) {
             rawBanners.add(new RawBanner(banner));
@@ -248,6 +250,166 @@ public final class ConfigLoader {
         }
         for (RawBanner raw : rawBanners) {
             banner(raw.node());
+        }
+        checkCurrencies();
+    }
+
+    // ---------------------------------------------------------------- currencies
+
+    private void currency(YamlNode.Entry entry, String path) {
+        CurrencyId id = parse(entry.key(), entry.keyLocation(), path, CurrencyId::new);
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return;
+        }
+        int before = problems.size();
+        String kindText = values.choice(fields.required("kind"), fields.path("kind"), List.of("premium", "standard", "token"));
+        CurrencyDef.Scope scope = CurrencyDef.Scope.GLOBAL;
+        YamlNode scopeNode = fields.optional("scope");
+        if (scopeNode != null) {
+            Fields scopeFields = Fields.of(scopeNode, fields.path("scope"), problems);
+            if (scopeFields != null) {
+                String type = values.choice(scopeFields.required("type"), scopeFields.path("type"),
+                        List.of("global", "tag", "pool", "banner"));
+                String ref = null;
+                if (type != null && !type.equals("global")) {
+                    ref = values.parsed(scopeFields.required(type), scopeFields.path(type), text -> {
+                        new Tag(text); // the same slug rules for tags, pools and banners
+                        return text;
+                    });
+                }
+                scopeFields.finish();
+                if (type != null) {
+                    scope = new CurrencyDef.Scope(CurrencyDef.ScopeType.valueOf(type.toUpperCase()), ref);
+                }
+            }
+        }
+        YamlNode capNode = fields.optional("cap");
+        Long cap = capNode == null ? null : values.integer(capNode, fields.path("cap"), 1L, Long.MAX_VALUE);
+        YamlNode overflowNode = fields.optional("on_overflow");
+        CurrencyDef.Policy overflow = overflowNode == null ? null
+                : policy(overflowNode, fields.path("on_overflow"), List.of("convert", "discard"));
+        YamlNode scopeEndNode = fields.optional("on_scope_end");
+        CurrencyDef.Policy scopeEnd = scopeEndNode == null ? null
+                : policy(scopeEndNode, fields.path("on_scope_end"), List.of("convert", "expire", "keep"));
+        List<CurrencyDef.SpendGroup> spendOrder = CurrencyDef.DEFAULT_SPEND_ORDER;
+        YamlNode orderNode = fields.optional("spend_order");
+        if (orderNode != null) {
+            List<YamlNode> groups = values.list(orderNode, fields.path("spend_order"));
+            if (groups != null) {
+                List<CurrencyDef.SpendGroup> order = new ArrayList<>();
+                for (YamlNode group : groups) {
+                    String name = values.choice(group, fields.path("spend_order"), List.of("free_expiring", "free", "paid"));
+                    if (name != null) {
+                        order.add(CurrencyDef.SpendGroup.valueOf(name.toUpperCase()));
+                    }
+                }
+                if (new LinkedHashSet<>(order).size() != 3 || order.size() != 3) {
+                    problems.add(orderNode.location(), fields.path("spend_order"),
+                            "must list free_expiring, free and paid, each once");
+                }
+                spendOrder = order;
+            }
+        }
+        fields.finish();
+        if (kindText == null || problems.size() > before) {
+            return;
+        }
+        CurrencyDef.Kind kind = CurrencyDef.Kind.valueOf(kindText.toUpperCase());
+        if (kind == CurrencyDef.Kind.PREMIUM && (scope.type() != CurrencyDef.ScopeType.GLOBAL || cap != null)) {
+            problems.add(fields.location(), path, "a premium currency is bought with money: it can have no scope and no cap");
+        }
+        if ((cap == null) != (overflow == null)) {
+            problems.add(fields.location(), path, cap == null ? "on_overflow needs a cap" : "a cap needs on_overflow (convert or discard)");
+        }
+        boolean global = scope.type() == CurrencyDef.ScopeType.GLOBAL;
+        if (global && scopeEnd != null) {
+            problems.add(fields.location(), path, "a global currency never ends: remove on_scope_end");
+        }
+        if (!global && scopeEnd == null) {
+            problems.add(fields.location(), path, "a scoped currency needs on_scope_end (convert, expire or keep); there is no default");
+        }
+        if (currencies.containsKey(id)) {
+            problems.add(entry.keyLocation(), path, "currency " + id + " is already defined at " + currencies.get(id).location());
+            return;
+        }
+        currencies.put(id, new CurrencyDef(id, kind, scope, cap, overflow, scopeEnd, spendOrder, entry.keyLocation()));
+    }
+
+    private CurrencyDef.@Nullable Policy policy(YamlNode node, String path, List<String> actions) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        String action = values.choice(fields.required("action"), fields.path("action"), actions);
+        CurrencyDef.Policy policy = null;
+        if ("convert".equals(action)) {
+            CurrencyId to = values.parsed(fields.required("to"), fields.path("to"), CurrencyId::new);
+            int[] ratio = values.parsed(fields.required("ratio"), fields.path("ratio"), ConfigLoader::ratio);
+            if (to != null && ratio != null) {
+                policy = new CurrencyDef.Policy(CurrencyDef.Action.CONVERT, to, ratio[0], ratio[1]);
+            }
+        } else if (action != null) {
+            policy = CurrencyDef.Policy.of(CurrencyDef.Action.valueOf(action.toUpperCase()));
+        }
+        fields.finish();
+        return policy;
+    }
+
+    /** {@code "1:10"}: one unit becomes ten. */
+    private static int[] ratio(String text) {
+        String[] parts = text.split(":");
+        try {
+            if (parts.length == 2) {
+                int from = Integer.parseInt(parts[0].strip());
+                int to = Integer.parseInt(parts[1].strip());
+                if (from > 0 && to > 0) {
+                    return new int[] {from, to};
+                }
+            }
+        } catch (NumberFormatException e) {
+            // reported below
+        }
+        throw new IllegalArgumentException("expected a ratio of two positive whole numbers such as \"1:10\", got '" + text + "'");
+    }
+
+    /** Conversion targets exist and conversions can't loop; scope references exist. */
+    private void checkCurrencies() {
+        for (CurrencyDef currency : currencies.values()) {
+            String path = "currencies." + currency.id();
+            for (CurrencyDef.Policy policy : java.util.Arrays.asList(currency.onOverflow(), currency.onScopeEnd())) {
+                if (policy != null && policy.to() != null) {
+                    if (!currencies.containsKey(policy.to())) {
+                        problems.add(currency.location(), path, "converts to unknown currency " + policy.to());
+                    } else if (policy.to().equals(currency.id())) {
+                        problems.add(currency.location(), path, "converts to itself");
+                    }
+                }
+            }
+            CurrencyDef.Scope scope = currency.scope();
+            if (scope.type() == CurrencyDef.ScopeType.POOL && !pityPools.containsKey(new PityPoolId(scope.ref()))) {
+                problems.add(currency.location(), path, "scope: unknown pity pool " + scope.ref());
+            }
+            if (scope.type() == CurrencyDef.ScopeType.BANNER && !banners.containsKey(new BannerId(scope.ref()))) {
+                problems.add(currency.location(), path, "scope: unknown banner " + scope.ref());
+            }
+            if (scope.type() == CurrencyDef.ScopeType.TAG
+                    && pityPools.values().stream().noneMatch(pool -> pool.tags().contains(new Tag(scope.ref())))) {
+                problems.add(currency.location(), path, "scope: no pity pool has the tag " + scope.ref());
+            }
+        }
+        for (CurrencyDef currency : currencies.values()) {
+            List<CurrencyId> chain = new ArrayList<>();
+            CurrencyDef current = currency;
+            while (current != null && current.onOverflow() != null && current.onOverflow().to() != null) {
+                if (chain.contains(current.id())) {
+                    problems.add(currency.location(), "currencies." + currency.id(), "overflow conversions loop: "
+                            + String.join(" -> ", chain.stream().map(CurrencyId::value).toList()) + " -> " + current.id());
+                    break;
+                }
+                chain.add(current.id());
+                current = currencies.get(current.onOverflow().to());
+            }
         }
     }
 

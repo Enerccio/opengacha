@@ -29,7 +29,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * </pre>
  */
 @ConfigurationProperties("opengacha")
-public record OpenGachaProperties(@Nullable List<RegionProperties> regions, @Nullable AuthProperties auth) {
+public record OpenGachaProperties(
+        @Nullable List<RegionProperties> regions, @Nullable AuthProperties auth, @Nullable WalletProperties wallet) {
 
     /** Default session lifetime. */
     public static final Duration DEFAULT_SESSION_TTL = Duration.ofDays(30);
@@ -49,6 +50,27 @@ public record OpenGachaProperties(@Nullable List<RegionProperties> regions, @Nul
 
     public boolean devIdentities() {
         return auth != null && Boolean.TRUE.equals(auth.devIdentities());
+    }
+
+    public static final Duration DEFAULT_EXPIRING_SOON = Duration.ofDays(7);
+    public static final Duration DEFAULT_EXPIRY_INTERVAL = Duration.ofMinutes(5);
+
+    /**
+     * Currencies.
+     *
+     * @param expiringSoon how far ahead the wallet API reports currency as expiring soon; 7 days if
+     *     omitted
+     * @param expiryInterval how often this server expires lots past their expiry; 5 minutes if
+     *     omitted, 0 to leave it to other servers. Safe to run on every server at once.
+     */
+    public record WalletProperties(@Nullable Duration expiringSoon, @Nullable Duration expiryInterval) {}
+
+    public Duration expiringSoon() {
+        return wallet == null || wallet.expiringSoon() == null ? DEFAULT_EXPIRING_SOON : wallet.expiringSoon();
+    }
+
+    public Duration expiryInterval() {
+        return wallet == null || wallet.expiryInterval() == null ? DEFAULT_EXPIRY_INTERVAL : wallet.expiryInterval();
     }
 
     private static final DateTimeFormatter HOURS_MINUTES = DateTimeFormatter.ofPattern("HH:mm");

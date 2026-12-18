@@ -5,6 +5,7 @@ import static org.opengacha.persistence.jooq.Tables.BANNER;
 import static org.opengacha.persistence.jooq.Tables.BANNER_OVERLAY;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE;
 import static org.opengacha.persistence.jooq.Tables.CATEGORY;
+import static org.opengacha.persistence.jooq.Tables.CURRENCY;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.PITY_POOL;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
@@ -24,7 +25,9 @@ import org.opengacha.common.id.CounterKey;
 import org.opengacha.common.id.Tag;
 import org.opengacha.config.BannerDef;
 import org.opengacha.config.BannerTypeDef;
+import org.opengacha.config.BundleChecks;
 import org.opengacha.config.CategoryDef;
+import org.opengacha.config.CurrencyDef;
 import org.opengacha.config.ConfigWriter;
 import org.opengacha.config.ConfiguredTable;
 import org.opengacha.config.ItemDef;
@@ -34,6 +37,7 @@ import org.opengacha.config.VersionRef;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
 import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
+import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
 import org.opengacha.persistence.jooq.tables.records.ItemRecord;
 import org.opengacha.persistence.jooq.tables.records.PityPoolRecord;
 import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
@@ -64,10 +68,12 @@ public final class CatalogImport {
     /** @throws org.opengacha.common.error.DomainException a conflict listing everything refused */
     public ImportReport importConfig(DSLContext dsl, LoadedConfig config, Actor actor) {
         Run run = new Run(dsl, config, actor, Db.now(clock));
+        BundleChecks.check(config).forEach(problem -> run.problems.add(problem.toString()));
         run.categories();
         run.items();
         run.pityPools();
         run.bannerTypes();
+        run.currencies();
         run.rateTables();
         run.banners();
         if (!run.problems.isEmpty()) {
@@ -202,6 +208,81 @@ public final class CatalogImport {
                     unchanged.add(what);
                 }
             }
+        }
+
+        void currencies() {
+            Map<String, CurrencyRecord> existing = dsl.selectFrom(CURRENCY).fetchMap(CURRENCY.CURRENCY_ID);
+            for (CurrencyDef def : config.currencies().values().stream()
+                    .sorted(Comparator.comparing(def -> def.id().value())).toList()) {
+                String what = "currency " + def.id();
+                CurrencyRecord row = existing.remove(def.id().value());
+                if (row == null) {
+                    CurrencyRecord fresh = dsl.newRecord(CURRENCY);
+                    fresh.setCurrencyId(def.id().value());
+                    fresh.setKind(def.kind().name());
+                    fresh.setScopeType(def.scope().type().name());
+                    fresh.setScopeRef(def.scope().ref());
+                    fillCurrency(fresh, def);
+                    fresh.setCreatedAt(now);
+                    fresh.setUpdatedAt(now);
+                    fresh.insert();
+                    created.add(what);
+                } else if (!row.getKind().equals(def.kind().name()) || !row.getScopeType().equals(def.scope().type().name())
+                        || !Objects.equals(row.getScopeRef(), def.scope().ref())) {
+                    problems.add(what + " is " + row.getKind() + " scoped " + row.getScopeType()
+                            + (row.getScopeRef() == null ? "" : " " + row.getScopeRef())
+                            + "; its kind and scope cannot change. Create a new currency instead");
+                } else {
+                    CurrencyRecord wanted = dsl.newRecord(CURRENCY);
+                    fillCurrency(wanted, def);
+                    if (!sameSettings(row, wanted) || row.getDeprecatedAt() != null) {
+                        fillCurrency(row, def);
+                        row.setDeprecatedAt(null);
+                        row.setUpdatedAt(now);
+                        row.store();
+                        updated.add(what);
+                    } else {
+                        unchanged.add(what);
+                    }
+                }
+            }
+            for (CurrencyRecord row : existing.values()) {
+                if (row.getDeprecatedAt() == null) {
+                    row.setDeprecatedAt(now);
+                    row.setUpdatedAt(now);
+                    row.store();
+                    deprecated.add("currency " + row.getCurrencyId());
+                }
+            }
+        }
+
+        /** jOOQ marks a field changed on any set, so compare the settings themselves. */
+        private static boolean sameSettings(CurrencyRecord a, CurrencyRecord b) {
+            return Objects.equals(a.getCap(), b.getCap())
+                    && Objects.equals(a.getOverflowAction(), b.getOverflowAction())
+                    && Objects.equals(a.getOverflowTo(), b.getOverflowTo())
+                    && Objects.equals(a.getOverflowFrom(), b.getOverflowFrom())
+                    && Objects.equals(a.getOverflowToUnits(), b.getOverflowToUnits())
+                    && Objects.equals(a.getScopeEndAction(), b.getScopeEndAction())
+                    && Objects.equals(a.getScopeEndTo(), b.getScopeEndTo())
+                    && Objects.equals(a.getScopeEndFrom(), b.getScopeEndFrom())
+                    && Objects.equals(a.getScopeEndToUnits(), b.getScopeEndToUnits())
+                    && java.util.Arrays.equals(a.getSpendOrder(), b.getSpendOrder());
+        }
+
+        private static void fillCurrency(CurrencyRecord row, CurrencyDef def) {
+            row.setCap(def.cap());
+            CurrencyDef.Policy overflow = def.onOverflow();
+            row.setOverflowAction(overflow == null ? null : overflow.action().name());
+            row.setOverflowTo(overflow == null || overflow.to() == null ? null : overflow.to().value());
+            row.setOverflowFrom(overflow == null || overflow.to() == null ? null : overflow.fromUnits());
+            row.setOverflowToUnits(overflow == null || overflow.to() == null ? null : overflow.toUnits());
+            CurrencyDef.Policy scopeEnd = def.onScopeEnd();
+            row.setScopeEndAction(scopeEnd == null ? null : scopeEnd.action().name());
+            row.setScopeEndTo(scopeEnd == null || scopeEnd.to() == null ? null : scopeEnd.to().value());
+            row.setScopeEndFrom(scopeEnd == null || scopeEnd.to() == null ? null : scopeEnd.fromUnits());
+            row.setScopeEndToUnits(scopeEnd == null || scopeEnd.to() == null ? null : scopeEnd.toUnits());
+            row.setSpendOrder(def.spendOrder().stream().map(Enum::name).toArray(String[]::new));
         }
 
         void bannerTypes() {

@@ -45,7 +45,7 @@ class CatalogTest {
 
     private static final List<String> EXAMPLES = List.of(
             "catalog.yaml", "limited_char.yaml", "limited_duo.yaml", "limited_spark.yaml", "limited_weapon.yaml",
-            "rewards.yaml", "standard.yaml", "banners.yaml");
+            "rewards.yaml", "standard.yaml", "banners.yaml", "currencies.yaml");
     private static final Actor ALICE = new Actor("alice");
     private static final Actor BOB = new Actor("bob");
     private static final BannerId ARIA = new BannerId("limited_aria_2027_01");
@@ -158,7 +158,7 @@ class CatalogTest {
     void importStoresDraftsAndIsIdempotent() {
         ImportReport first = importBundle(bundle());
 
-        assertThat(first.created()).contains("item char_aria", "pity pool limited_char", "banner type rerun_character",
+        assertThat(first.created()).contains("item char_aria", "currency spark_limited", "pity pool limited_char", "banner type rerun_character",
                 "rate table limited_char v1", "rate table cosmetic_roll v1", "banner limited_aria_2027_01");
         assertThat(tableState(CHAR_V1)).isEqualTo(VersionState.DRAFT);
         assertThat(bannerState()).isEqualTo(VersionState.DRAFT);

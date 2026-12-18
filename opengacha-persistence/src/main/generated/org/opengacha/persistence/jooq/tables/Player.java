@@ -37,7 +37,11 @@ import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Indexes;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.AccountChange.AccountChangePath;
+import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
+import org.opengacha.persistence.jooq.tables.Currency.CurrencyPath;
+import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
+import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
@@ -226,6 +230,30 @@ public class Player extends TableImpl<PlayerRecord> {
         return _accountChange;
     }
 
+    private transient BalancePath _balance;
+
+    /**
+     * Get the implicit to-many join path to the <code>balance</code> table
+     */
+    public BalancePath balance() {
+        if (_balance == null)
+            _balance = new BalancePath(this, null, Keys.BALANCE__BALANCE_PLAYER_ID_FKEY.getInverseKey());
+
+        return _balance;
+    }
+
+    private transient CurrencyLotPath _currencyLot;
+
+    /**
+     * Get the implicit to-many join path to the <code>currency_lot</code> table
+     */
+    public CurrencyLotPath currencyLot() {
+        if (_currencyLot == null)
+            _currencyLot = new CurrencyLotPath(this, null, Keys.CURRENCY_LOT__CURRENCY_LOT_PLAYER_ID_FKEY.getInverseKey());
+
+        return _currencyLot;
+    }
+
     private transient IdempotencyPath _idempotency;
 
     /**
@@ -236,6 +264,18 @@ public class Player extends TableImpl<PlayerRecord> {
             _idempotency = new IdempotencyPath(this, null, Keys.IDEMPOTENCY__IDEMPOTENCY_PLAYER_ID_FKEY.getInverseKey());
 
         return _idempotency;
+    }
+
+    private transient LedgerPath _ledger;
+
+    /**
+     * Get the implicit to-many join path to the <code>ledger</code> table
+     */
+    public LedgerPath ledger() {
+        if (_ledger == null)
+            _ledger = new LedgerPath(this, null, Keys.LEDGER__LEDGER_PLAYER_ID_FKEY.getInverseKey());
+
+        return _ledger;
     }
 
     private transient LoginIdentityPath _loginIdentity;
@@ -249,6 +289,14 @@ public class Player extends TableImpl<PlayerRecord> {
             _loginIdentity = new LoginIdentityPath(this, null, Keys.LOGIN_IDENTITY__LOGIN_IDENTITY_PLAYER_ID_FKEY.getInverseKey());
 
         return _loginIdentity;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>currency</code>
+     * table
+     */
+    public CurrencyPath currency() {
+        return balance().currency();
     }
 
     @Override

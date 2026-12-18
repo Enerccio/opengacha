@@ -6,6 +6,7 @@ import java.util.Set;
 import org.opengacha.common.id.BannerId;
 import org.opengacha.common.id.BannerTypeId;
 import org.opengacha.common.id.CategoryId;
+import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.ItemId;
 import org.opengacha.common.id.PityPoolId;
 import org.opengacha.common.id.PoolId;
@@ -23,9 +24,11 @@ public record LoadedConfig(
         Map<VersionRef, ConfiguredTable> rateTables,
         Map<VersionRef, RewardRuleSet> rewardRules,
         Map<BannerTypeId, BannerTypeDef> bannerTypes,
-        Map<BannerId, BannerDef> banners) {
+        Map<BannerId, BannerDef> banners,
+        Map<CurrencyId, CurrencyDef> currencies) {
 
     public LoadedConfig {
+        currencies = Map.copyOf(currencies);
         bannerTypes = Map.copyOf(bannerTypes);
         banners = Map.copyOf(banners);
         categories = Map.copyOf(categories);

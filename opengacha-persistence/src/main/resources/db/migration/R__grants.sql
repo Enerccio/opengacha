@@ -28,6 +28,9 @@ begin
     execute format('grant select, insert on banner_rate_binding to %I', app_role);
     execute format('grant select, insert on login_identity to %I', app_role);
     execute format('grant select, insert on account_change to %I', app_role);
+    execute format('grant select, insert on currency_scope_end to %I', app_role);
+    execute format('grant select, insert on ledger to %I', app_role);
+    execute format('grant select, insert on lot_consumption to %I', app_role);
 
     -- mutable, never deleted
     execute format('grant select, insert, update on region to %I', app_role);
@@ -37,6 +40,9 @@ begin
     execute format('grant select, insert, update on pity_pool to %I', app_role);
     execute format('grant select, insert, update on banner to %I', app_role);
     execute format('grant select, insert, update on banner_region to %I', app_role);
+    execute format('grant select, insert, update on currency to %I', app_role);
+    execute format('grant select, insert, update on balance to %I', app_role);
+    execute format('grant select, insert, update on currency_lot to %I', app_role);
 
     -- drafts can be deleted; triggers refuse everything else
     execute format('grant select, insert, update, delete on rate_table_version to %I', app_role);

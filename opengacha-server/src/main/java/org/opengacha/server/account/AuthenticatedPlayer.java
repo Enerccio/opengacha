@@ -41,4 +41,14 @@ public final class AuthenticatedPlayer extends AbstractAuthenticationToken {
     public Object getPrincipal() {
         return session.player();
     }
+
+    /** The player of the current request. */
+    public static AuthenticatedPlayer current() {
+        if (org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()
+                instanceof AuthenticatedPlayer player) {
+            return player;
+        }
+        throw new org.opengacha.common.error.DomainException(
+                new org.opengacha.common.error.DomainError.Unauthenticated("A valid session token is required"));
+    }
 }

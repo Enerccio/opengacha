@@ -25,7 +25,6 @@ import org.opengacha.server.account.AccountApi.LoginRequest;
 import org.opengacha.server.account.AccountApi.SessionResponse;
 import org.opengacha.server.account.AccountApi.UpdateAccountRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -168,9 +167,6 @@ class AccountController {
     }
 
     private static AuthenticatedPlayer current() {
-        if (SecurityContextHolder.getContext().getAuthentication() instanceof AuthenticatedPlayer player) {
-            return player;
-        }
-        throw new DomainException(new DomainError.Unauthenticated("A valid session token is required"));
+        return AuthenticatedPlayer.current();
     }
 }

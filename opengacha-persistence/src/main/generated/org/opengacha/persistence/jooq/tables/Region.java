@@ -36,11 +36,16 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.AccountChange.AccountChangePath;
+import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
 import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding.BannerRateBindingPath;
 import org.opengacha.persistence.jooq.tables.BannerRegion.BannerRegionPath;
 import org.opengacha.persistence.jooq.tables.BannerRegionChange.BannerRegionChangePath;
+import org.opengacha.persistence.jooq.tables.Currency.CurrencyPath;
+import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
+import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd.CurrencyScopeEndPath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
+import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
@@ -184,6 +189,18 @@ public class Region extends TableImpl<RegionRecord> {
         return _accountChange;
     }
 
+    private transient BalancePath _balance;
+
+    /**
+     * Get the implicit to-many join path to the <code>balance</code> table
+     */
+    public BalancePath balance() {
+        if (_balance == null)
+            _balance = new BalancePath(this, null, Keys.BALANCE__BALANCE_REGION_ID_FKEY.getInverseKey());
+
+        return _balance;
+    }
+
     private transient BannerRateBindingPath _bannerRateBinding;
 
     /**
@@ -223,6 +240,31 @@ public class Region extends TableImpl<RegionRecord> {
         return _bannerRegion;
     }
 
+    private transient CurrencyLotPath _currencyLot;
+
+    /**
+     * Get the implicit to-many join path to the <code>currency_lot</code> table
+     */
+    public CurrencyLotPath currencyLot() {
+        if (_currencyLot == null)
+            _currencyLot = new CurrencyLotPath(this, null, Keys.CURRENCY_LOT__CURRENCY_LOT_REGION_ID_FKEY.getInverseKey());
+
+        return _currencyLot;
+    }
+
+    private transient CurrencyScopeEndPath _currencyScopeEnd;
+
+    /**
+     * Get the implicit to-many join path to the <code>currency_scope_end</code>
+     * table
+     */
+    public CurrencyScopeEndPath currencyScopeEnd() {
+        if (_currencyScopeEnd == null)
+            _currencyScopeEnd = new CurrencyScopeEndPath(this, null, Keys.CURRENCY_SCOPE_END__CURRENCY_SCOPE_END_REGION_ID_FKEY.getInverseKey());
+
+        return _currencyScopeEnd;
+    }
+
     private transient IdempotencyPath _idempotency;
 
     /**
@@ -233,6 +275,18 @@ public class Region extends TableImpl<RegionRecord> {
             _idempotency = new IdempotencyPath(this, null, Keys.IDEMPOTENCY__IDEMPOTENCY_REGION_ID_FKEY.getInverseKey());
 
         return _idempotency;
+    }
+
+    private transient LedgerPath _ledger;
+
+    /**
+     * Get the implicit to-many join path to the <code>ledger</code> table
+     */
+    public LedgerPath ledger() {
+        if (_ledger == null)
+            _ledger = new LedgerPath(this, null, Keys.LEDGER__LEDGER_REGION_ID_FKEY.getInverseKey());
+
+        return _ledger;
     }
 
     private transient LoginIdentityPath _loginIdentity;
@@ -265,6 +319,14 @@ public class Region extends TableImpl<RegionRecord> {
      */
     public BannerPath banner() {
         return bannerRegion().banner();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>currency</code>
+     * table
+     */
+    public CurrencyPath currency() {
+        return currencyScopeEnd().currency();
     }
 
     @Override

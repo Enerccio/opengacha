@@ -1,0 +1,15 @@
+# design.md §8.1: currencies. Premium tracks paid and free lots; spark points are scoped to the
+# limited character pity pool, capped, and converted when they overflow or their scope ends.
+
+currencies:
+  premium:        { kind: premium }
+  exchange_star:  { kind: standard }
+  exchange_dust:  { kind: standard }
+  cosmetic_token: { kind: token }
+  ticket_limited: { kind: token }
+  spark_limited:
+    kind: token
+    scope: { type: pool, pool: limited_char }
+    cap: 300
+    on_overflow:  { action: convert, to: exchange_star, ratio: "1:10" }
+    on_scope_end: { action: convert, to: exchange_star, ratio: "1:10" }

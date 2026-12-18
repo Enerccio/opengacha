@@ -17,7 +17,7 @@ class OpenGachaPropertiesTest {
     void convertsValidRegions() {
         OpenGachaProperties properties = new OpenGachaProperties(List.of(
                 new RegionProperties(1, "europe", "Europe/Berlin", "04:30"),
-                new RegionProperties(2, "asia", "Asia/Tokyo", null)), null);
+                new RegionProperties(2, "asia", "Asia/Tokyo", null)), null, null);
 
         assertThat(properties.validatedRegions())
                 .containsExactly(
@@ -28,10 +28,10 @@ class OpenGachaPropertiesTest {
     @Test
     void requiresAtLeastOneRegion() {
         assertThatIllegalStateException()
-                .isThrownBy(() -> new OpenGachaProperties(null, null).validatedRegions())
+                .isThrownBy(() -> new OpenGachaProperties(null, null, null).validatedRegions())
                 .withMessageContaining("No regions configured");
         assertThatIllegalStateException()
-                .isThrownBy(() -> new OpenGachaProperties(List.of(), null).validatedRegions())
+                .isThrownBy(() -> new OpenGachaProperties(List.of(), null, null).validatedRegions())
                 .withMessageContaining("No regions configured");
     }
 
@@ -49,19 +49,24 @@ class OpenGachaPropertiesTest {
 
     private static void assertInvalid(RegionProperties region, String expectedMessage) {
         assertThatIllegalStateException()
-                .isThrownBy(() -> new OpenGachaProperties(List.of(region), null).validatedRegions())
+                .isThrownBy(() -> new OpenGachaProperties(List.of(region), null, null).validatedRegions())
                 .withMessageContaining(expectedMessage);
     }
 
     @Test
     void authDefaults() {
-        OpenGachaProperties none = new OpenGachaProperties(null, null);
+        OpenGachaProperties none = new OpenGachaProperties(null, null, null);
         assertThat(none.sessionTtl()).isEqualTo(java.time.Duration.ofDays(30));
         assertThat(none.devIdentities()).isFalse();
 
         OpenGachaProperties set = new OpenGachaProperties(null,
-                new OpenGachaProperties.AuthProperties(java.time.Duration.ofHours(2), true));
+                new OpenGachaProperties.AuthProperties(java.time.Duration.ofHours(2), true),
+                new OpenGachaProperties.WalletProperties(java.time.Duration.ofDays(1), java.time.Duration.ZERO));
         assertThat(set.sessionTtl()).isEqualTo(java.time.Duration.ofHours(2));
         assertThat(set.devIdentities()).isTrue();
+        assertThat(set.expiringSoon()).isEqualTo(java.time.Duration.ofDays(1));
+        assertThat(set.expiryInterval()).isZero();
+        assertThat(none.expiringSoon()).isEqualTo(java.time.Duration.ofDays(7));
+        assertThat(none.expiryInterval()).isEqualTo(java.time.Duration.ofMinutes(5));
     }
 }

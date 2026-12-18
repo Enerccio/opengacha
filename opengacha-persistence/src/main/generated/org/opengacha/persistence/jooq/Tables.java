@@ -5,6 +5,7 @@ package org.opengacha.persistence.jooq;
 
 
 import org.opengacha.persistence.jooq.tables.AccountChange;
+import org.opengacha.persistence.jooq.tables.Balance;
 import org.opengacha.persistence.jooq.tables.Banner;
 import org.opengacha.persistence.jooq.tables.BannerOverlay;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding;
@@ -12,9 +13,14 @@ import org.opengacha.persistence.jooq.tables.BannerRegion;
 import org.opengacha.persistence.jooq.tables.BannerRegionChange;
 import org.opengacha.persistence.jooq.tables.BannerType;
 import org.opengacha.persistence.jooq.tables.Category;
+import org.opengacha.persistence.jooq.tables.Currency;
+import org.opengacha.persistence.jooq.tables.CurrencyLot;
+import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
 import org.opengacha.persistence.jooq.tables.Idempotency;
 import org.opengacha.persistence.jooq.tables.Item;
+import org.opengacha.persistence.jooq.tables.Ledger;
 import org.opengacha.persistence.jooq.tables.LoginIdentity;
+import org.opengacha.persistence.jooq.tables.LotConsumption;
 import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
@@ -32,6 +38,12 @@ public class Tables {
      * changes (§11.5).
      */
     public static final AccountChange ACCOUNT_CHANGE = AccountChange.ACCOUNT_CHANGE;
+
+    /**
+     * Cached balances: a projection of the ledger that can always be rebuilt
+     * from it.
+     */
+    public static final Balance BALANCE = Balance.BALANCE;
 
     /**
      * Banner definitions: the global base of §14.4. Frozen once published;
@@ -78,6 +90,24 @@ public class Tables {
     public static final Category CATEGORY = Category.CATEGORY;
 
     /**
+     * Currency definitions (§8.1). Never deleted. Kind and scope are fixed once
+     * created; caps and policies can change.
+     */
+    public static final Currency CURRENCY = Currency.CURRENCY;
+
+    /**
+     * Where currency came from (§5.2). Only remaining changes, and only
+     * downwards: spent, expired or converted.
+     */
+    public static final CurrencyLot CURRENCY_LOT = CurrencyLot.CURRENCY_LOT;
+
+    /**
+     * Append-only. When a tag- or pool-scoped currency's scope ended in a
+     * region; banner scopes end with the banner.
+     */
+    public static final CurrencyScopeEnd CURRENCY_SCOPE_END = CurrencyScopeEnd.CURRENCY_SCOPE_END;
+
+    /**
      * Append-only. Stored responses of idempotent requests, written in the same
      * transaction as the work.
      */
@@ -90,12 +120,24 @@ public class Tables {
     public static final Item ITEM = Item.ITEM;
 
     /**
+     * Append-only record of every currency change (§5.1). An overflow is
+     * recorded on the grant it cut: nothing is lost silently.
+     */
+    public static final Ledger LEDGER = Ledger.LEDGER;
+
+    /**
      * Append-only. Who may log in to which account: at most one account per
      * identity and region; one person can have accounts in several regions
      * (§14.2). Doubles as the account directory in a single-database
      * deployment.
      */
     public static final LoginIdentity LOGIN_IDENTITY = LoginIdentity.LOGIN_IDENTITY;
+
+    /**
+     * Append-only. Which lots a spend, expiry or conversion drew from: whose
+     * money paid for what.
+     */
+    public static final LotConsumption LOT_CONSUMPTION = LotConsumption.LOT_CONSUMPTION;
 
     /**
      * Sets of pity counters shared by every banner whose type points at them.

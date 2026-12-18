@@ -83,3 +83,6 @@ logging:
 #   auth:
 #     session-ttl: 30d           # how long a login lasts; optional
 #     dev-identities: false      # the "dev" identity provider trusts anyone: development only
+#   wallet:
+#     expiring-soon: 7d          # what the wallet API reports as expiring soon; optional
+#     expiry-interval: 5m        # how often this server expires lots; 0 to not run it here

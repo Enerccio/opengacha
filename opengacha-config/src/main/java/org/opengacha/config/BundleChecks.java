@@ -1,0 +1,143 @@
+package org.opengacha.config;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+import org.opengacha.common.id.CurrencyId;
+import org.opengacha.common.id.FundingSource;
+import org.opengacha.common.id.Tag;
+import org.opengacha.engine.rules.Action;
+import org.opengacha.engine.rules.Condition;
+import org.opengacha.engine.rules.RewardRuleSet;
+import org.opengacha.engine.rules.Rule;
+import org.opengacha.engine.rules.RuleGroup;
+
+/**
+ * Checks that need the whole bundle, beyond what {@link ConfigLoader} checks file by file
+ * (design §7.6 rule 7). They are separate so that a single rate table can be loaded on its own,
+ * as from a snapshot; the catalog runs them on import.
+ *
+ * <ul>
+ *   <li>Every currency a reward rule grants is defined.
+ *   <li>Every funding source a rule tests ({@code funded_by}) is one a currency can report.
+ *   <li>Every currency a banner's rules can grant has a scope that fits the banner: a {@code tag}
+ *       its pity pool carries, its {@code pool}, or the banner itself.
+ * </ul>
+ */
+public final class BundleChecks {
+
+    private BundleChecks() {}
+
+    public static List<Problem> check(LoadedConfig config) {
+        List<Problem> problems = new ArrayList<>();
+        Set<String> sources = new java.util.TreeSet<>();
+        config.currencies().values().forEach(currency -> sources.addAll(currency.fundingSources()));
+
+        List<ConfiguredTable> tables = config.rateTables().values().stream()
+                .sorted(Comparator.comparing((ConfiguredTable t) -> t.ref().id()).thenComparingInt(t -> t.ref().version()))
+                .toList();
+        for (ConfiguredTable table : tables) {
+            if (table.rules() == null) {
+                continue;
+            }
+            Usage usage = usage(table.rules());
+            String path = "rate_table(" + table.ref() + ").reward_rules";
+            for (CurrencyId currency : usage.currencies()) {
+                if (!config.currencies().containsKey(currency)) {
+                    problems.add(new Problem(table.location(), path, "grants unknown currency " + currency));
+                }
+            }
+            for (FundingSource source : usage.sources()) {
+                if (!sources.contains(source.value())) {
+                    problems.add(new Problem(table.location(), path, "funded_by tests '" + source
+                            + "', which no currency reports (known: " + String.join(", ", sources) + ")"));
+                }
+            }
+        }
+
+        for (BannerDef banner : config.banners().values().stream().sorted(Comparator.comparing(b -> b.id().value())).toList()) {
+            BannerTypeDef type = config.bannerTypes().get(banner.type());
+            PityPoolDef pool = type == null ? null : config.pityPools().get(type.pityPool());
+            Set<VersionRef> refs = new LinkedHashSet<>();
+            refs.add(banner.rateTable());
+            banner.overlays().values().forEach(overlay -> {
+                if (overlay.rateTable() != null) {
+                    refs.add(overlay.rateTable());
+                }
+            });
+            for (VersionRef ref : refs) {
+                ConfiguredTable table = config.rateTables().get(ref);
+                if (table == null || table.rules() == null || pool == null) {
+                    continue;
+                }
+                for (CurrencyId id : usage(table.rules()).currencies()) {
+                    CurrencyDef currency = config.currencies().get(id);
+                    String misfit = currency == null ? null : misfit(currency.scope(), banner, pool);
+                    if (misfit != null) {
+                        problems.add(new Problem(banner.location(), "banner(" + banner.id() + ")",
+                                "rate table " + ref + " grants " + id + ", " + misfit));
+                    }
+                }
+            }
+        }
+        return problems;
+    }
+
+    private static @Nullable String misfit(CurrencyDef.Scope scope, BannerDef banner, PityPoolDef pool) {
+        return switch (scope.type()) {
+            case GLOBAL -> null;
+            case TAG -> pool.tags().contains(new Tag(scope.ref())) ? null
+                    : "which is scoped to tag " + scope.ref() + ", but the banner's pity pool " + pool.id() + " does not carry it";
+            case POOL -> pool.id().value().equals(scope.ref()) ? null
+                    : "which is scoped to pity pool " + scope.ref() + ", but the banner uses " + pool.id();
+            case BANNER -> banner.id().value().equals(scope.ref()) ? null
+                    : "which is scoped to banner " + scope.ref();
+        };
+    }
+
+    private record Usage(Set<CurrencyId> currencies, Set<FundingSource> sources) {}
+
+    /** Currencies granted and funding sources tested by a rule set and every rule set it rolls into. */
+    private static Usage usage(RewardRuleSet rules) {
+        Usage usage = new Usage(new LinkedHashSet<>(), new LinkedHashSet<>());
+        collect(rules, usage, new IdentityHashMap<>());
+        return usage;
+    }
+
+    private static void collect(RewardRuleSet rules, Usage usage, Map<RewardRuleSet, Boolean> seen) {
+        if (seen.put(rules, Boolean.TRUE) != null) {
+            return;
+        }
+        for (RuleGroup group : rules.groups()) {
+            for (Rule rule : group.rules()) {
+                sources(rule.when(), usage.sources());
+                for (Action action : rule.actions()) {
+                    switch (action) {
+                        case Action.GrantCurrency grant -> usage.currencies().add(grant.currency());
+                        case Action.GrantItem grant -> {}
+                        case Action.Roll roll -> {
+                            if (roll.rules() != null) {
+                                collect(roll.rules(), usage, seen);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void sources(Condition condition, Set<FundingSource> out) {
+        switch (condition) {
+            case Condition.FundedBy funded -> out.addAll(funded.sources());
+            case Condition.All all -> all.conditions().forEach(c -> sources(c, out));
+            case Condition.Any any -> any.conditions().forEach(c -> sources(c, out));
+            case Condition.Not not -> sources(not.condition(), out);
+            default -> {}
+        }
+    }
+}
