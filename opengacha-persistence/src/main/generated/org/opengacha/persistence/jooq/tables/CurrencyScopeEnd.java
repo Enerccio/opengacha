@@ -39,8 +39,8 @@ import org.opengacha.persistence.jooq.tables.records.CurrencyScopeEndRecord;
 
 
 /**
- * Append-only. When a tag- or pool-scoped currency's scope ended in a region;
- * banner scopes end with the banner.
+ * Append-only. When a scoped currency's scope ended in a region; its balances
+ * are then converted, expired or kept, and grants fail.
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class CurrencyScopeEnd extends TableImpl<CurrencyScopeEndRecord> {
@@ -90,7 +90,7 @@ public class CurrencyScopeEnd extends TableImpl<CurrencyScopeEndRecord> {
     }
 
     private CurrencyScopeEnd(Name alias, Table<CurrencyScopeEndRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, aliased == null ? new LazySchema(DSL.name(""), DSL.comment(""), () -> DefaultSchema.DEFAULT_SCHEMA) : null, aliased, parameters, DSL.comment("Append-only. When a tag- or pool-scoped currency's scope ended in a region; banner scopes end with the banner."), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name(""), DSL.comment(""), () -> DefaultSchema.DEFAULT_SCHEMA) : null, aliased, parameters, DSL.comment("Append-only. When a scoped currency's scope ended in a region; its balances are then converted, expired or kept, and grants fail."), TableOptions.table(), where);
     }
 
     /**

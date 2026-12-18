@@ -102,8 +102,8 @@ public class Tables {
     public static final CurrencyLot CURRENCY_LOT = CurrencyLot.CURRENCY_LOT;
 
     /**
-     * Append-only. When a tag- or pool-scoped currency's scope ended in a
-     * region; banner scopes end with the banner.
+     * Append-only. When a scoped currency's scope ended in a region; its
+     * balances are then converted, expired or kept, and grants fail.
      */
     public static final CurrencyScopeEnd CURRENCY_SCOPE_END = CurrencyScopeEnd.CURRENCY_SCOPE_END;
 

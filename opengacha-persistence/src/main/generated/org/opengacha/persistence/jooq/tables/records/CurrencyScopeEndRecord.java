@@ -12,8 +12,8 @@ import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
 
 
 /**
- * Append-only. When a tag- or pool-scoped currency's scope ended in a region;
- * banner scopes end with the banner.
+ * Append-only. When a scoped currency's scope ended in a region; its balances
+ * are then converted, expired or kept, and grants fail.
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class CurrencyScopeEndRecord extends UpdatableRecordImpl<CurrencyScopeEndRecord> {
