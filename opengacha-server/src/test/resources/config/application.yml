@@ -9,3 +9,5 @@ opengacha:
       code: asia
       timezone: Asia/Tokyo
       daily-reset: "05:00"
+  auth:
+    dev-identities: true

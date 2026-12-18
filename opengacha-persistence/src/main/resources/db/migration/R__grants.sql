@@ -26,6 +26,8 @@ begin
     execute format('grant select, insert on banner_type to %I', app_role);
     execute format('grant select, insert on banner_region_change to %I', app_role);
     execute format('grant select, insert on banner_rate_binding to %I', app_role);
+    execute format('grant select, insert on login_identity to %I', app_role);
+    execute format('grant select, insert on account_change to %I', app_role);
 
     -- mutable, never deleted
     execute format('grant select, insert, update on region to %I', app_role);

@@ -1,6 +1,6 @@
-package org.opengacha.catalog;
+package org.opengacha.common.id;
 
-/** Who made a catalog change: an admin user, or a named automated process. */
+/** Who made a change: an admin user, a player acting on their own account, or a named automated process. */
 public record Actor(String id) {
 
     public Actor {

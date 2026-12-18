@@ -263,6 +263,7 @@ class PersistenceTest {
                 .set(PLAYER.REGION_ID, (short) id.region().value())
                 .set(PLAYER.ACCOUNT_CLASS, "PLAYER")
                 .set(PLAYER.CREATED_AT, NOW)
+                .set(PLAYER.UPDATED_AT, NOW)
                 .execute();
     }
 

@@ -35,11 +35,13 @@ import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
+import org.opengacha.persistence.jooq.tables.AccountChange.AccountChangePath;
 import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding.BannerRateBindingPath;
 import org.opengacha.persistence.jooq.tables.BannerRegion.BannerRegionPath;
 import org.opengacha.persistence.jooq.tables.BannerRegionChange.BannerRegionChangePath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
+import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
 
@@ -169,6 +171,19 @@ public class Region extends TableImpl<RegionRecord> {
         return Arrays.asList(Keys.REGION_CODE_KEY);
     }
 
+    private transient AccountChangePath _accountChange;
+
+    /**
+     * Get the implicit to-many join path to the <code>account_change</code>
+     * table
+     */
+    public AccountChangePath accountChange() {
+        if (_accountChange == null)
+            _accountChange = new AccountChangePath(this, null, Keys.ACCOUNT_CHANGE__ACCOUNT_CHANGE_REGION_ID_FKEY.getInverseKey());
+
+        return _accountChange;
+    }
+
     private transient BannerRateBindingPath _bannerRateBinding;
 
     /**
@@ -218,6 +233,19 @@ public class Region extends TableImpl<RegionRecord> {
             _idempotency = new IdempotencyPath(this, null, Keys.IDEMPOTENCY__IDEMPOTENCY_REGION_ID_FKEY.getInverseKey());
 
         return _idempotency;
+    }
+
+    private transient LoginIdentityPath _loginIdentity;
+
+    /**
+     * Get the implicit to-many join path to the <code>login_identity</code>
+     * table
+     */
+    public LoginIdentityPath loginIdentity() {
+        if (_loginIdentity == null)
+            _loginIdentity = new LoginIdentityPath(this, null, Keys.LOGIN_IDENTITY__LOGIN_IDENTITY_REGION_ID_FKEY.getInverseKey());
+
+        return _loginIdentity;
     }
 
     private transient PlayerPath _player;

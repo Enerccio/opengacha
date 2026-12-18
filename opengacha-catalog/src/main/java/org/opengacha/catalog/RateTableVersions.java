@@ -1,5 +1,6 @@
 package org.opengacha.catalog;
 
+import org.opengacha.common.id.Actor;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
 

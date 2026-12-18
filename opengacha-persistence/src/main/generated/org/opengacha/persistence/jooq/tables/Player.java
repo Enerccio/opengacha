@@ -36,7 +36,9 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Indexes;
 import org.opengacha.persistence.jooq.Keys;
+import org.opengacha.persistence.jooq.tables.AccountChange.AccountChangePath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
+import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
 
@@ -83,6 +85,39 @@ public class Player extends TableImpl<PlayerRecord> {
      * The column <code>player.created_at</code>.
      */
     public final TableField<PlayerRecord, OffsetDateTime> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
+
+    /**
+     * The column <code>player.display_name</code>.
+     */
+    public final TableField<PlayerRecord, String> DISPLAY_NAME = createField(DSL.name("display_name"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>player.jurisdiction</code>. ISO 3166-1 alpha-2 country
+     * of the player's legal home (§14.1); not the server region.
+     */
+    public final TableField<PlayerRecord, String> JURISDICTION = createField(DSL.name("jurisdiction"), SQLDataType.CLOB, this, "ISO 3166-1 alpha-2 country of the player's legal home (§14.1); not the server region.");
+
+    /**
+     * The column <code>player.store_country</code>. ISO 3166-1 alpha-2 country
+     * of the storefront the player buys in (§14.1).
+     */
+    public final TableField<PlayerRecord, String> STORE_COUNTRY = createField(DSL.name("store_country"), SQLDataType.CLOB, this, "ISO 3166-1 alpha-2 country of the storefront the player buys in (§14.1).");
+
+    /**
+     * The column <code>player.age_status</code>.
+     */
+    public final TableField<PlayerRecord, String> AGE_STATUS = createField(DSL.name("age_status"), SQLDataType.CLOB.nullable(false).defaultValue(DSL.field(DSL.raw("'UNKNOWN'::text"), SQLDataType.CLOB)), this, "");
+
+    /**
+     * The column <code>player.guardian_consent</code>. Recorded guardian
+     * consent for a minor (§13.4).
+     */
+    public final TableField<PlayerRecord, Boolean> GUARDIAN_CONSENT = createField(DSL.name("guardian_consent"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "Recorded guardian consent for a minor (§13.4).");
+
+    /**
+     * The column <code>player.updated_at</code>.
+     */
+    public final TableField<PlayerRecord, OffsetDateTime> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
     private Player(Name alias, Table<PlayerRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -178,6 +213,19 @@ public class Player extends TableImpl<PlayerRecord> {
         return _region;
     }
 
+    private transient AccountChangePath _accountChange;
+
+    /**
+     * Get the implicit to-many join path to the <code>account_change</code>
+     * table
+     */
+    public AccountChangePath accountChange() {
+        if (_accountChange == null)
+            _accountChange = new AccountChangePath(this, null, Keys.ACCOUNT_CHANGE__ACCOUNT_CHANGE_PLAYER_ID_FKEY.getInverseKey());
+
+        return _accountChange;
+    }
+
     private transient IdempotencyPath _idempotency;
 
     /**
@@ -190,12 +238,29 @@ public class Player extends TableImpl<PlayerRecord> {
         return _idempotency;
     }
 
+    private transient LoginIdentityPath _loginIdentity;
+
+    /**
+     * Get the implicit to-many join path to the <code>login_identity</code>
+     * table
+     */
+    public LoginIdentityPath loginIdentity() {
+        if (_loginIdentity == null)
+            _loginIdentity = new LoginIdentityPath(this, null, Keys.LOGIN_IDENTITY__LOGIN_IDENTITY_PLAYER_ID_FKEY.getInverseKey());
+
+        return _loginIdentity;
+    }
+
     @Override
     public List<Check<PlayerRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("player_account_class"), "((account_class = ANY (ARRAY['PLAYER'::text, 'TESTER'::text, 'STREAMER'::text, 'STAFF'::text])))", true),
+            Internal.createCheck(this, DSL.name("player_age_status"), "((age_status = ANY (ARRAY['UNKNOWN'::text, 'MINOR'::text, 'ADULT'::text])))", true),
+            Internal.createCheck(this, DSL.name("player_display_name_length"), "(((char_length(display_name) >= 1) AND (char_length(display_name) <= 32)))", true),
             Internal.createCheck(this, DSL.name("player_id_embeds_region"), "(((player_id >> 48) = region_id))", true),
-            Internal.createCheck(this, DSL.name("player_id_has_local_number"), "(((player_id & '281474976710655'::bigint) > 0))", true)
+            Internal.createCheck(this, DSL.name("player_id_has_local_number"), "(((player_id & '281474976710655'::bigint) > 0))", true),
+            Internal.createCheck(this, DSL.name("player_jurisdiction_format"), "((jurisdiction ~ '^[A-Z]{2}$'::text))", true),
+            Internal.createCheck(this, DSL.name("player_store_country_format"), "((store_country ~ '^[A-Z]{2}$'::text))", true)
         );
     }
 

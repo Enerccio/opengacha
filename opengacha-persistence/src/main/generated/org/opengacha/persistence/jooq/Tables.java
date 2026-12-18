@@ -4,6 +4,7 @@
 package org.opengacha.persistence.jooq;
 
 
+import org.opengacha.persistence.jooq.tables.AccountChange;
 import org.opengacha.persistence.jooq.tables.Banner;
 import org.opengacha.persistence.jooq.tables.BannerOverlay;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding;
@@ -13,6 +14,7 @@ import org.opengacha.persistence.jooq.tables.BannerType;
 import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Idempotency;
 import org.opengacha.persistence.jooq.tables.Item;
+import org.opengacha.persistence.jooq.tables.LoginIdentity;
 import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
@@ -24,6 +26,12 @@ import org.opengacha.persistence.jooq.tables.Region;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * Append-only audit log of account class, age status and jurisdiction
+     * changes (§11.5).
+     */
+    public static final AccountChange ACCOUNT_CHANGE = AccountChange.ACCOUNT_CHANGE;
 
     /**
      * Banner definitions: the global base of §14.4. Frozen once published;
@@ -80,6 +88,14 @@ public class Tables {
      * created; tags can change.
      */
     public static final Item ITEM = Item.ITEM;
+
+    /**
+     * Append-only. Who may log in to which account: at most one account per
+     * identity and region; one person can have accounts in several regions
+     * (§14.2). Doubles as the account directory in a single-database
+     * deployment.
+     */
+    public static final LoginIdentity LOGIN_IDENTITY = LoginIdentity.LOGIN_IDENTITY;
 
     /**
      * Sets of pity counters shared by every banner whose type points at them.

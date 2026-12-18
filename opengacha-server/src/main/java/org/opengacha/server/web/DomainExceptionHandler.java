@@ -46,6 +46,7 @@ public class DomainExceptionHandler {
             case DomainError.NotFound notFound -> problem.setProperty("entity", notFound.entity());
             case DomainError.Conflict conflict -> {}
             case DomainError.Forbidden forbidden -> {}
+            case DomainError.Unauthenticated unauthenticated -> {}
         }
         String requestId = RequestLogContext.requestId();
         if (requestId != null) {
@@ -61,6 +62,7 @@ public class DomainExceptionHandler {
             case DomainError.InsufficientFunds e -> UNPROCESSABLE;
             case DomainError.Validation e -> HttpStatus.BAD_REQUEST;
             case DomainError.Forbidden e -> HttpStatus.FORBIDDEN;
+            case DomainError.Unauthenticated e -> HttpStatus.UNAUTHORIZED;
         };
     }
 
@@ -71,6 +73,7 @@ public class DomainExceptionHandler {
             case DomainError.InsufficientFunds e -> "Insufficient funds";
             case DomainError.Validation e -> "Invalid request";
             case DomainError.Forbidden e -> "Forbidden";
+            case DomainError.Unauthenticated e -> "Unauthenticated";
         };
     }
 }

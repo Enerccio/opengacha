@@ -22,6 +22,8 @@ opengacha:
     - id: 1
       code: dev
       timezone: UTC
+  auth:
+    dev-identities: true      # log in with provider "dev" and any credential; never in production
 
 management:
   endpoint:

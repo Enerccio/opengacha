@@ -73,6 +73,7 @@ public final class TestData {
                 .set(PLAYER.REGION_ID, (short) region.value())
                 .set(PLAYER.ACCOUNT_CLASS, accountClass)
                 .set(PLAYER.CREATED_AT, now())
+                .set(PLAYER.UPDATED_AT, now())
                 .execute();
         return id;
     }

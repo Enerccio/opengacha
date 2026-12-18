@@ -1,5 +1,6 @@
 package org.opengacha.catalog;
 
+import org.opengacha.common.id.Actor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;

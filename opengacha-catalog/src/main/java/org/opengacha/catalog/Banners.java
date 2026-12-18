@@ -1,5 +1,6 @@
 package org.opengacha.catalog;
 
+import org.opengacha.common.id.Actor;
 import static org.opengacha.persistence.jooq.Tables.BANNER;
 import static org.opengacha.persistence.jooq.Tables.BANNER_RATE_BINDING;
 import static org.opengacha.persistence.jooq.Tables.BANNER_REGION;

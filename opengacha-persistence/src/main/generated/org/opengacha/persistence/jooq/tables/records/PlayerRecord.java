@@ -78,6 +78,96 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
         return (OffsetDateTime) get(3);
     }
 
+    /**
+     * Setter for <code>player.display_name</code>.
+     */
+    public void setDisplayName(String value) {
+        set(4, value);
+    }
+
+    /**
+     * Getter for <code>player.display_name</code>.
+     */
+    public String getDisplayName() {
+        return (String) get(4);
+    }
+
+    /**
+     * Setter for <code>player.jurisdiction</code>. ISO 3166-1 alpha-2 country
+     * of the player's legal home (§14.1); not the server region.
+     */
+    public void setJurisdiction(String value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>player.jurisdiction</code>. ISO 3166-1 alpha-2 country
+     * of the player's legal home (§14.1); not the server region.
+     */
+    public String getJurisdiction() {
+        return (String) get(5);
+    }
+
+    /**
+     * Setter for <code>player.store_country</code>. ISO 3166-1 alpha-2 country
+     * of the storefront the player buys in (§14.1).
+     */
+    public void setStoreCountry(String value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>player.store_country</code>. ISO 3166-1 alpha-2 country
+     * of the storefront the player buys in (§14.1).
+     */
+    public String getStoreCountry() {
+        return (String) get(6);
+    }
+
+    /**
+     * Setter for <code>player.age_status</code>.
+     */
+    public void setAgeStatus(String value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>player.age_status</code>.
+     */
+    public String getAgeStatus() {
+        return (String) get(7);
+    }
+
+    /**
+     * Setter for <code>player.guardian_consent</code>. Recorded guardian
+     * consent for a minor (§13.4).
+     */
+    public void setGuardianConsent(Boolean value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>player.guardian_consent</code>. Recorded guardian
+     * consent for a minor (§13.4).
+     */
+    public Boolean getGuardianConsent() {
+        return (Boolean) get(8);
+    }
+
+    /**
+     * Setter for <code>player.updated_at</code>.
+     */
+    public void setUpdatedAt(OffsetDateTime value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>player.updated_at</code>.
+     */
+    public OffsetDateTime getUpdatedAt() {
+        return (OffsetDateTime) get(9);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -101,13 +191,19 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
     /**
      * Create a detached, initialised PlayerRecord
      */
-    public PlayerRecord(Long playerId, Short regionId, String accountClass, OffsetDateTime createdAt) {
+    public PlayerRecord(Long playerId, Short regionId, String accountClass, OffsetDateTime createdAt, String displayName, String jurisdiction, String storeCountry, String ageStatus, Boolean guardianConsent, OffsetDateTime updatedAt) {
         super(Player.PLAYER);
 
         setPlayerId(playerId);
         setRegionId(regionId);
         setAccountClass(accountClass);
         setCreatedAt(createdAt);
+        setDisplayName(displayName);
+        setJurisdiction(jurisdiction);
+        setStoreCountry(storeCountry);
+        setAgeStatus(ageStatus);
+        setGuardianConsent(guardianConsent);
+        setUpdatedAt(updatedAt);
         resetTouchedOnNotNull();
     }
 }

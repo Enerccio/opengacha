@@ -80,3 +80,6 @@ logging:
 #       code: europe             # can never change either
 #       timezone: Europe/Berlin
 #       daily-reset: "04:00"     # local time; optional, 04:00 if omitted
+#   auth:
+#     session-ttl: 30d           # how long a login lasts; optional
+#     dev-identities: false      # the "dev" identity provider trusts anyone: development only

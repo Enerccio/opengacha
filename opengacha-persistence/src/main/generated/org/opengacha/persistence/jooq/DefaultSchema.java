@@ -11,6 +11,7 @@ import org.jooq.Catalog;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
+import org.opengacha.persistence.jooq.tables.AccountChange;
 import org.opengacha.persistence.jooq.tables.Banner;
 import org.opengacha.persistence.jooq.tables.BannerOverlay;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding;
@@ -20,6 +21,7 @@ import org.opengacha.persistence.jooq.tables.BannerType;
 import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Idempotency;
 import org.opengacha.persistence.jooq.tables.Item;
+import org.opengacha.persistence.jooq.tables.LoginIdentity;
 import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
@@ -38,6 +40,12 @@ public class DefaultSchema extends SchemaImpl {
      * The reference instance of <code>DEFAULT_SCHEMA</code>
      */
     public static final DefaultSchema DEFAULT_SCHEMA = new DefaultSchema();
+
+    /**
+     * Append-only audit log of account class, age status and jurisdiction
+     * changes (§11.5).
+     */
+    public final AccountChange ACCOUNT_CHANGE = AccountChange.ACCOUNT_CHANGE;
 
     /**
      * Banner definitions: the global base of §14.4. Frozen once published;
@@ -96,6 +104,14 @@ public class DefaultSchema extends SchemaImpl {
     public final Item ITEM = Item.ITEM;
 
     /**
+     * Append-only. Who may log in to which account: at most one account per
+     * identity and region; one person can have accounts in several regions
+     * (§14.2). Doubles as the account directory in a single-database
+     * deployment.
+     */
+    public final LoginIdentity LOGIN_IDENTITY = LoginIdentity.LOGIN_IDENTITY;
+
+    /**
      * Sets of pity counters shared by every banner whose type points at them.
      * Tags and counters can only be added: removing one would silently drop
      * players' progress.
@@ -136,6 +152,7 @@ public class DefaultSchema extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            AccountChange.ACCOUNT_CHANGE,
             Banner.BANNER,
             BannerOverlay.BANNER_OVERLAY,
             BannerRateBinding.BANNER_RATE_BINDING,
@@ -145,6 +162,7 @@ public class DefaultSchema extends SchemaImpl {
             Category.CATEGORY,
             Idempotency.IDEMPOTENCY,
             Item.ITEM,
+            LoginIdentity.LOGIN_IDENTITY,
             PityPool.PITY_POOL,
             Player.PLAYER,
             RateTableVersion.RATE_TABLE_VERSION,

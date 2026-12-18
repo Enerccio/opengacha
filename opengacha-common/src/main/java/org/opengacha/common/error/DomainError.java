@@ -55,6 +55,14 @@ public sealed interface DomainError {
         }
     }
 
+    /** The caller has not proven who they are: no session, an expired one, or a rejected login. */
+    record Unauthenticated(String message) implements DomainError {
+        @Override
+        public String code() {
+            return "unauthenticated";
+        }
+    }
+
     /** The caller is not allowed to do this. */
     record Forbidden(String message) implements DomainError {
         @Override

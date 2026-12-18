@@ -1,6 +1,7 @@
 package org.opengacha.server.config;
 
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -22,10 +23,33 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *       code: europe
  *       timezone: Europe/Berlin
  *       daily-reset: "04:00"
+ *   auth:
+ *     session-ttl: 30d
+ *     dev-identities: false
  * </pre>
  */
 @ConfigurationProperties("opengacha")
-public record OpenGachaProperties(@Nullable List<RegionProperties> regions) {
+public record OpenGachaProperties(@Nullable List<RegionProperties> regions, @Nullable AuthProperties auth) {
+
+    /** Default session lifetime. */
+    public static final Duration DEFAULT_SESSION_TTL = Duration.ofDays(30);
+
+    /**
+     * Logging in.
+     *
+     * @param sessionTtl how long a session token stays valid; 30 days if omitted
+     * @param devIdentities enables the {@code dev} identity provider, which lets anyone log in as
+     *     anyone: local development and tests only
+     */
+    public record AuthProperties(@Nullable Duration sessionTtl, @Nullable Boolean devIdentities) {}
+
+    public Duration sessionTtl() {
+        return auth == null || auth.sessionTtl() == null ? DEFAULT_SESSION_TTL : auth.sessionTtl();
+    }
+
+    public boolean devIdentities() {
+        return auth != null && Boolean.TRUE.equals(auth.devIdentities());
+    }
 
     private static final DateTimeFormatter HOURS_MINUTES = DateTimeFormatter.ofPattern("HH:mm");
     private static final String DEFAULT_DAILY_RESET = "04:00";
