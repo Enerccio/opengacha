@@ -12,6 +12,10 @@ import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
 import org.opengacha.persistence.jooq.tables.AccountChange;
+import org.opengacha.persistence.jooq.tables.Acquisition;
+import org.opengacha.persistence.jooq.tables.AcquisitionRule;
+import org.opengacha.persistence.jooq.tables.AcquisitionRuleGrant;
+import org.opengacha.persistence.jooq.tables.AcquisitionRulesVersion;
 import org.opengacha.persistence.jooq.tables.Balance;
 import org.opengacha.persistence.jooq.tables.Banner;
 import org.opengacha.persistence.jooq.tables.BannerOverlay;
@@ -23,7 +27,13 @@ import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
+import org.opengacha.persistence.jooq.tables.GrantLine;
+import org.opengacha.persistence.jooq.tables.GrantRecord;
+import org.opengacha.persistence.jooq.tables.GrantSource;
+import org.opengacha.persistence.jooq.tables.GrantSourceChange;
+import org.opengacha.persistence.jooq.tables.GrantSourceRule;
 import org.opengacha.persistence.jooq.tables.Idempotency;
+import org.opengacha.persistence.jooq.tables.InventoryItem;
 import org.opengacha.persistence.jooq.tables.Item;
 import org.opengacha.persistence.jooq.tables.Ledger;
 import org.opengacha.persistence.jooq.tables.LoginIdentity;
@@ -52,6 +62,30 @@ public class DefaultSchema extends SchemaImpl {
      * changes (§11.5).
      */
     public final AccountChange ACCOUNT_CHANGE = AccountChange.ACCOUNT_CHANGE;
+
+    /**
+     * Append-only. Every item received, from any source, with its outcome and
+     * the rules version used: replayable (§8.4). Currency it granted is in the
+     * ledger with source_ref acquisition:&lt;id&gt;.
+     */
+    public final Acquisition ACQUISITION = Acquisition.ACQUISITION;
+
+    /**
+     * Append-only. One resolved rule per rarity (rarity:5) or item override
+     * (item:&lt;id&gt;, already merged over its rarity rule).
+     */
+    public final AcquisitionRule ACQUISITION_RULE = AcquisitionRule.ACQUISITION_RULE;
+
+    /**
+     * Append-only. Currency a duplicate or a copy beyond max_copies grants.
+     */
+    public final AcquisitionRuleGrant ACQUISITION_RULE_GRANT = AcquisitionRuleGrant.ACQUISITION_RULE_GRANT;
+
+    /**
+     * Append-only. Acquisition rules (§8.4); a change is a new version. The
+     * highest version is in force.
+     */
+    public final AcquisitionRulesVersion ACQUISITION_RULES_VERSION = AcquisitionRulesVersion.ACQUISITION_RULES_VERSION;
 
     /**
      * Cached balances: a projection of the ledger that can always be rebuilt
@@ -122,10 +156,45 @@ public class DefaultSchema extends SchemaImpl {
     public final CurrencyScopeEnd CURRENCY_SCOPE_END = CurrencyScopeEnd.CURRENCY_SCOPE_END;
 
     /**
+     * Append-only. What a grant contained: currency amounts and item copies.
+     */
+    public final GrantLine GRANT_LINE = GrantLine.GRANT_LINE;
+
+    /**
+     * Append-only. Every grant from a grant source (§11.4): idempotent per
+     * player, source and reference, with who triggered it and why. Ledger
+     * entries and acquisitions it caused carry source_ref grant:&lt;id&gt;.
+     */
+    public final GrantRecord GRANT_RECORD = GrantRecord.GRANT_RECORD;
+
+    /**
+     * Grant sources (§11.4). Never deleted: grants refer to them. policy is the
+     * canonical form of the current policy.
+     */
+    public final GrantSource GRANT_SOURCE = GrantSource.GRANT_SOURCE;
+
+    /**
+     * Append-only. Every policy a grant source had, who set it and when.
+     */
+    public final GrantSourceChange GRANT_SOURCE_CHANGE = GrantSourceChange.GRANT_SOURCE_CHANGE;
+
+    /**
+     * What a grant source may grant (a currency ID or item:&lt;pattern&gt;),
+     * with its limits. Replaced when the policy changes; grant_source_change
+     * keeps the history.
+     */
+    public final GrantSourceRule GRANT_SOURCE_RULE = GrantSourceRule.GRANT_SOURCE_RULE;
+
+    /**
      * Append-only. Stored responses of idempotent requests, written in the same
      * transaction as the work.
      */
     public final Idempotency IDEMPOTENCY = Idempotency.IDEMPOTENCY;
+
+    /**
+     * Items a player owns, with copies. Only acquisition changes it.
+     */
+    public final InventoryItem INVENTORY_ITEM = InventoryItem.INVENTORY_ITEM;
 
     /**
      * Items and units. Never deleted. Category and rarity are fixed once
@@ -195,6 +264,10 @@ public class DefaultSchema extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             AccountChange.ACCOUNT_CHANGE,
+            Acquisition.ACQUISITION,
+            AcquisitionRule.ACQUISITION_RULE,
+            AcquisitionRuleGrant.ACQUISITION_RULE_GRANT,
+            AcquisitionRulesVersion.ACQUISITION_RULES_VERSION,
             Balance.BALANCE,
             Banner.BANNER,
             BannerOverlay.BANNER_OVERLAY,
@@ -206,7 +279,13 @@ public class DefaultSchema extends SchemaImpl {
             Currency.CURRENCY,
             CurrencyLot.CURRENCY_LOT,
             CurrencyScopeEnd.CURRENCY_SCOPE_END,
+            GrantLine.GRANT_LINE,
+            GrantRecord.GRANT_RECORD,
+            GrantSource.GRANT_SOURCE,
+            GrantSourceChange.GRANT_SOURCE_CHANGE,
+            GrantSourceRule.GRANT_SOURCE_RULE,
             Idempotency.IDEMPOTENCY,
+            InventoryItem.INVENTORY_ITEM,
             Item.ITEM,
             Ledger.LEDGER,
             LoginIdentity.LOGIN_IDENTITY,

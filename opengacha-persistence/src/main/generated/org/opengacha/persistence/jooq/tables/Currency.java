@@ -34,9 +34,11 @@ import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
+import org.opengacha.persistence.jooq.tables.AcquisitionRuleGrant.AcquisitionRuleGrantPath;
 import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd.CurrencyScopeEndPath;
+import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
 import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
@@ -253,6 +255,19 @@ public class Currency extends TableImpl<CurrencyRecord> {
         return _currencyScopeEndToFkey;
     }
 
+    private transient AcquisitionRuleGrantPath _acquisitionRuleGrant;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>acquisition_rule_grant</code> table
+     */
+    public AcquisitionRuleGrantPath acquisitionRuleGrant() {
+        if (_acquisitionRuleGrant == null)
+            _acquisitionRuleGrant = new AcquisitionRuleGrantPath(this, null, Keys.ACQUISITION_RULE_GRANT__ACQUISITION_RULE_GRANT_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _acquisitionRuleGrant;
+    }
+
     private transient BalancePath _balance;
 
     /**
@@ -288,6 +303,18 @@ public class Currency extends TableImpl<CurrencyRecord> {
             _currencyScopeEnd = new CurrencyScopeEndPath(this, null, Keys.CURRENCY_SCOPE_END__CURRENCY_SCOPE_END_CURRENCY_ID_FKEY.getInverseKey());
 
         return _currencyScopeEnd;
+    }
+
+    private transient GrantLinePath _grantLine;
+
+    /**
+     * Get the implicit to-many join path to the <code>grant_line</code> table
+     */
+    public GrantLinePath grantLine() {
+        if (_grantLine == null)
+            _grantLine = new GrantLinePath(this, null, Keys.GRANT_LINE__GRANT_LINE_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _grantLine;
     }
 
     private transient LedgerPath _ledger;

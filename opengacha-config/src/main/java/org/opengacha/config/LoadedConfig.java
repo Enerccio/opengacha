@@ -25,9 +25,13 @@ public record LoadedConfig(
         Map<VersionRef, RewardRuleSet> rewardRules,
         Map<BannerTypeId, BannerTypeDef> bannerTypes,
         Map<BannerId, BannerDef> banners,
-        Map<CurrencyId, CurrencyDef> currencies) {
+        Map<CurrencyId, CurrencyDef> currencies,
+        Map<String, AcquisitionRulesDef> acquisitionRules,
+        Map<String, GrantSourceDef> grantSources) {
 
     public LoadedConfig {
+        acquisitionRules = Map.copyOf(acquisitionRules);
+        grantSources = Map.copyOf(grantSources);
         currencies = Map.copyOf(currencies);
         bannerTypes = Map.copyOf(bannerTypes);
         banners = Map.copyOf(banners);

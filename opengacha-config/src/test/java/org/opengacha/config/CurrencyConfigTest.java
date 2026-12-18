@@ -91,6 +91,7 @@ class CurrencyConfigTest {
                 "limited_char.yaml:9:3: rate_table(limited_char v1).reward_rules: funded_by tests 'gold', which no currency reports"
                         + " (known: cosmetic_token, exchange_star, premium_free, premium_paid, spark_limited, ticket_limited)",
                 "banners.yaml:11:3: banner(limited_aria_2027_01): rate table limited_char v1 grants spark_limited,"
-                        + " which is scoped to pity pool standard, but the banner uses limited_char");
+                        + " which is scoped to pity pool standard, but the banner uses limited_char",
+                "acquisition.yaml:19:3: acquisition_rules.acq_weapon: grants unknown currency exchange_dust");
     }
 }

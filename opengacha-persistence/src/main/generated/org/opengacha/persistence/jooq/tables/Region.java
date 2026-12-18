@@ -36,6 +36,7 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.AccountChange.AccountChangePath;
+import org.opengacha.persistence.jooq.tables.Acquisition.AcquisitionPath;
 import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
 import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding.BannerRateBindingPath;
@@ -44,7 +45,9 @@ import org.opengacha.persistence.jooq.tables.BannerRegionChange.BannerRegionChan
 import org.opengacha.persistence.jooq.tables.Currency.CurrencyPath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd.CurrencyScopeEndPath;
+import org.opengacha.persistence.jooq.tables.GrantRecord.GrantRecordPath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
+import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
 import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
@@ -189,6 +192,18 @@ public class Region extends TableImpl<RegionRecord> {
         return _accountChange;
     }
 
+    private transient AcquisitionPath _acquisition;
+
+    /**
+     * Get the implicit to-many join path to the <code>acquisition</code> table
+     */
+    public AcquisitionPath acquisition() {
+        if (_acquisition == null)
+            _acquisition = new AcquisitionPath(this, null, Keys.ACQUISITION__ACQUISITION_REGION_ID_FKEY.getInverseKey());
+
+        return _acquisition;
+    }
+
     private transient BalancePath _balance;
 
     /**
@@ -265,6 +280,18 @@ public class Region extends TableImpl<RegionRecord> {
         return _currencyScopeEnd;
     }
 
+    private transient GrantRecordPath _grantRecord;
+
+    /**
+     * Get the implicit to-many join path to the <code>grant_record</code> table
+     */
+    public GrantRecordPath grantRecord() {
+        if (_grantRecord == null)
+            _grantRecord = new GrantRecordPath(this, null, Keys.GRANT_RECORD__GRANT_RECORD_REGION_ID_FKEY.getInverseKey());
+
+        return _grantRecord;
+    }
+
     private transient IdempotencyPath _idempotency;
 
     /**
@@ -275,6 +302,19 @@ public class Region extends TableImpl<RegionRecord> {
             _idempotency = new IdempotencyPath(this, null, Keys.IDEMPOTENCY__IDEMPOTENCY_REGION_ID_FKEY.getInverseKey());
 
         return _idempotency;
+    }
+
+    private transient InventoryItemPath _inventoryItem;
+
+    /**
+     * Get the implicit to-many join path to the <code>inventory_item</code>
+     * table
+     */
+    public InventoryItemPath inventoryItem() {
+        if (_inventoryItem == null)
+            _inventoryItem = new InventoryItemPath(this, null, Keys.INVENTORY_ITEM__INVENTORY_ITEM_REGION_ID_FKEY.getInverseKey());
+
+        return _inventoryItem;
     }
 
     private transient LedgerPath _ledger;

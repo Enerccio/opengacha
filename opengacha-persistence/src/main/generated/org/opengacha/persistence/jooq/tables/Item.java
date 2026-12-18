@@ -36,7 +36,11 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Indexes;
 import org.opengacha.persistence.jooq.Keys;
+import org.opengacha.persistence.jooq.tables.Acquisition.AcquisitionPath;
 import org.opengacha.persistence.jooq.tables.Category.CategoryPath;
+import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
+import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
+import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.records.ItemRecord;
 
 
@@ -189,6 +193,50 @@ public class Item extends TableImpl<ItemRecord> {
             _category = new CategoryPath(this, Keys.ITEM__ITEM_CATEGORY_ID_FKEY, null);
 
         return _category;
+    }
+
+    private transient AcquisitionPath _acquisition;
+
+    /**
+     * Get the implicit to-many join path to the <code>acquisition</code> table
+     */
+    public AcquisitionPath acquisition() {
+        if (_acquisition == null)
+            _acquisition = new AcquisitionPath(this, null, Keys.ACQUISITION__ACQUISITION_ITEM_ID_FKEY.getInverseKey());
+
+        return _acquisition;
+    }
+
+    private transient GrantLinePath _grantLine;
+
+    /**
+     * Get the implicit to-many join path to the <code>grant_line</code> table
+     */
+    public GrantLinePath grantLine() {
+        if (_grantLine == null)
+            _grantLine = new GrantLinePath(this, null, Keys.GRANT_LINE__GRANT_LINE_ITEM_ID_FKEY.getInverseKey());
+
+        return _grantLine;
+    }
+
+    private transient InventoryItemPath _inventoryItem;
+
+    /**
+     * Get the implicit to-many join path to the <code>inventory_item</code>
+     * table
+     */
+    public InventoryItemPath inventoryItem() {
+        if (_inventoryItem == null)
+            _inventoryItem = new InventoryItemPath(this, null, Keys.INVENTORY_ITEM__INVENTORY_ITEM_ITEM_ID_FKEY.getInverseKey());
+
+        return _inventoryItem;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>player</code> table
+     */
+    public PlayerPath player() {
+        return inventoryItem().player();
     }
 
     @Override

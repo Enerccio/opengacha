@@ -7,6 +7,10 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.opengacha.persistence.jooq.Tables.BANNER_RATE_BINDING;
 import static org.opengacha.persistence.jooq.Tables.BANNER_REGION_CHANGE;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
+import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULES_VERSION;
+import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE_GRANT;
+import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_CHANGE;
+import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_RULE;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
 
 import java.io.IOException;
@@ -45,7 +49,7 @@ class CatalogTest {
 
     private static final List<String> EXAMPLES = List.of(
             "catalog.yaml", "limited_char.yaml", "limited_duo.yaml", "limited_spark.yaml", "limited_weapon.yaml",
-            "rewards.yaml", "standard.yaml", "banners.yaml", "currencies.yaml");
+            "rewards.yaml", "standard.yaml", "banners.yaml", "currencies.yaml", "acquisition.yaml");
     private static final Actor ALICE = new Actor("alice");
     private static final Actor BOB = new Actor("bob");
     private static final BannerId ARIA = new BannerId("limited_aria_2027_01");
@@ -158,7 +162,8 @@ class CatalogTest {
     void importStoresDraftsAndIsIdempotent() {
         ImportReport first = importBundle(bundle());
 
-        assertThat(first.created()).contains("item char_aria", "currency spark_limited", "pity pool limited_char", "banner type rerun_character",
+        assertThat(first.created()).contains("item char_aria", "currency spark_limited", "acquisition rules acq_character v2",
+                "grant source service:quest-server", "pity pool limited_char", "banner type rerun_character",
                 "rate table limited_char v1", "rate table cosmetic_roll v1", "banner limited_aria_2027_01");
         assertThat(tableState(CHAR_V1)).isEqualTo(VersionState.DRAFT);
         assertThat(bannerState()).isEqualTo(VersionState.DRAFT);
@@ -179,6 +184,37 @@ class CatalogTest {
 
         assertThat(report.updated()).containsExactly("rate table limited_char v1");
         assertThat(tableState(CHAR_V1)).isEqualTo(VersionState.DRAFT);
+    }
+
+    @Test
+    void acquisitionRulesAreVersionedAndGrantSourceChangesAreLogged(DSLContext owner) {
+        importBundle(bundle());
+
+        DomainError error = error(() -> importBundle(bundle("acquisition.yaml", text -> text.replace("amount: 40", "amount: 45"))));
+        assertThat(error.message()).contains("acquisition rules acq_character v2 already exists with other content; give the change a new version");
+
+        ImportReport report = importBundle(bundle("acquisition.yaml", text -> text
+                .replace("amount: 40", "amount: 45")
+                .replace("acq_character:\n    version: 2", "acq_character:\n    version: 3")
+                .replace("max_per_grant: { premium: 1000 }", "max_per_grant: { premium: 500 }")
+                .replace("  service:quest-server:\n    allowed: [exchange_star, \"item:wpn_3*\"]\n"
+                        + "    max_per_player_per_day: { exchange_star: 5000 }\n", "")));
+        assertThat(report.created()).containsExactly("acquisition rules acq_character v3");
+        assertThat(report.updated()).containsExactly("grant source promo_code");
+        assertThat(report.deprecated()).containsExactly("grant source service:quest-server");
+        assertThat(owner.fetchCount(ACQUISITION_RULES_VERSION, ACQUISITION_RULES_VERSION.RULES_ID.eq("acq_character"))).isEqualTo(2);
+        assertThat(owner.fetchValue(ACQUISITION_RULE_GRANT.AMOUNT, ACQUISITION_RULE_GRANT.RULES_ID.eq("acq_character")
+                .and(ACQUISITION_RULE_GRANT.VERSION.eq(3)).and(ACQUISITION_RULE_GRANT.SUBJECT.eq("item:char_aria"))
+                .and(ACQUISITION_RULE_GRANT.OUTCOME.eq("MAXED_CONVERTED")))).isEqualTo(45L);
+        assertThat(owner.fetchValue(GRANT_SOURCE_RULE.MAX_PER_GRANT, GRANT_SOURCE_RULE.SOURCE_ID.eq("promo_code")
+                .and(GRANT_SOURCE_RULE.SUBJECT.eq("premium")))).isEqualTo(500L);
+        assertThat(owner.select(GRANT_SOURCE_CHANGE.POLICY).from(GRANT_SOURCE_CHANGE)
+                .where(GRANT_SOURCE_CHANGE.SOURCE_ID.eq("service:quest-server"))
+                .orderBy(GRANT_SOURCE_CHANGE.CHANGE_ID).fetch(GRANT_SOURCE_CHANGE.POLICY))
+                .hasSize(2).last().isEqualTo("deprecated");
+
+        DomainError older = error(() -> importBundle(bundle()));
+        assertThat(older.message()).contains("acquisition rules acq_character v2 is older than v3, which is already in force");
     }
 
     @Test

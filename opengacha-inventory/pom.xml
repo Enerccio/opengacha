@@ -25,7 +25,7 @@
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
-            <artifactId>opengacha-catalog</artifactId>
+            <artifactId>opengacha-wallet</artifactId>
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>

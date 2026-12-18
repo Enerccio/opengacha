@@ -4,7 +4,13 @@ import org.opengacha.common.id.Actor;
 import static org.opengacha.persistence.jooq.Tables.BANNER;
 import static org.opengacha.persistence.jooq.Tables.BANNER_OVERLAY;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE;
+import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE;
+import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULES_VERSION;
+import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE_GRANT;
 import static org.opengacha.persistence.jooq.Tables.CATEGORY;
+import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE;
+import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_CHANGE;
+import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_RULE;
 import static org.opengacha.persistence.jooq.Tables.CURRENCY;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.PITY_POOL;
@@ -21,11 +27,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.opengacha.common.id.CounterKey;
 import org.opengacha.common.id.Tag;
 import org.opengacha.config.BannerDef;
 import org.opengacha.config.BannerTypeDef;
+import org.opengacha.config.AcquisitionRulesDef;
 import org.opengacha.config.BundleChecks;
+import org.opengacha.config.GrantSourceDef;
 import org.opengacha.config.CategoryDef;
 import org.opengacha.config.CurrencyDef;
 import org.opengacha.config.ConfigWriter;
@@ -38,6 +47,7 @@ import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
 import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
+import org.opengacha.persistence.jooq.tables.records.GrantSourceRecord;
 import org.opengacha.persistence.jooq.tables.records.ItemRecord;
 import org.opengacha.persistence.jooq.tables.records.PityPoolRecord;
 import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
@@ -74,6 +84,8 @@ public final class CatalogImport {
         run.pityPools();
         run.bannerTypes();
         run.currencies();
+        run.acquisitionRules();
+        run.grantSources();
         run.rateTables();
         run.banners();
         if (!run.problems.isEmpty()) {
@@ -208,6 +220,144 @@ public final class CatalogImport {
                     unchanged.add(what);
                 }
             }
+        }
+
+        /**
+         * Acquisition rules are append-only versions: a new version is stored, the same version
+         * with the same content is unchanged, the same version with other content is refused.
+         */
+        void acquisitionRules() {
+            for (AcquisitionRulesDef rules : config.acquisitionRules().values().stream()
+                    .sorted(Comparator.comparing(AcquisitionRulesDef::id)).toList()) {
+                String what = "acquisition rules " + rules.id() + " v" + rules.version();
+                String hash = rules.contentHash();
+                Integer latest = dsl.select(DSL.max(ACQUISITION_RULES_VERSION.VERSION))
+                        .from(ACQUISITION_RULES_VERSION)
+                        .where(ACQUISITION_RULES_VERSION.RULES_ID.eq(rules.id()))
+                        .fetchOne(0, Integer.class);
+                String stored = dsl.select(ACQUISITION_RULES_VERSION.CONTENT_HASH)
+                        .from(ACQUISITION_RULES_VERSION)
+                        .where(ACQUISITION_RULES_VERSION.RULES_ID.eq(rules.id()),
+                                ACQUISITION_RULES_VERSION.VERSION.eq(rules.version()))
+                        .fetchOne(ACQUISITION_RULES_VERSION.CONTENT_HASH);
+                if (latest != null && latest > rules.version()) {
+                    problems.add(what + " is older than v" + latest + ", which is already in force");
+                    continue;
+                }
+                if (stored != null) {
+                    if (stored.equals(hash)) {
+                        unchanged.add(what);
+                    } else {
+                        problems.add(what + " already exists with other content; give the change a new version");
+                    }
+                    continue;
+                }
+                dsl.insertInto(ACQUISITION_RULES_VERSION)
+                        .set(ACQUISITION_RULES_VERSION.RULES_ID, rules.id())
+                        .set(ACQUISITION_RULES_VERSION.VERSION, rules.version())
+                        .set(ACQUISITION_RULES_VERSION.CONTENT_HASH, hash)
+                        .set(ACQUISITION_RULES_VERSION.CREATED_AT, now)
+                        .set(ACQUISITION_RULES_VERSION.CREATED_BY, actor.id())
+                        .execute();
+                Map<String, AcquisitionRulesDef.Rule> subjects = new java.util.LinkedHashMap<>();
+                rules.byRarity().forEach((rarity, rule) -> subjects.put("rarity:" + rarity, rule));
+                rules.overrides().forEach((item, rule) -> subjects.put("item:" + item, rule));
+                subjects.forEach((subject, rule) -> {
+                    dsl.insertInto(ACQUISITION_RULE)
+                            .set(ACQUISITION_RULE.RULES_ID, rules.id())
+                            .set(ACQUISITION_RULE.VERSION, rules.version())
+                            .set(ACQUISITION_RULE.SUBJECT, subject)
+                            .set(ACQUISITION_RULE.MAX_COPIES, rule.maxCopies())
+                            .execute();
+                    ruleGrants(rules, subject, "DUPLICATE", rule.onDuplicate());
+                    ruleGrants(rules, subject, "MAXED_CONVERTED", rule.onMaxed());
+                });
+                created.add(what);
+            }
+        }
+
+        private void ruleGrants(AcquisitionRulesDef rules, String subject, String outcome,
+                List<AcquisitionRulesDef.CurrencyGrant> grants) {
+            for (AcquisitionRulesDef.CurrencyGrant grant : grants) {
+                dsl.insertInto(ACQUISITION_RULE_GRANT)
+                        .set(ACQUISITION_RULE_GRANT.RULES_ID, rules.id())
+                        .set(ACQUISITION_RULE_GRANT.VERSION, rules.version())
+                        .set(ACQUISITION_RULE_GRANT.SUBJECT, subject)
+                        .set(ACQUISITION_RULE_GRANT.OUTCOME, outcome)
+                        .set(ACQUISITION_RULE_GRANT.CURRENCY_ID, grant.currency().value())
+                        .set(ACQUISITION_RULE_GRANT.AMOUNT, grant.amount())
+                        .execute();
+            }
+        }
+
+        /**
+         * Grant sources keep their current policy in grant_source_rule; every change is logged in
+         * grant_source_change with the importing actor. Sources no longer configured are
+         * deprecated and refuse grants.
+         */
+        void grantSources() {
+            Map<String, GrantSourceRecord> existing = dsl.selectFrom(GRANT_SOURCE).fetchMap(GRANT_SOURCE.SOURCE_ID);
+            for (GrantSourceDef source : config.grantSources().values().stream()
+                    .sorted(Comparator.comparing(GrantSourceDef::id)).toList()) {
+                String what = "grant source " + source.id();
+                String policy = source.canonical();
+                GrantSourceRecord row = existing.remove(source.id());
+                if (row != null && row.getPolicy().equals(policy) && row.getDeprecatedAt() == null) {
+                    unchanged.add(what);
+                    continue;
+                }
+                String[] requires = source.requires().stream().sorted().toArray(String[]::new);
+                if (row == null) {
+                    dsl.insertInto(GRANT_SOURCE)
+                            .set(GRANT_SOURCE.SOURCE_ID, source.id())
+                            .set(GRANT_SOURCE.REQUIRES, requires)
+                            .set(GRANT_SOURCE.POLICY, policy)
+                            .set(GRANT_SOURCE.CREATED_AT, now)
+                            .set(GRANT_SOURCE.UPDATED_AT, now)
+                            .execute();
+                    created.add(what);
+                } else {
+                    dsl.update(GRANT_SOURCE)
+                            .set(GRANT_SOURCE.REQUIRES, requires)
+                            .set(GRANT_SOURCE.POLICY, policy)
+                            .set(GRANT_SOURCE.UPDATED_AT, now)
+                            .setNull(GRANT_SOURCE.DEPRECATED_AT)
+                            .where(GRANT_SOURCE.SOURCE_ID.eq(source.id()))
+                            .execute();
+                    dsl.deleteFrom(GRANT_SOURCE_RULE).where(GRANT_SOURCE_RULE.SOURCE_ID.eq(source.id())).execute();
+                    updated.add(what);
+                }
+                for (String subject : source.allowed()) {
+                    dsl.insertInto(GRANT_SOURCE_RULE)
+                            .set(GRANT_SOURCE_RULE.SOURCE_ID, source.id())
+                            .set(GRANT_SOURCE_RULE.SUBJECT, subject)
+                            .set(GRANT_SOURCE_RULE.MAX_PER_GRANT, source.maxPerGrant().get(subject))
+                            .set(GRANT_SOURCE_RULE.MAX_PER_DAY, source.maxPerPlayerPerDay().get(subject))
+                            .set(GRANT_SOURCE_RULE.APPROVAL_ABOVE, source.approvalAbove().get(subject))
+                            .execute();
+                }
+                logSourceChange(source.id(), policy);
+            }
+            for (GrantSourceRecord row : existing.values()) {
+                if (row.getDeprecatedAt() == null) {
+                    dsl.update(GRANT_SOURCE)
+                            .set(GRANT_SOURCE.DEPRECATED_AT, now)
+                            .set(GRANT_SOURCE.UPDATED_AT, now)
+                            .where(GRANT_SOURCE.SOURCE_ID.eq(row.getSourceId()))
+                            .execute();
+                    logSourceChange(row.getSourceId(), "deprecated");
+                    deprecated.add("grant source " + row.getSourceId());
+                }
+            }
+        }
+
+        private void logSourceChange(String source, String policy) {
+            dsl.insertInto(GRANT_SOURCE_CHANGE)
+                    .set(GRANT_SOURCE_CHANGE.SOURCE_ID, source)
+                    .set(GRANT_SOURCE_CHANGE.POLICY, policy)
+                    .set(GRANT_SOURCE_CHANGE.CHANGED_AT, now)
+                    .set(GRANT_SOURCE_CHANGE.CHANGED_BY, actor.id())
+                    .execute();
         }
 
         void currencies() {

@@ -85,7 +85,74 @@ public final class BundleChecks {
                 }
             }
         }
+        acquisition(config, problems);
+        grantSources(config, problems);
         return problems;
+    }
+
+    /**
+     * Every category that names acquisition rules has them, and they cover each of its items;
+     * every currency they grant exists.
+     */
+    private static void acquisition(LoadedConfig config, List<Problem> problems) {
+        for (CategoryDef category : config.categories().values().stream()
+                .sorted(Comparator.comparing(c -> c.id().value())).toList()) {
+            String ref = category.acquisition();
+            if (ref == null) {
+                continue;
+            }
+            AcquisitionRulesDef rules = config.acquisitionRules().get(ref);
+            String path = "categories." + category.id();
+            if (rules == null) {
+                problems.add(new Problem(category.location(), path, "unknown acquisition rules " + ref));
+                continue;
+            }
+            List<String> uncovered = config.items().values().stream()
+                    .filter(item -> item.category().equals(category.id()))
+                    .filter(item -> rules.ruleFor(item.id(), item.rarity()).isEmpty())
+                    .map(item -> item.id() + " (rarity " + item.rarity() + ")")
+                    .sorted()
+                    .toList();
+            if (!uncovered.isEmpty()) {
+                problems.add(new Problem(rules.location(), "acquisition_rules." + rules.id(),
+                        "has no rule for " + String.join(", ", uncovered)));
+            }
+        }
+        for (AcquisitionRulesDef rules : config.acquisitionRules().values().stream()
+                .sorted(Comparator.comparing(AcquisitionRulesDef::id)).toList()) {
+            Set<CurrencyId> granted = new java.util.TreeSet<>(Comparator.comparing(CurrencyId::value));
+            java.util.stream.Stream.concat(rules.byRarity().values().stream(), rules.overrides().values().stream())
+                    .forEach(rule -> {
+                        rule.onDuplicate().forEach(g -> granted.add(g.currency()));
+                        rule.onMaxed().forEach(g -> granted.add(g.currency()));
+                    });
+            for (CurrencyId currency : granted) {
+                if (!config.currencies().containsKey(currency)) {
+                    problems.add(new Problem(rules.location(), "acquisition_rules." + rules.id(), "grants unknown currency " + currency));
+                }
+            }
+        }
+    }
+
+    /** Currencies and items a grant source may grant exist. */
+    private static void grantSources(LoadedConfig config, List<Problem> problems) {
+        for (GrantSourceDef source : config.grantSources().values().stream()
+                .sorted(Comparator.comparing(GrantSourceDef::id)).toList()) {
+            for (String subject : source.allowed()) {
+                String problem = null;
+                if (subject.startsWith("item:")) {
+                    String pattern = subject.substring(5);
+                    if (!pattern.endsWith("*") && !config.items().containsKey(new org.opengacha.common.id.ItemId(pattern))) {
+                        problem = "allows unknown item " + pattern;
+                    }
+                } else if (!config.currencies().containsKey(new CurrencyId(subject))) {
+                    problem = "allows unknown currency " + subject;
+                }
+                if (problem != null) {
+                    problems.add(new Problem(source.location(), "grant_sources." + source.id(), problem));
+                }
+            }
+        }
     }
 
     private static @Nullable String misfit(CurrencyDef.Scope scope, BannerDef banner, PityPoolDef pool) {

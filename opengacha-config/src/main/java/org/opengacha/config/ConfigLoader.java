@@ -73,6 +73,8 @@ public final class ConfigLoader {
 
     private record RawBanner(YamlNode node) {}
 
+    private record RawEntry(YamlNode.Entry entry, String path) {}
+
     private final Problems problems = new Problems();
     private final Values values = new Values(problems);
     private final Map<CategoryId, CategoryDef> categories = new LinkedHashMap<>();
@@ -87,6 +89,9 @@ public final class ConfigLoader {
     private final Deque<String> resolving = new ArrayDeque<>();
     private final Map<BannerTypeId, BannerTypeDef> bannerTypes = new LinkedHashMap<>();
     private final List<RawBanner> rawBanners = new ArrayList<>();
+    private final List<RawEntry> rawAcquisition = new ArrayList<>();
+    private final Map<String, AcquisitionRulesDef> acquisitionRules = new LinkedHashMap<>();
+    private final Map<String, GrantSourceDef> grantSources = new LinkedHashMap<>();
     private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
     private final Map<CurrencyId, CurrencyDef> currencies = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
@@ -109,7 +114,7 @@ public final class ConfigLoader {
         Map<VersionRef, RewardRuleSet> rules = new LinkedHashMap<>();
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
         return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
-                loader.bannerTypes, loader.banners, loader.currencies);
+                loader.bannerTypes, loader.banners, loader.currencies, loader.acquisitionRules, loader.grantSources);
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -138,6 +143,8 @@ public final class ConfigLoader {
         rawDefinition(top.optional("reward_rules"), "reward_rules", rawRules);
         forEachEntry(top.optional("banner_types"), "banner_types", this::bannerType);
         forEachEntry(top.optional("currencies"), "currencies", this::currency);
+        forEachEntry(top.optional("acquisition_rules"), "acquisition_rules", (entry, path) -> rawAcquisition.add(new RawEntry(entry, path)));
+        forEachEntry(top.optional("grant_sources"), "grant_sources", this::grantSource);
         YamlNode banner = top.optional("banner");
         if (banner != null) {
             rawBanners.add(new RawBanner(banner));
@@ -252,6 +259,242 @@ public final class ConfigLoader {
             banner(raw.node());
         }
         checkCurrencies();
+        for (RawEntry raw : rawAcquisition) {
+            acquisitionRules(raw.entry(), raw.path());
+        }
+    }
+
+    // ---------------------------------------------------------------- acquisition rules
+
+    private void acquisitionRules(YamlNode.Entry entry, String path) {
+        String id = parse(entry.key(), entry.keyLocation(), path, text -> {
+            new Tag(text); // slug rules
+            return text;
+        });
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return;
+        }
+        int before = problems.size();
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        Map<Integer, AcquisitionRulesDef.Rule> byRarity = new java.util.TreeMap<>();
+        YamlNode rarities = fields.optional("by_rarity");
+        if (rarities instanceof YamlNode.MapNode map) {
+            for (YamlNode.Entry rarityEntry : map.entries().values()) {
+                String rarityPath = fields.path("by_rarity") + "." + rarityEntry.key();
+                Integer rarity = parse(rarityEntry.key(), rarityEntry.keyLocation(), rarityPath, ConfigLoader::rarity);
+                AcquisitionRulesDef.Rule rule = acquisitionRule(rarityEntry.value(), rarityPath, AcquisitionRulesDef.Rule.UNLIMITED);
+                if (rarity != null && rule != null) {
+                    byRarity.put(rarity, rule);
+                }
+            }
+        } else if (rarities != null) {
+            problems.add(rarities.location(), fields.path("by_rarity"), "expected a mapping of rarities to rules");
+        }
+        Map<ItemId, AcquisitionRulesDef.Rule> overrides = new LinkedHashMap<>();
+        YamlNode overrideNode = fields.optional("overrides");
+        if (overrideNode instanceof YamlNode.MapNode map) {
+            for (YamlNode.Entry itemEntry : map.entries().values()) {
+                String itemPath = fields.path("overrides") + "." + itemEntry.key();
+                ItemId itemId = parse(itemEntry.key(), itemEntry.keyLocation(), itemPath, ItemId::new);
+                if (itemId == null) {
+                    continue;
+                }
+                ItemDef item = items.get(itemId);
+                if (item == null) {
+                    problems.add(itemEntry.keyLocation(), itemPath, "unknown item " + itemId);
+                    continue;
+                }
+                CategoryDef category = categories.get(item.category());
+                if (category == null || !id.equals(category.acquisition())) {
+                    problems.add(itemEntry.keyLocation(), itemPath, "item " + itemId + " is in category " + item.category()
+                            + ", which does not use acquisition rules " + id);
+                    continue;
+                }
+                AcquisitionRulesDef.Rule base = byRarity.getOrDefault(item.rarity(), AcquisitionRulesDef.Rule.UNLIMITED);
+                AcquisitionRulesDef.Rule rule = acquisitionRule(itemEntry.value(), itemPath, base);
+                if (rule != null) {
+                    overrides.put(itemId, rule);
+                }
+            }
+        } else if (overrideNode != null) {
+            problems.add(overrideNode.location(), fields.path("overrides"), "expected a mapping of item IDs to rules");
+        }
+        fields.finish();
+        if (version == null || problems.size() > before) {
+            return;
+        }
+        if (acquisitionRules.containsKey(id)) {
+            problems.add(entry.keyLocation(), path, "acquisition rules " + id + " are already defined at "
+                    + acquisitionRules.get(id).location() + "; a bundle holds one version of each");
+            return;
+        }
+        acquisitionRules.put(id, new AcquisitionRulesDef(id, version, byRarity, overrides, entry.keyLocation()));
+    }
+
+    private static Integer rarity(String text) {
+        try {
+            int rarity = Integer.parseInt(text);
+            if (rarity >= 0 && rarity <= 1000) {
+                return rarity;
+            }
+        } catch (NumberFormatException e) {
+            // reported below
+        }
+        throw new IllegalArgumentException("expected a rarity from 0 to 1000, got '" + text + "'");
+    }
+
+    /** A rule; fields left out keep the base's value. */
+    private AcquisitionRulesDef.@Nullable Rule acquisitionRule(YamlNode node, String path, AcquisitionRulesDef.Rule base) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        int before = problems.size();
+        Integer maxCopies = base.maxCopies();
+        YamlNode maxNode = fields.optional("max_copies");
+        if (maxNode != null) {
+            maxCopies = values.integer(maxNode, fields.path("max_copies"), 1, 1_000_000);
+        }
+        List<AcquisitionRulesDef.CurrencyGrant> onDuplicate = base.onDuplicate();
+        YamlNode duplicateNode = fields.optional("on_duplicate");
+        if (duplicateNode != null) {
+            Fields duplicate = Fields.of(duplicateNode, fields.path("on_duplicate"), problems);
+            if (duplicate != null) {
+                onDuplicate = currencyGrants(duplicate.optional("grant"), duplicate.path("grant"));
+                duplicate.finish();
+            }
+        }
+        List<AcquisitionRulesDef.CurrencyGrant> onMaxed = base.onMaxed();
+        YamlNode maxedNode = fields.optional("on_maxed");
+        if (maxedNode != null) {
+            Fields maxed = Fields.of(maxedNode, fields.path("on_maxed"), problems);
+            if (maxed != null) {
+                YamlNode convert = maxed.optional("convert");
+                if (convert != null && !Boolean.TRUE.equals(values.bool(convert, maxed.path("convert")))) {
+                    problems.add(convert.location(), maxed.path("convert"),
+                            "copies beyond max_copies are never kept, so convert can only be true; leave out max_copies for no limit");
+                }
+                onMaxed = currencyGrants(maxed.optional("grant"), maxed.path("grant"));
+                maxed.finish();
+                if (maxCopies == null) {
+                    problems.add(maxedNode.location(), fields.path("on_maxed"), "on_maxed needs max_copies");
+                }
+            }
+        }
+        fields.finish();
+        return problems.size() > before ? null : new AcquisitionRulesDef.Rule(maxCopies, onDuplicate, onMaxed);
+    }
+
+    /** {@code grant: {currency, amount}} or a list of them. */
+    private List<AcquisitionRulesDef.CurrencyGrant> currencyGrants(@Nullable YamlNode node, String path) {
+        List<AcquisitionRulesDef.CurrencyGrant> grants = new ArrayList<>();
+        if (node == null) {
+            return grants;
+        }
+        List<YamlNode> nodes = node instanceof YamlNode.ListNode ? values.list(node, path) : List.of(node);
+        if (nodes == null) {
+            return grants;
+        }
+        Set<CurrencyId> seen = new LinkedHashSet<>();
+        for (YamlNode grantNode : nodes) {
+            Fields fields = Fields.of(grantNode, path, problems);
+            if (fields == null) {
+                continue;
+            }
+            CurrencyId currency = values.parsed(fields.required("currency"), fields.path("currency"), CurrencyId::new);
+            Long amount = values.integer(fields.required("amount"), fields.path("amount"), 1L, 1_000_000_000_000L);
+            fields.finish();
+            if (currency != null && amount != null) {
+                if (!seen.add(currency)) {
+                    problems.add(grantNode.location(), path, "grants " + currency + " twice; add the amounts up");
+                } else {
+                    grants.add(new AcquisitionRulesDef.CurrencyGrant(currency, amount));
+                }
+            }
+        }
+        return grants;
+    }
+
+    // ---------------------------------------------------------------- grant sources
+
+    private void grantSource(YamlNode.Entry entry, String path) {
+        String id = entry.key();
+        if (!GrantSourceDef.ID.matcher(id).matches()) {
+            problems.add(entry.keyLocation(), path, "a grant source is named <type> or <type>:<name>, where the type is one of "
+                    + String.join(", ", GrantSourceDef.TYPES) + "; got '" + id + "'");
+            return;
+        }
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        List<String> allowed = new ArrayList<>();
+        List<YamlNode> allowedNodes = values.list(fields.required("allowed"), fields.path("allowed"));
+        if (allowedNodes != null) {
+            for (YamlNode subjectNode : allowedNodes) {
+                String subject = values.text(subjectNode, fields.path("allowed"));
+                if (subject == null) {
+                    continue;
+                }
+                if (!GrantSourceDef.SUBJECT.matcher(subject).matches()) {
+                    problems.add(subjectNode.location(), fields.path("allowed"),
+                            "expected a currency ID or item:<item ID, prefix* or *>, got '" + subject + "'");
+                } else if (allowed.contains(subject)) {
+                    problems.add(subjectNode.location(), fields.path("allowed"), subject + " is listed twice");
+                } else {
+                    allowed.add(subject);
+                }
+            }
+            if (allowedNodes.isEmpty()) {
+                problems.add(fields.location(), fields.path("allowed"), "a grant source must be allowed to grant something");
+            }
+        }
+        Map<String, Long> maxPerGrant = limits(fields.optional("max_per_grant"), fields.path("max_per_grant"), allowed);
+        Map<String, Long> maxPerDay = limits(fields.optional("max_per_player_per_day"), fields.path("max_per_player_per_day"), allowed);
+        Map<String, Long> approvalAbove = limits(fields.optional("approval_above"), fields.path("approval_above"), allowed);
+        Set<String> requires = new java.util.TreeSet<>();
+        YamlNode requiresNode = fields.optional("requires");
+        if (requiresNode != null) {
+            List<YamlNode> nodes = values.list(requiresNode, fields.path("requires"));
+            if (nodes != null) {
+                for (YamlNode field : nodes) {
+                    String name = values.choice(field, fields.path("requires"), List.copyOf(new java.util.TreeSet<>(GrantSourceDef.REQUIRABLE)));
+                    if (name != null) {
+                        requires.add(name);
+                    }
+                }
+            }
+        }
+        fields.finish();
+        if (problems.size() > before) {
+            return;
+        }
+        grantSources.put(id, new GrantSourceDef(id, allowed, maxPerGrant, maxPerDay, approvalAbove, requires, entry.keyLocation()));
+    }
+
+    private Map<String, Long> limits(@Nullable YamlNode node, String path, List<String> allowed) {
+        Map<String, Long> limits = new LinkedHashMap<>();
+        if (node == null) {
+            return limits;
+        }
+        if (!(node instanceof YamlNode.MapNode map)) {
+            problems.add(node.location(), path, "expected a mapping of subjects to limits");
+            return limits;
+        }
+        for (YamlNode.Entry entry : map.entries().values()) {
+            String entryPath = path + "." + entry.key();
+            if (!allowed.contains(entry.key())) {
+                problems.add(entry.keyLocation(), entryPath, entry.key() + " is not in allowed");
+                continue;
+            }
+            Long limit = values.integer(entry.value(), entryPath, 1L, Long.MAX_VALUE);
+            if (limit != null) {
+                limits.put(entry.key(), limit);
+            }
+        }
+        return limits;
     }
 
     // ---------------------------------------------------------------- currencies
