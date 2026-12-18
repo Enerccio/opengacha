@@ -11,8 +11,18 @@ import org.jooq.Catalog;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
+import org.opengacha.persistence.jooq.tables.Banner;
+import org.opengacha.persistence.jooq.tables.BannerOverlay;
+import org.opengacha.persistence.jooq.tables.BannerRateBinding;
+import org.opengacha.persistence.jooq.tables.BannerRegion;
+import org.opengacha.persistence.jooq.tables.BannerRegionChange;
+import org.opengacha.persistence.jooq.tables.BannerType;
+import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Idempotency;
+import org.opengacha.persistence.jooq.tables.Item;
+import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
+import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.Region;
 
 
@@ -30,16 +40,79 @@ public class DefaultSchema extends SchemaImpl {
     public static final DefaultSchema DEFAULT_SCHEMA = new DefaultSchema();
 
     /**
+     * Banner definitions: the global base of §14.4. Frozen once published;
+     * after that only banner_region and banner_rate_binding change.
+     */
+    public final Banner BANNER = Banner.BANNER;
+
+    /**
+     * What one region changes in a banner definition; null keeps the base.
+     */
+    public final BannerOverlay BANNER_OVERLAY = BannerOverlay.BANNER_OVERLAY;
+
+    /**
+     * Append-only (§9.2). The active binding of a banner in a region is the
+     * latest with effective_from &lt;= now; a revert is a new binding. Each row
+     * keeps the disclosure players were shown while it was active.
+     */
+    public final BannerRateBinding BANNER_RATE_BINDING = BannerRateBinding.BANNER_RATE_BINDING;
+
+    /**
+     * A published banner as one region sees it: the effective schedule,
+     * availability and the kill switch (§9.4). Every change is logged in
+     * banner_region_change.
+     */
+    public final BannerRegion BANNER_REGION = BannerRegion.BANNER_REGION;
+
+    /**
+     * Append-only log of schedule changes, pauses and resumes of published
+     * banners.
+     */
+    public final BannerRegionChange BANNER_REGION_CHANGE = BannerRegionChange.BANNER_REGION_CHANGE;
+
+    /**
+     * Append-only. A banner type fixes the pity pool its banners share;
+     * pointing a type at another pool would move players' pity, so it takes a
+     * new type.
+     */
+    public final BannerType BANNER_TYPE = BannerType.BANNER_TYPE;
+
+    /**
+     * Item categories. Never deleted: pull history and inventories refer to
+     * them; no longer configured means deprecated.
+     */
+    public final Category CATEGORY = Category.CATEGORY;
+
+    /**
      * Append-only. Stored responses of idempotent requests, written in the same
      * transaction as the work.
      */
     public final Idempotency IDEMPOTENCY = Idempotency.IDEMPOTENCY;
 
     /**
+     * Items and units. Never deleted. Category and rarity are fixed once
+     * created; tags can change.
+     */
+    public final Item ITEM = Item.ITEM;
+
+    /**
+     * Sets of pity counters shared by every banner whose type points at them.
+     * Tags and counters can only be added: removing one would silently drop
+     * players' progress.
+     */
+    public final PityPool PITY_POOL = PityPool.PITY_POOL;
+
+    /**
      * Player accounts. Every player transaction starts by locking this row
      * (SELECT ... FOR UPDATE).
      */
     public final Player PLAYER = Player.PLAYER;
+
+    /**
+     * Rate table versions. DRAFT is editable, APPROVED waits for publish,
+     * PUBLISHED is frozen forever (§9.1).
+     */
+    public final RateTableVersion RATE_TABLE_VERSION = RateTableVersion.RATE_TABLE_VERSION;
 
     /**
      * Server regions. Each region has its own economy; an account belongs to
@@ -63,8 +136,18 @@ public class DefaultSchema extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            Banner.BANNER,
+            BannerOverlay.BANNER_OVERLAY,
+            BannerRateBinding.BANNER_RATE_BINDING,
+            BannerRegion.BANNER_REGION,
+            BannerRegionChange.BANNER_REGION_CHANGE,
+            BannerType.BANNER_TYPE,
+            Category.CATEGORY,
             Idempotency.IDEMPOTENCY,
+            Item.ITEM,
+            PityPool.PITY_POOL,
             Player.PLAYER,
+            RateTableVersion.RATE_TABLE_VERSION,
             Region.REGION
         );
     }

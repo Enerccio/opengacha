@@ -10,11 +10,31 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
 import org.jooq.impl.QOM.ForeignKeyRule;
+import org.opengacha.persistence.jooq.tables.Banner;
+import org.opengacha.persistence.jooq.tables.BannerOverlay;
+import org.opengacha.persistence.jooq.tables.BannerRateBinding;
+import org.opengacha.persistence.jooq.tables.BannerRegion;
+import org.opengacha.persistence.jooq.tables.BannerRegionChange;
+import org.opengacha.persistence.jooq.tables.BannerType;
+import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Idempotency;
+import org.opengacha.persistence.jooq.tables.Item;
+import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
+import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.Region;
+import org.opengacha.persistence.jooq.tables.records.BannerOverlayRecord;
+import org.opengacha.persistence.jooq.tables.records.BannerRateBindingRecord;
+import org.opengacha.persistence.jooq.tables.records.BannerRecord;
+import org.opengacha.persistence.jooq.tables.records.BannerRegionChangeRecord;
+import org.opengacha.persistence.jooq.tables.records.BannerRegionRecord;
+import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
+import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
 import org.opengacha.persistence.jooq.tables.records.IdempotencyRecord;
+import org.opengacha.persistence.jooq.tables.records.ItemRecord;
+import org.opengacha.persistence.jooq.tables.records.PityPoolRecord;
 import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
+import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
 
 
@@ -29,8 +49,18 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<BannerRecord> BANNER_PKEY = Internal.createUniqueKey(Banner.BANNER, DSL.name("banner_pkey"), new TableField[] { Banner.BANNER.BANNER_ID }, true);
+    public static final UniqueKey<BannerOverlayRecord> BANNER_OVERLAY_PKEY = Internal.createUniqueKey(BannerOverlay.BANNER_OVERLAY, DSL.name("banner_overlay_pkey"), new TableField[] { BannerOverlay.BANNER_OVERLAY.BANNER_ID, BannerOverlay.BANNER_OVERLAY.REGION_CODE }, true);
+    public static final UniqueKey<BannerRateBindingRecord> BANNER_RATE_BINDING_PKEY = Internal.createUniqueKey(BannerRateBinding.BANNER_RATE_BINDING, DSL.name("banner_rate_binding_pkey"), new TableField[] { BannerRateBinding.BANNER_RATE_BINDING.BINDING_ID }, true);
+    public static final UniqueKey<BannerRegionRecord> BANNER_REGION_PKEY = Internal.createUniqueKey(BannerRegion.BANNER_REGION, DSL.name("banner_region_pkey"), new TableField[] { BannerRegion.BANNER_REGION.BANNER_ID, BannerRegion.BANNER_REGION.REGION_ID }, true);
+    public static final UniqueKey<BannerRegionChangeRecord> BANNER_REGION_CHANGE_PKEY = Internal.createUniqueKey(BannerRegionChange.BANNER_REGION_CHANGE, DSL.name("banner_region_change_pkey"), new TableField[] { BannerRegionChange.BANNER_REGION_CHANGE.CHANGE_ID }, true);
+    public static final UniqueKey<BannerTypeRecord> BANNER_TYPE_PKEY = Internal.createUniqueKey(BannerType.BANNER_TYPE, DSL.name("banner_type_pkey"), new TableField[] { BannerType.BANNER_TYPE.BANNER_TYPE_ID }, true);
+    public static final UniqueKey<CategoryRecord> CATEGORY_PKEY = Internal.createUniqueKey(Category.CATEGORY, DSL.name("category_pkey"), new TableField[] { Category.CATEGORY.CATEGORY_ID }, true);
     public static final UniqueKey<IdempotencyRecord> IDEMPOTENCY_PKEY = Internal.createUniqueKey(Idempotency.IDEMPOTENCY, DSL.name("idempotency_pkey"), new TableField[] { Idempotency.IDEMPOTENCY.PLAYER_ID, Idempotency.IDEMPOTENCY.IDEMPOTENCY_KEY }, true);
+    public static final UniqueKey<ItemRecord> ITEM_PKEY = Internal.createUniqueKey(Item.ITEM, DSL.name("item_pkey"), new TableField[] { Item.ITEM.ITEM_ID }, true);
+    public static final UniqueKey<PityPoolRecord> PITY_POOL_PKEY = Internal.createUniqueKey(PityPool.PITY_POOL, DSL.name("pity_pool_pkey"), new TableField[] { PityPool.PITY_POOL.PITY_POOL_ID }, true);
     public static final UniqueKey<PlayerRecord> PLAYER_PKEY = Internal.createUniqueKey(Player.PLAYER, DSL.name("player_pkey"), new TableField[] { Player.PLAYER.PLAYER_ID }, true);
+    public static final UniqueKey<RateTableVersionRecord> RATE_TABLE_VERSION_PKEY = Internal.createUniqueKey(RateTableVersion.RATE_TABLE_VERSION, DSL.name("rate_table_version_pkey"), new TableField[] { RateTableVersion.RATE_TABLE_VERSION.RATE_TABLE_ID, RateTableVersion.RATE_TABLE_VERSION.VERSION }, true);
     public static final UniqueKey<RegionRecord> REGION_CODE_KEY = Internal.createUniqueKey(Region.REGION, DSL.name("region_code_key"), new TableField[] { Region.REGION.CODE }, true);
     public static final UniqueKey<RegionRecord> REGION_PKEY = Internal.createUniqueKey(Region.REGION, DSL.name("region_pkey"), new TableField[] { Region.REGION.REGION_ID }, true);
 
@@ -38,7 +68,19 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<BannerRecord, BannerTypeRecord> BANNER__BANNER_BANNER_TYPE_ID_FKEY = Internal.createForeignKey(Banner.BANNER, DSL.name("banner_banner_type_id_fkey"), new TableField[] { Banner.BANNER.BANNER_TYPE_ID }, Keys.BANNER_TYPE_PKEY, new TableField[] { BannerType.BANNER_TYPE.BANNER_TYPE_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerOverlayRecord, BannerRecord> BANNER_OVERLAY__BANNER_OVERLAY_BANNER_ID_FKEY = Internal.createForeignKey(BannerOverlay.BANNER_OVERLAY, DSL.name("banner_overlay_banner_id_fkey"), new TableField[] { BannerOverlay.BANNER_OVERLAY.BANNER_ID }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRateBindingRecord, BannerRecord> BANNER_RATE_BINDING__BANNER_RATE_BINDING_BANNER_ID_FKEY = Internal.createForeignKey(BannerRateBinding.BANNER_RATE_BINDING, DSL.name("banner_rate_binding_banner_id_fkey"), new TableField[] { BannerRateBinding.BANNER_RATE_BINDING.BANNER_ID }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRateBindingRecord, RateTableVersionRecord> BANNER_RATE_BINDING__BANNER_RATE_BINDING_RATE_TABLE_ID_RATE_TABLE_VERSION_FKEY = Internal.createForeignKey(BannerRateBinding.BANNER_RATE_BINDING, DSL.name("banner_rate_binding_rate_table_id_rate_table_version_fkey"), new TableField[] { BannerRateBinding.BANNER_RATE_BINDING.RATE_TABLE_ID, BannerRateBinding.BANNER_RATE_BINDING.RATE_TABLE_VERSION }, Keys.RATE_TABLE_VERSION_PKEY, new TableField[] { RateTableVersion.RATE_TABLE_VERSION.RATE_TABLE_ID, RateTableVersion.RATE_TABLE_VERSION.VERSION }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRateBindingRecord, RegionRecord> BANNER_RATE_BINDING__BANNER_RATE_BINDING_REGION_ID_FKEY = Internal.createForeignKey(BannerRateBinding.BANNER_RATE_BINDING, DSL.name("banner_rate_binding_region_id_fkey"), new TableField[] { BannerRateBinding.BANNER_RATE_BINDING.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRegionRecord, BannerRecord> BANNER_REGION__BANNER_REGION_BANNER_ID_FKEY = Internal.createForeignKey(BannerRegion.BANNER_REGION, DSL.name("banner_region_banner_id_fkey"), new TableField[] { BannerRegion.BANNER_REGION.BANNER_ID }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRegionRecord, RegionRecord> BANNER_REGION__BANNER_REGION_REGION_ID_FKEY = Internal.createForeignKey(BannerRegion.BANNER_REGION, DSL.name("banner_region_region_id_fkey"), new TableField[] { BannerRegion.BANNER_REGION.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRegionChangeRecord, BannerRecord> BANNER_REGION_CHANGE__BANNER_REGION_CHANGE_BANNER_ID_FKEY = Internal.createForeignKey(BannerRegionChange.BANNER_REGION_CHANGE, DSL.name("banner_region_change_banner_id_fkey"), new TableField[] { BannerRegionChange.BANNER_REGION_CHANGE.BANNER_ID }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerRegionChangeRecord, RegionRecord> BANNER_REGION_CHANGE__BANNER_REGION_CHANGE_REGION_ID_FKEY = Internal.createForeignKey(BannerRegionChange.BANNER_REGION_CHANGE, DSL.name("banner_region_change_region_id_fkey"), new TableField[] { BannerRegionChange.BANNER_REGION_CHANGE.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BannerTypeRecord, PityPoolRecord> BANNER_TYPE__BANNER_TYPE_PITY_POOL_ID_FKEY = Internal.createForeignKey(BannerType.BANNER_TYPE, DSL.name("banner_type_pity_pool_id_fkey"), new TableField[] { BannerType.BANNER_TYPE.PITY_POOL_ID }, Keys.PITY_POOL_PKEY, new TableField[] { PityPool.PITY_POOL.PITY_POOL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<IdempotencyRecord, PlayerRecord> IDEMPOTENCY__IDEMPOTENCY_PLAYER_ID_FKEY = Internal.createForeignKey(Idempotency.IDEMPOTENCY, DSL.name("idempotency_player_id_fkey"), new TableField[] { Idempotency.IDEMPOTENCY.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<IdempotencyRecord, RegionRecord> IDEMPOTENCY__IDEMPOTENCY_REGION_ID_FKEY = Internal.createForeignKey(Idempotency.IDEMPOTENCY, DSL.name("idempotency_region_id_fkey"), new TableField[] { Idempotency.IDEMPOTENCY.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ItemRecord, CategoryRecord> ITEM__ITEM_CATEGORY_ID_FKEY = Internal.createForeignKey(Item.ITEM, DSL.name("item_category_id_fkey"), new TableField[] { Item.ITEM.CATEGORY_ID }, Keys.CATEGORY_PKEY, new TableField[] { Category.CATEGORY.CATEGORY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PlayerRecord, RegionRecord> PLAYER__PLAYER_REGION_ID_FKEY = Internal.createForeignKey(Player.PLAYER, DSL.name("player_region_id_fkey"), new TableField[] { Player.PLAYER.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RateTableVersionRecord, PityPoolRecord> RATE_TABLE_VERSION__RATE_TABLE_VERSION_PITY_POOL_ID_FKEY = Internal.createForeignKey(RateTableVersion.RATE_TABLE_VERSION, DSL.name("rate_table_version_pity_pool_id_fkey"), new TableField[] { RateTableVersion.RATE_TABLE_VERSION.PITY_POOL_ID }, Keys.PITY_POOL_PKEY, new TableField[] { PityPool.PITY_POOL.PITY_POOL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

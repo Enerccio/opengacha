@@ -3,6 +3,8 @@ package org.opengacha.config;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import org.opengacha.common.id.BannerId;
+import org.opengacha.common.id.BannerTypeId;
 import org.opengacha.common.id.CategoryId;
 import org.opengacha.common.id.ItemId;
 import org.opengacha.common.id.PityPoolId;
@@ -19,9 +21,13 @@ public record LoadedConfig(
         Map<PoolId, Pool> pools,
         Map<PityPoolId, PityPoolDef> pityPools,
         Map<VersionRef, ConfiguredTable> rateTables,
-        Map<VersionRef, RewardRuleSet> rewardRules) {
+        Map<VersionRef, RewardRuleSet> rewardRules,
+        Map<BannerTypeId, BannerTypeDef> bannerTypes,
+        Map<BannerId, BannerDef> banners) {
 
     public LoadedConfig {
+        bannerTypes = Map.copyOf(bannerTypes);
+        banners = Map.copyOf(banners);
         categories = Map.copyOf(categories);
         items = Map.copyOf(items);
         pools = Map.copyOf(pools);
@@ -44,6 +50,18 @@ public record LoadedConfig(
             throw new IllegalArgumentException("No reward rules " + id + " v" + version);
         }
         return rules;
+    }
+
+    /** The tags reward rules see for a banner: its own and its type's. */
+    public Set<Tag> bannerTags(BannerId banner) {
+        BannerDef def = banners.get(banner);
+        if (def == null) {
+            throw new IllegalArgumentException("No banner " + banner);
+        }
+        Set<Tag> tags = new java.util.TreeSet<>(java.util.Comparator.comparing(Tag::value));
+        tags.addAll(def.tags());
+        tags.addAll(bannerTypes.get(def.type()).tags());
+        return Set.copyOf(tags);
     }
 
     /** The item tags, as reward rules read them. */

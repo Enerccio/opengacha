@@ -23,9 +23,21 @@ begin
 
     -- append-only
     execute format('grant select, insert on idempotency to %I', app_role);
+    execute format('grant select, insert on banner_type to %I', app_role);
+    execute format('grant select, insert on banner_region_change to %I', app_role);
+    execute format('grant select, insert on banner_rate_binding to %I', app_role);
 
     -- mutable, never deleted
     execute format('grant select, insert, update on region to %I', app_role);
     execute format('grant select, insert, update on player to %I', app_role);
+    execute format('grant select, insert, update on category to %I', app_role);
+    execute format('grant select, insert, update on item to %I', app_role);
+    execute format('grant select, insert, update on pity_pool to %I', app_role);
+    execute format('grant select, insert, update on banner to %I', app_role);
+    execute format('grant select, insert, update on banner_region to %I', app_role);
+
+    -- drafts can be deleted; triggers refuse everything else
+    execute format('grant select, insert, update, delete on rate_table_version to %I', app_role);
+    execute format('grant select, insert, update, delete on banner_overlay to %I', app_role);
 end
 $$;

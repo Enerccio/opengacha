@@ -1,0 +1,272 @@
+categories:
+  character:
+    acquisition:
+      ref: acq_character
+  cosmetic:
+    acquisition:
+      ref: acq_cosmetic
+  nothing: {}
+  weapon:
+    acquisition:
+      ref: acq_weapon
+items:
+  char_a:
+    category: character
+    rarity: 5
+  char_aria:
+    category: character
+    rarity: 5
+    tags:
+    - fire
+    - limited
+  char_b:
+    category: character
+    rarity: 5
+  char_c:
+    category: character
+    rarity: 5
+  char_d:
+    category: character
+    rarity: 5
+  char_e:
+    category: character
+    rarity: 5
+  char_f:
+    category: character
+    rarity: 5
+  char_g:
+    category: character
+    rarity: 5
+  char_m:
+    category: character
+    rarity: 4
+  char_n:
+    category: character
+    rarity: 4
+  char_x:
+    category: character
+    rarity: 4
+  char_y:
+    category: character
+    rarity: 4
+  char_z:
+    category: character
+    rarity: 4
+  cos_a:
+    category: cosmetic
+    rarity: 1
+  cos_b:
+    category: cosmetic
+    rarity: 1
+  cos_c:
+    category: cosmetic
+    rarity: 1
+  nothing:
+    category: nothing
+    rarity: 0
+  wpn_3a:
+    category: weapon
+    rarity: 3
+  wpn_3b:
+    category: weapon
+    rarity: 3
+  wpn_3c:
+    category: weapon
+    rarity: 3
+  wpn_3d:
+    category: weapon
+    rarity: 3
+  wpn_3e:
+    category: weapon
+    rarity: 3
+  wpn_4a:
+    category: weapon
+    rarity: 4
+  wpn_4b:
+    category: weapon
+    rarity: 4
+pools:
+  pool_cosmetics:
+    items:
+    - cos_a
+    - cos_b
+    - cos_c
+  pool_nothing:
+    items:
+    - nothing
+  pool_standard_4:
+    items:
+    - char_x
+    - char_y
+    - char_m
+    - char_n
+    - wpn_4a
+    - wpn_4b
+  pool_standard_5:
+    items:
+    - char_a
+    - char_b
+    - char_c
+    - char_d
+    - char_e
+    - char_f
+    - char_g
+  pool_weapons_3:
+    items:
+    - wpn_3a
+    - wpn_3b
+    - wpn_3c
+    - wpn_3d
+    - wpn_3e
+pity_pools:
+  cosmetic_roll:
+    counters: []
+  limited_char:
+    tags:
+    - character
+    - limited
+    counters:
+    - fate_points
+    - lost_4_5050
+    - lost_5050
+    - since_4
+    - since_5
+---
+reward_rules:
+  id: cosmetic_rewards
+  version: 1
+  max_roll_depth: 1
+  groups:
+  - id: token
+    match: first
+    rules:
+    - when:
+        rarity: 1
+      grant:
+      - currency: cosmetic_token
+        amount: 1
+---
+reward_rules:
+  id: std_pull_rewards
+  version: 3
+  max_roll_depth: 1
+  groups:
+  - id: spark
+    match: all
+    rules:
+    - when:
+        funded_by:
+          any_of:
+          - premium_free
+          - premium_paid
+          - ticket_limited
+      grant:
+      - currency: spark_limited
+        amount: 1
+  - id: rarity_value
+    match: first
+    rules:
+    - when:
+        rarity: 5
+      grant:
+      - currency: exchange_star
+        amount: 10
+    - when:
+        rarity: 4
+      grant:
+      - currency: exchange_star
+        amount: 2
+    - when:
+        rarity: 3
+      grant:
+      - currency: exchange_dust
+        amount: 15
+  - id: consolation
+    match: first
+    rules:
+    - when:
+        not:
+          rarity: 5
+      roll:
+        table:
+          id: cosmetic_roll
+          version: 1
+---
+rate_table:
+  id: cosmetic_roll
+  version: 1
+  pity_pool: cosmetic_roll
+  tiers:
+  - rarity: 1
+    base: 20000
+  - rarity: 0
+    base: remainder
+  distribution:
+    1:
+      strategy: uniform
+      pool:
+        ref: pool_cosmetics
+    0:
+      strategy: uniform
+      pool:
+        ref: pool_nothing
+  reward_rules:
+    id: cosmetic_rewards
+    version: 1
+---
+rate_table:
+  id: limited_char
+  version: 1
+  pity_pool: limited_char
+  tiers:
+  - rarity: 5
+    base: 6000
+    pity:
+      counter: since_5
+      hard: 90
+      curve:
+        type: linear
+        start: 74
+        step: 60000
+    resets:
+    - since_4
+    - since_5
+  - rarity: 4
+    base: 51000
+    pity:
+      counter: since_4
+      hard: 10
+    resets:
+    - since_4
+  - rarity: 3
+    base: remainder
+  distribution:
+    5:
+      strategy: rate_up
+      featured_share: 500000
+      guarantee:
+        counter: lost_5050
+        after_losses: 1
+      featured:
+      - char_aria
+      off_rate:
+        ref: pool_standard_5
+    4:
+      strategy: rate_up
+      featured_share: 500000
+      guarantee:
+        counter: lost_4_5050
+        after_losses: 1
+      featured:
+      - char_x
+      - char_y
+      - char_z
+      off_rate:
+        ref: pool_standard_4
+    3:
+      strategy: uniform
+      pool:
+        ref: pool_weapons_3
+  reward_rules:
+    id: std_pull_rewards
+    version: 3

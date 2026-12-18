@@ -29,6 +29,8 @@ these sections. Definitions can refer to each other across files and documents.
 | `pity_pools` | `id: { tags?: [..], counters: [..] }`: the counters a table may use |
 | `rate_table` | one rate table (below) |
 | `reward_rules` | one reward rule set (below) |
+| `banner_types` | `id: { pity_pool, tags?: [..] }`; the tags must be a subset of the pool's |
+| `banner` | one banner (below) |
 
 IDs are lower-case slugs. Numbers may use `_` (`1_000_000`). Rates and shares are in parts per
 million.
@@ -100,6 +102,26 @@ Conditions: `banner_tag`, `category`, `rarity` (a number, or `{ min?, max? }`), 
 `funded_by` (`{ any_of: [..] }` or `{ all_of: [..] }`), `all: [..]`, `any: [..]`, `not: ..`. Several
 keys in one mapping must all hold.
 
+## Banners
+
+```yaml
+banner:
+  id: limited_aria_2027_01
+  base:
+    banner_type: limited_character       # decides the pity pool; the rate table must use the same one
+    tags: [aria]                         # reward rules see these plus the type's tags
+    rate_table: { id: limited_char, version: 1 }
+    schedule: { start_local: "2027-01-15T11:00", end_local: "2027-02-05T17:59" }   # or start / end with an offset
+  overlays:                              # per region code; anything left out keeps the base
+    europe: { schedule: { start_local: "2027-01-16T11:00" } }
+    china:  { enabled: false }
+```
+
+`start_local` and `end_local` are wall-clock times that each region resolves in its own timezone;
+`start` and `end` (e.g. `2027-01-15T02:00:00Z`) are the same instant everywhere.
+
+A set of files loaded together is a **bundle**: every reference must resolve inside it.
+
 ## Checks
 
 Everything is checked and every problem is reported at once, each with its file, line, column and
@@ -124,6 +146,14 @@ Formatting, comments, key order and how a reference was written don't change it;
 roll or a reward does. Order is kept where the engine depends on it (tiers, branches, featured
 items, pool entries, rules) and sorted where it doesn't (counters, resets, tags). A table's hash
 covers its pinned rules and every secondary table they roll.
+
+## Snapshots
+
+`ConfigWriter.snapshot(table, config)` writes one rate table as a self-contained YAML file: the
+table, its pinned rules, every secondary table they roll, and the items, categories, pools and pity
+pools all of them use. Loading a snapshot gives the same model and the same content hash. The
+catalog stores published versions this way, so they never depend on catalog data that changes
+later.
 
 ## Pity compatibility diff
 

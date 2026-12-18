@@ -8,6 +8,9 @@ import org.jooq.Index;
 import org.jooq.OrderField;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.opengacha.persistence.jooq.tables.BannerRateBinding;
+import org.opengacha.persistence.jooq.tables.BannerRegionChange;
+import org.opengacha.persistence.jooq.tables.Item;
 import org.opengacha.persistence.jooq.tables.Player;
 
 
@@ -21,5 +24,8 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index BANNER_RATE_BINDING_ACTIVE_IDX = Internal.createIndex(DSL.name("banner_rate_binding_active_idx"), BannerRateBinding.BANNER_RATE_BINDING, new OrderField[] { BannerRateBinding.BANNER_RATE_BINDING.BANNER_ID, BannerRateBinding.BANNER_RATE_BINDING.REGION_ID, BannerRateBinding.BANNER_RATE_BINDING.EFFECTIVE_FROM.desc(), BannerRateBinding.BANNER_RATE_BINDING.BINDING_ID.desc() }, false);
+    public static final Index BANNER_REGION_CHANGE_BANNER_IDX = Internal.createIndex(DSL.name("banner_region_change_banner_idx"), BannerRegionChange.BANNER_REGION_CHANGE, new OrderField[] { BannerRegionChange.BANNER_REGION_CHANGE.BANNER_ID, BannerRegionChange.BANNER_REGION_CHANGE.REGION_ID }, false);
+    public static final Index ITEM_CATEGORY_IDX = Internal.createIndex(DSL.name("item_category_idx"), Item.ITEM, new OrderField[] { Item.ITEM.CATEGORY_ID }, false);
     public static final Index PLAYER_REGION_IDX = Internal.createIndex(DSL.name("player_region_idx"), Player.PLAYER, new OrderField[] { Player.PLAYER.REGION_ID }, false);
 }

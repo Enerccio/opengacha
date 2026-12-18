@@ -2,7 +2,7 @@
 
 An open-source, self-hostable, game-agnostic **gacha and game economy backend**.
 
-> **Status: early development.** The foundation and the roll engine are in place: shared value types, database transactions with per-player locking, idempotency, migrations, region configuration, error responses, test support, CI, a pure roll engine with pity, guarantees, rate-ups, splits, targeted picks and exact odds, pull reward rules with secondary rolls, a simulator for exact long-run rates and Monte Carlo, and rate table configuration in YAML with validation, content hashing, a pity compatibility diff and a generated odds disclosure. The catalog with publish-and-freeze versioning comes next. Nothing is production-ready yet.
+> **Status: early development.** The foundation and the roll engine are in place: shared value types, database transactions with per-player locking, idempotency, migrations, region configuration, error responses, test support, CI, a pure roll engine with pity, guarantees, rate-ups, splits, targeted picks and exact odds, pull reward rules with secondary rolls, a simulator for exact long-run rates and Monte Carlo, rate table and banner configuration in YAML with validation, content hashing, a pity compatibility diff and a generated odds disclosure, and a catalog that stores it with approval, publish-and-freeze versioning, per-region schedules, a kill switch and rate bindings with disclosure history. Accounts and regions come next. Nothing is production-ready yet.
 
 ## What it will be
 

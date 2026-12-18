@@ -35,6 +35,10 @@ import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
+import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
+import org.opengacha.persistence.jooq.tables.BannerRateBinding.BannerRateBindingPath;
+import org.opengacha.persistence.jooq.tables.BannerRegion.BannerRegionPath;
+import org.opengacha.persistence.jooq.tables.BannerRegionChange.BannerRegionChangePath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
@@ -165,6 +169,45 @@ public class Region extends TableImpl<RegionRecord> {
         return Arrays.asList(Keys.REGION_CODE_KEY);
     }
 
+    private transient BannerRateBindingPath _bannerRateBinding;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>banner_rate_binding</code> table
+     */
+    public BannerRateBindingPath bannerRateBinding() {
+        if (_bannerRateBinding == null)
+            _bannerRateBinding = new BannerRateBindingPath(this, null, Keys.BANNER_RATE_BINDING__BANNER_RATE_BINDING_REGION_ID_FKEY.getInverseKey());
+
+        return _bannerRateBinding;
+    }
+
+    private transient BannerRegionChangePath _bannerRegionChange;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>banner_region_change</code> table
+     */
+    public BannerRegionChangePath bannerRegionChange() {
+        if (_bannerRegionChange == null)
+            _bannerRegionChange = new BannerRegionChangePath(this, null, Keys.BANNER_REGION_CHANGE__BANNER_REGION_CHANGE_REGION_ID_FKEY.getInverseKey());
+
+        return _bannerRegionChange;
+    }
+
+    private transient BannerRegionPath _bannerRegion;
+
+    /**
+     * Get the implicit to-many join path to the <code>banner_region</code>
+     * table
+     */
+    public BannerRegionPath bannerRegion() {
+        if (_bannerRegion == null)
+            _bannerRegion = new BannerRegionPath(this, null, Keys.BANNER_REGION__BANNER_REGION_REGION_ID_FKEY.getInverseKey());
+
+        return _bannerRegion;
+    }
+
     private transient IdempotencyPath _idempotency;
 
     /**
@@ -187,6 +230,13 @@ public class Region extends TableImpl<RegionRecord> {
             _player = new PlayerPath(this, null, Keys.PLAYER__PLAYER_REGION_ID_FKEY.getInverseKey());
 
         return _player;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>banner</code> table
+     */
+    public BannerPath banner() {
+        return bannerRegion().banner();
     }
 
     @Override

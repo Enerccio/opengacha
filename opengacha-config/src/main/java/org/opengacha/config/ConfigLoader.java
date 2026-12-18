@@ -16,6 +16,8 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.common.id.BannerId;
+import org.opengacha.common.id.BannerTypeId;
 import org.opengacha.common.id.CategoryId;
 import org.opengacha.common.id.CounterKey;
 import org.opengacha.common.id.CurrencyId;
@@ -69,6 +71,8 @@ public final class ConfigLoader {
 
     private record RawPool(PoolId id, Location keyLocation, YamlNode node) {}
 
+    private record RawBanner(YamlNode node) {}
+
     private final Problems problems = new Problems();
     private final Values values = new Values(problems);
     private final Map<CategoryId, CategoryDef> categories = new LinkedHashMap<>();
@@ -81,6 +85,9 @@ public final class ConfigLoader {
     private final Map<VersionRef, Optional<ConfiguredTable>> tables = new LinkedHashMap<>();
     private final Map<VersionRef, Optional<RewardRuleSet>> ruleSets = new LinkedHashMap<>();
     private final Deque<String> resolving = new ArrayDeque<>();
+    private final Map<BannerTypeId, BannerTypeDef> bannerTypes = new LinkedHashMap<>();
+    private final List<RawBanner> rawBanners = new ArrayList<>();
+    private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
 
     private ConfigLoader() {}
@@ -100,7 +107,8 @@ public final class ConfigLoader {
         loader.rawTables.keySet().forEach(ref -> loader.tables.get(ref).ifPresent(found -> tables.put(ref, found)));
         Map<VersionRef, RewardRuleSet> rules = new LinkedHashMap<>();
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
-        return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules);
+        return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
+                loader.bannerTypes, loader.banners);
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -127,6 +135,11 @@ public final class ConfigLoader {
         forEachEntry(top.optional("pity_pools"), "pity_pools", this::pityPool);
         rawDefinition(top.optional("rate_table"), "rate_table", rawTables);
         rawDefinition(top.optional("reward_rules"), "reward_rules", rawRules);
+        forEachEntry(top.optional("banner_types"), "banner_types", this::bannerType);
+        YamlNode banner = top.optional("banner");
+        if (banner != null) {
+            rawBanners.add(new RawBanner(banner));
+        }
         top.finish();
     }
 
@@ -223,6 +236,191 @@ public final class ConfigLoader {
         for (RawDef raw : rawTables.values()) {
             resolveTable(raw.ref(), raw.fields().location(), "rate_table");
         }
+        for (BannerTypeDef type : bannerTypes.values()) {
+            PityPoolDef pool = pityPools.get(type.pityPool());
+            String path = "banner_types." + type.id();
+            if (pool == null) {
+                problems.add(type.location(), path, "unknown pity pool " + type.pityPool());
+            } else if (!pool.tags().containsAll(type.tags())) {
+                problems.add(type.location(), path, "tags " + sortedTags(type.tags()) + " must be a subset of pity pool "
+                        + pool.id() + "'s tags " + sortedTags(pool.tags()));
+            }
+        }
+        for (RawBanner raw : rawBanners) {
+            banner(raw.node());
+        }
+    }
+
+    private static <T> T dateTime(String text, String expected, Function<String, T> parse) {
+        try {
+            return parse.apply(text);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("expected " + expected + ", got '" + text + "'");
+        }
+    }
+
+    private static List<String> sortedTags(Set<Tag> tags) {
+        return tags.stream().map(Tag::value).sorted().toList();
+    }
+
+    // ---------------------------------------------------------------- banners
+
+    private void bannerType(YamlNode.Entry entry, String path) {
+        BannerTypeId id = parse(entry.key(), entry.keyLocation(), path, BannerTypeId::new);
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return;
+        }
+        PityPoolId pool = values.parsed(fields.required("pity_pool"), fields.path("pity_pool"), PityPoolId::new);
+        Set<Tag> tags = slugs(fields.optional("tags"), fields.path("tags"), Tag::new);
+        fields.finish();
+        if (bannerTypes.containsKey(id)) {
+            problems.add(entry.keyLocation(), path, "banner type " + id + " is already defined at " + bannerTypes.get(id).location());
+            return;
+        }
+        if (pool != null) {
+            bannerTypes.put(id, new BannerTypeDef(id, pool, tags, entry.keyLocation()));
+        }
+    }
+
+    private void banner(YamlNode node) {
+        Fields fields = Fields.of(node, "banner", problems);
+        if (fields == null) {
+            return;
+        }
+        BannerId id = values.parsed(fields.required("id"), "banner.id", BannerId::new);
+        String path = id == null ? "banner" : "banner(" + id + ")";
+        int before = problems.size();
+        Fields base = Fields.of(fields.required("base"), path + ".base", problems);
+        BannerTypeId typeId = null;
+        Set<Tag> tags = Set.of();
+        VersionRef table = null;
+        Location tableLocation = fields.location();
+        ScheduleTime[] schedule = {null, null};
+        if (base != null) {
+            typeId = values.parsed(base.required("banner_type"), base.path("banner_type"), BannerTypeId::new);
+            tags = slugs(base.optional("tags"), base.path("tags"), Tag::new);
+            YamlNode tableNode = base.required("rate_table");
+            table = tableNode == null ? null : versionRef(tableNode, base.path("rate_table"));
+            if (tableNode != null) {
+                tableLocation = tableNode.location();
+            }
+            YamlNode scheduleNode = base.required("schedule");
+            if (scheduleNode != null) {
+                schedule = schedule(scheduleNode, base.path("schedule"), true);
+            }
+            base.finish();
+        }
+        BannerTypeDef type = null;
+        if (typeId != null) {
+            type = bannerTypes.get(typeId);
+            if (type == null) {
+                problems.add(base.location(), base.path("banner_type"), "unknown banner type " + typeId);
+            }
+        }
+        if (table != null) {
+            checkBannerTable(table, type, tableLocation, base.path("rate_table"));
+        }
+        Map<String, BannerDef.Overlay> overlays = new TreeMap<>();
+        Fields overlayFields = Fields.of(fields.optional("overlays"), path + ".overlays", problems);
+        if (overlayFields != null) {
+            for (String region : overlayFields.keys()) {
+                String regionPath = overlayFields.path(region);
+                if (!region.matches("[a-z][a-z0-9_]{0,31}")) {
+                    problems.add(overlayFields.keyLocation(region), regionPath, "not a region code: '" + region + "'");
+                }
+                Fields overlay = Fields.of(overlayFields.optional(region), regionPath, problems);
+                if (overlay == null) {
+                    continue;
+                }
+                YamlNode enabledNode = overlay.optional("enabled");
+                Boolean enabled = enabledNode == null ? null : values.bool(enabledNode, overlay.path("enabled"));
+                YamlNode scheduleNode = overlay.optional("schedule");
+                ScheduleTime[] times = scheduleNode == null ? new ScheduleTime[2]
+                        : schedule(scheduleNode, overlay.path("schedule"), false);
+                YamlNode tableNode = overlay.optional("rate_table");
+                VersionRef overlayTable = tableNode == null ? null : versionRef(tableNode, overlay.path("rate_table"));
+                if (overlayTable != null) {
+                    checkBannerTable(overlayTable, type, tableNode.location(), overlay.path("rate_table"));
+                }
+                overlay.finish();
+                overlays.put(region, new BannerDef.Overlay(enabled, times[0], times[1], overlayTable));
+            }
+            overlayFields.finish();
+        }
+        fields.finish();
+        if (id == null || problems.size() > before || type == null || table == null || schedule[0] == null || schedule[1] == null) {
+            return;
+        }
+        BannerDef def = new BannerDef(id, typeId, tags, table, schedule[0], schedule[1], overlays, fields.location());
+        for (String region : overlays.keySet()) {
+            BannerDef.Effective effective = def.in(region);
+            if (effective.start() instanceof ScheduleTime.At(var start) && effective.end() instanceof ScheduleTime.At(var end)
+                    && !start.isBefore(end)) {
+                problems.add(fields.location(), path + ".overlays." + region, "ends at or before it starts");
+            }
+        }
+        if (def.start() instanceof ScheduleTime.At(var start) && def.end() instanceof ScheduleTime.At(var end) && !start.isBefore(end)
+                || def.start() instanceof ScheduleTime.Local(var start2) && def.end() instanceof ScheduleTime.Local(var end2)
+                        && !start2.isBefore(end2)) {
+            problems.add(fields.location(), path + ".base.schedule", "ends at or before it starts");
+        }
+        if (banners.containsKey(id)) {
+            problems.add(fields.location(), path, "banner " + id + " is already defined at " + banners.get(id).location());
+            return;
+        }
+        banners.put(id, def);
+    }
+
+    /** A banner's rate table must exist and use its type's pity pool. */
+    private void checkBannerTable(VersionRef ref, @Nullable BannerTypeDef type, Location location, String path) {
+        ConfiguredTable table = resolveTable(ref, location, path);
+        if (table != null && type != null && !table.table().pityPool().equals(type.pityPool())) {
+            problems.add(location, path, "rate table " + ref + " uses pity pool " + table.table().pityPool()
+                    + ", but banner type " + type.id() + " uses " + type.pityPool());
+        }
+    }
+
+    /** {@code { start | start_local, end | end_local }}; in an overlay both are optional. */
+    private ScheduleTime[] schedule(YamlNode node, String path, boolean required) {
+        ScheduleTime[] result = new ScheduleTime[2];
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return result;
+        }
+        result[0] = scheduleTime(fields, "start", required);
+        result[1] = scheduleTime(fields, "end", required);
+        fields.finish();
+        return result;
+    }
+
+    private @Nullable ScheduleTime scheduleTime(Fields fields, String key, boolean required) {
+        String local = key + "_local";
+        boolean hasInstant = fields.has(key);
+        boolean hasLocal = fields.has(local);
+        if (hasInstant && hasLocal) {
+            problems.add(fields.location(), fields.path(), "give either '" + key + "' or '" + local + "', not both");
+            fields.optional(key);
+            fields.optional(local);
+            return null;
+        }
+        if (hasInstant) {
+            return values.parsed(fields.optional(key), fields.path(key),
+                    text -> new ScheduleTime.At(dateTime(text, "an instant with an offset, e.g. 2027-01-15T02:00:00Z",
+                            java.time.OffsetDateTime::parse).toInstant()));
+        }
+        if (hasLocal) {
+            return values.parsed(fields.optional(local), fields.path(local),
+                    text -> new ScheduleTime.Local(dateTime(text, "a local date-time, e.g. 2027-01-15T11:00",
+                            java.time.LocalDateTime::parse)));
+        }
+        fields.optional(key);
+        fields.optional(local);
+        if (required) {
+            problems.add(fields.location(), fields.path(), "missing '" + key + "' (an instant with an offset) or '" + local
+                    + "' (each region's local time)");
+        }
+        return null;
     }
 
     private void pool(RawPool raw) {
@@ -498,9 +696,10 @@ public final class ConfigLoader {
         if (fields == null) {
             return null;
         }
-        String strategy = values.choice(
-                strategyRequired ? fields.required("strategy") : fields.optional("strategy"),
-                fields.path("strategy"), List.of("uniform", "split", "rate_up", "targeted"));
+        YamlNode strategyNode = strategyRequired ? fields.required("strategy") : fields.optional("strategy");
+        // the inner distribution of `targeted` is always rate_up, so its strategy may be left out
+        String strategy = strategyNode == null && !strategyRequired ? "rate_up"
+                : values.choice(strategyNode, fields.path("strategy"), List.of("uniform", "split", "rate_up", "targeted"));
         if (strategy == null) {
             fields.finish();
             return null;

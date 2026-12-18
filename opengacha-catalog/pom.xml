@@ -12,7 +12,7 @@
 
     <artifactId>opengacha-catalog</artifactId>
     <name>OpenGacha :: Catalog</name>
-    <description>Versioned game data: units, items, pools, banners, schedules.</description>
+    <description>Versioned game data: categories, items, pity pools, banner types, rate table versions, banners, per-region schedules and rate bindings.</description>
 
     <dependencies>
         <dependency>
@@ -25,7 +25,29 @@
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-config</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jooq</groupId>
+            <artifactId>jooq</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
             <artifactId>opengacha-testing</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-config</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-engine</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
     </dependencies>
