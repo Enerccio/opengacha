@@ -44,49 +44,49 @@ class GachaApiTest {
     /** One 5★ at 10 % with hard pity at 10, so a ten-pull always has one. */
     private static final String CONFIG = """
             currencies:
-              api_gem: { kind: premium }
+              gacha_gem: { kind: premium }
             categories:
-              api_unit: { acquisition: { ref: api_acq } }
+              gacha_unit: { acquisition: { ref: gacha_acq } }
             items:
-              api_star:   { category: api_unit, rarity: 5 }
-              api_common: { category: api_unit, rarity: 3 }
+              gacha_star:   { category: gacha_unit, rarity: 5 }
+              gacha_common: { category: gacha_unit, rarity: 3 }
             pools:
-              api_pool_5: { items: [api_star] }
-              api_pool_3: { items: [api_common] }
+              gacha_pool_5: { items: [gacha_star] }
+              gacha_pool_3: { items: [gacha_common] }
             pity_pools:
-              api_pity: { counters: [api_since_5] }
+              gacha_pity: { counters: [gacha_since_5] }
             acquisition_rules:
-              api_acq:
+              gacha_acq:
                 version: 1
                 by_rarity:
                   5: { max_copies: 2 }
                   3: {}
             banner_types:
-              api_type:
-                pity_pool: api_pity
-                cost: [{ currency: api_gem, amount: 10 }]
+              gacha_type:
+                pity_pool: gacha_pity
+                cost: [{ currency: gacha_gem, amount: 10 }]
             ---
             rate_table:
-              id: api_table
+              id: gacha_table
               version: 1
-              pity_pool: api_pity
+              pity_pool: gacha_pity
               weight_scale: 1_000_000
               tiers:
                 - rarity: 5
                   base: 100_000
-                  pity: { counter: api_since_5, hard: 10 }
-                  resets: [api_since_5]
+                  pity: { counter: gacha_since_5, hard: 10 }
+                  resets: [gacha_since_5]
                 - rarity: 3
                   base: remainder
               distribution:
-                5: { strategy: uniform, pool: { ref: api_pool_5 } }
-                3: { strategy: uniform, pool: { ref: api_pool_3 } }
+                5: { strategy: uniform, pool: { ref: gacha_pool_5 } }
+                3: { strategy: uniform, pool: { ref: gacha_pool_3 } }
             ---
             banner:
-              id: api_banner
+              id: gacha_banner
               base:
-                banner_type: api_type
-                rate_table: { id: api_table, version: 1 }
+                banner_type: gacha_type
+                rate_table: { id: gacha_table, version: 1 }
                 schedule: { start: "2026-01-01T00:00:00Z", end: "2099-01-01T00:00:00Z" }
             """;
 
@@ -125,10 +125,10 @@ class GachaApiTest {
     private void publish() {
         Actor alice = new Actor("alice");
         Actor bob = new Actor("bob");
-        transactions.inTransaction(dsl -> importer.importConfig(dsl, ConfigLoader.load(List.of(new ConfigSource("api.yaml", CONFIG))), alice));
+        transactions.inTransaction(dsl -> importer.importConfig(dsl, ConfigLoader.load(List.of(new ConfigSource("gacha.yaml", CONFIG))), alice));
         transactions.inTransaction(dsl -> {
-            VersionRef table = new VersionRef("api_table", 1);
-            BannerId banner = new BannerId("api_banner");
+            VersionRef table = new VersionRef("gacha_table", 1);
+            BannerId banner = new BannerId("gacha_banner");
             if (versions.state(dsl, table) != org.opengacha.catalog.VersionState.PUBLISHED) {
                 versions.approve(dsl, table, bob);
                 versions.publish(dsl, table, bob, null);
@@ -150,24 +150,24 @@ class GachaApiTest {
         String token = created.body().get("token").asString();
         PlayerId player = new PlayerId(Long.parseLong(created.body().get("account").get("player_id").asString()));
         transactions.inPlayerTransaction(player, tx -> wallet.grant(tx,
-                Grant.free(new CurrencyId("api_gem"), 100, SourceType.EVENT, new SourceRef("welcome"))));
+                Grant.free(new CurrencyId("gacha_gem"), 100, SourceType.EVENT, new SourceRef("welcome"))));
 
         JsonNode banner = send("GET", "/banners", token, null).body().get("banners").valueStream()
-                .filter(b -> b.get("banner_id").asString().equals("api_banner")).findFirst().orElseThrow();
+                .filter(b -> b.get("banner_id").asString().equals("gacha_banner")).findFirst().orElseThrow();
         assertThat(banner.get("available").asBoolean()).isTrue();
-        assertThat(banner.get("cost").get(0).get("currency").asString()).isEqualTo("api_gem");
+        assertThat(banner.get("cost").get(0).get("currency").asString()).isEqualTo("gacha_gem");
         assertThat(banner.get("cost").get(0).get("amount").asLong()).isEqualTo(10);
         assertThat(banner.get("pull_counts").toString()).isEqualTo("[1,10]");
 
-        Response rates = send("GET", "/banners/api_banner/rates", token, null);
+        Response rates = send("GET", "/banners/gacha_banner/rates", token, null);
         assertThat(rates.status()).isEqualTo(200);
-        assertThat(rates.body().get("rate_table").get("id").asString()).isEqualTo("api_table");
+        assertThat(rates.body().get("rate_table").get("id").asString()).isEqualTo("gacha_table");
         assertThat(rates.body().get("content_hash").asString()).hasSize(64);
         assertThat(rates.body().get("disclosure").isObject()).isTrue();
         assertThat(rates.body().get("markdown").asString()).isNotBlank();
 
         String request = """
-                {"banner_id": "api_banner", "count": 10, "idempotency_key": "pull-1"}
+                {"banner_id": "gacha_banner", "count": 10, "idempotency_key": "pull-1"}
                 """;
         Response pulled = send("POST", "/gacha/pull", token, request);
         assertThat(pulled.status()).as(pulled.raw()).isEqualTo(200);
@@ -182,16 +182,16 @@ class GachaApiTest {
         assertThat(retry.status()).isEqualTo(200);
         assertThat(retry.raw()).isEqualTo(pulled.raw());
         Response reused = send("POST", "/gacha/pull", token, """
-                {"banner_id": "api_banner", "count": 1, "idempotency_key": "pull-1"}
+                {"banner_id": "gacha_banner", "count": 1, "idempotency_key": "pull-1"}
                 """);
         assertThat(reused.status()).isEqualTo(409);
         Response broke = send("POST", "/gacha/pull", token, """
-                {"banner_id": "api_banner", "count": 1, "idempotency_key": "pull-2"}
+                {"banner_id": "gacha_banner", "count": 1, "idempotency_key": "pull-2"}
                 """);
         assertThat(broke.status()).isEqualTo(422);
         assertThat(broke.body().get("code").asString()).isEqualTo("insufficient_funds");
         assertThat(send("POST", "/gacha/pull", token, """
-                {"banner_id": "api_banner", "count": 1}
+                {"banner_id": "gacha_banner", "count": 1}
                 """).body().get("code").asString()).isEqualTo("validation_failed");
 
         // the counter is the number of pulls since the last 5★; a counter at 0 is not listed
@@ -201,12 +201,12 @@ class GachaApiTest {
         }
         JsonNode pity = send("GET", "/me/pity", token, null).body().get("pools");
         int expected = since;
-        List<Integer> counters = pity.valueStream().filter(p -> p.get("pity_pool").asString().equals("api_pity"))
-                .map(p -> p.get("counters").get("api_since_5").asInt()).toList();
+        List<Integer> counters = pity.valueStream().filter(p -> p.get("pity_pool").asString().equals("gacha_pity"))
+                .map(p -> p.get("counters").get("gacha_since_5").asInt()).toList();
         assertThat(counters).isEqualTo(expected == 0 ? List.of() : List.of(expected));
         JsonNode history = send("GET", "/me/pulls?limit=50", token, null).body().get("pulls");
         assertThat(history.size()).isEqualTo(10);
-        assertThat(history.get(0).get("banner_id").asString()).isEqualTo("api_banner");
+        assertThat(history.get(0).get("banner_id").asString()).isEqualTo("gacha_banner");
         assertThat(send("GET", "/banners", null, null).status()).isEqualTo(401);
     }
 }
