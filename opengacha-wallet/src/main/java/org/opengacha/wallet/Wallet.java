@@ -371,6 +371,18 @@ public final class Wallet {
         return views;
     }
 
+    /** How much of the currency the player can spend now: lots not yet expired. */
+    public Amount spendable(DSLContext dsl, PlayerId player, CurrencyId currency) {
+        java.math.BigDecimal sum = dsl.select(org.jooq.impl.DSL.sum(CURRENCY_LOT.REMAINING))
+                .from(CURRENCY_LOT)
+                .where(CURRENCY_LOT.PLAYER_ID.eq(player.value()),
+                        CURRENCY_LOT.CURRENCY_ID.eq(currency.value()),
+                        CURRENCY_LOT.REMAINING.gt(0L),
+                        CURRENCY_LOT.EXPIRES_AT.isNull().or(CURRENCY_LOT.EXPIRES_AT.gt(at(clock.instant()))))
+                .fetchOne(0, java.math.BigDecimal.class);
+        return sum == null ? Amount.ZERO : new Amount(sum.longValueExact());
+    }
+
     /** The player's ledger, newest first. */
     public List<LedgerEntry> history(DSLContext dsl, PlayerId player, int limit) {
         return dsl.selectFrom(LEDGER)

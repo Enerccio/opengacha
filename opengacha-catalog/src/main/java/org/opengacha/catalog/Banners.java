@@ -1,11 +1,12 @@
 package org.opengacha.catalog;
 
-import org.opengacha.common.id.Actor;
 import static org.opengacha.persistence.jooq.Tables.BANNER;
 import static org.opengacha.persistence.jooq.Tables.BANNER_RATE_BINDING;
 import static org.opengacha.persistence.jooq.Tables.BANNER_REGION;
 import static org.opengacha.persistence.jooq.Tables.BANNER_REGION_CHANGE;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE;
+import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_COST;
+import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_PRICING;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
 import static org.opengacha.persistence.jooq.Tables.REGION;
 
@@ -22,12 +23,15 @@ import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
+import org.opengacha.common.id.Actor;
 import org.opengacha.common.id.BannerId;
 import org.opengacha.common.id.BannerTypeId;
+import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.PityPoolId;
 import org.opengacha.common.id.RegionId;
 import org.opengacha.common.id.Tag;
 import org.opengacha.config.BannerDef;
+import org.opengacha.config.BannerTypeDef;
 import org.opengacha.config.PityChange;
 import org.opengacha.config.PityDiff;
 import org.opengacha.config.VersionRef;
@@ -265,6 +269,41 @@ public final class Banners {
                 new VersionRef(binding.getRateTableId(), binding.getRateTableVersion()));
         return Optional.of(new BannerView(id, new BannerTypeId(banner.getBannerTypeId()), typePool(dsl, banner),
                 tags(dsl, banner), region, status, regionRow.getPaused(), start, end, binding.getBindingId(), rates));
+    }
+
+    /**
+     * Banners a region can see at {@code at}: published there, enabled, and not yet ended, in
+     * start order. Scheduled ones are included so clients can announce them; check
+     * {@link BannerView#available()} before pulling.
+     */
+    public List<BannerView> list(DSLContext dsl, RegionId region, Instant at) {
+        List<String> ids = dsl.select(BANNER_REGION.BANNER_ID)
+                .from(BANNER_REGION)
+                .where(BANNER_REGION.REGION_ID.eq((short) region.value()),
+                        BANNER_REGION.ENABLED.isTrue(),
+                        BANNER_REGION.ENDS_AT.gt(Db.at(at)))
+                .orderBy(BANNER_REGION.STARTS_AT, BANNER_REGION.BANNER_ID)
+                .fetch(BANNER_REGION.BANNER_ID);
+        List<BannerView> views = new ArrayList<>();
+        for (String id : ids) {
+            view(dsl, new BannerId(id), region, at).ifPresent(views::add);
+        }
+        return views;
+    }
+
+    /** What pulling on a banner type costs; empty if it has no pricing. */
+    public Optional<PullPricing> pricing(DSLContext dsl, BannerTypeId type) {
+        Integer[] counts = dsl.select(BANNER_TYPE_PRICING.PULL_COUNTS).from(BANNER_TYPE_PRICING)
+                .where(BANNER_TYPE_PRICING.BANNER_TYPE_ID.eq(type.value()))
+                .fetchOne(BANNER_TYPE_PRICING.PULL_COUNTS);
+        if (counts == null) {
+            return Optional.empty();
+        }
+        List<BannerTypeDef.PullCost> cost = dsl.selectFrom(BANNER_TYPE_COST)
+                .where(BANNER_TYPE_COST.BANNER_TYPE_ID.eq(type.value()))
+                .orderBy(BANNER_TYPE_COST.POSITION)
+                .fetch(row -> new BannerTypeDef.PullCost(new CurrencyId(row.getCurrencyId()), row.getAmount()));
+        return Optional.of(new PullPricing(cost, List.of(counts)));
     }
 
     /** Every disclosure a region was shown for the banner, oldest first, with their date ranges. */

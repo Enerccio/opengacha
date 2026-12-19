@@ -18,6 +18,7 @@ import org.opengacha.persistence.jooq.tables.Item;
 import org.opengacha.persistence.jooq.tables.Ledger;
 import org.opengacha.persistence.jooq.tables.LoginIdentity;
 import org.opengacha.persistence.jooq.tables.Player;
+import org.opengacha.persistence.jooq.tables.Pull;
 
 
 /**
@@ -44,4 +45,6 @@ public class Indexes {
     public static final Index LEDGER_TXN_IDX = Internal.createIndex(DSL.name("ledger_txn_idx"), Ledger.LEDGER, new OrderField[] { Ledger.LEDGER.TXN_ID }, false);
     public static final Index LOGIN_IDENTITY_PLAYER_IDX = Internal.createIndex(DSL.name("login_identity_player_idx"), LoginIdentity.LOGIN_IDENTITY, new OrderField[] { LoginIdentity.LOGIN_IDENTITY.PLAYER_ID }, false);
     public static final Index PLAYER_REGION_IDX = Internal.createIndex(DSL.name("player_region_idx"), Player.PLAYER, new OrderField[] { Player.PLAYER.REGION_ID }, false);
+    public static final Index PULL_BATCH_IDX = Internal.createIndex(DSL.name("pull_batch_idx"), Pull.PULL, new OrderField[] { Pull.PULL.BATCH_ID }, false);
+    public static final Index PULL_PLAYER_IDX = Internal.createIndex(DSL.name("pull_player_idx"), Pull.PULL, new OrderField[] { Pull.PULL.PLAYER_ID, Pull.PULL.CREATED_AT.desc() }, false);
 }

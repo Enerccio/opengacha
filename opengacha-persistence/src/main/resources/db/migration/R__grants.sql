@@ -38,6 +38,8 @@ begin
     execute format('grant select, insert on acquisition to %I', app_role);
     execute format('grant select, insert on grant_record to %I', app_role);
     execute format('grant select, insert on grant_line to %I', app_role);
+    execute format('grant select, insert on pull to %I', app_role);
+    execute format('grant select, insert on pull_reward to %I', app_role);
 
     -- mutable, never deleted
     execute format('grant select, insert, update on region to %I', app_role);
@@ -53,6 +55,9 @@ begin
     execute format('grant select, insert, update on grant_source to %I', app_role);
     execute format('grant select, insert, delete on grant_source_rule to %I', app_role);
     execute format('grant select, insert, update on inventory_item to %I', app_role);
+    execute format('grant select, insert, update on banner_type_pricing to %I', app_role);
+    execute format('grant select, insert, delete on banner_type_cost to %I', app_role);
+    execute format('grant select, insert, update, delete on pity_counter to %I', app_role);
 
     -- drafts can be deleted; triggers refuse everything else
     execute format('grant select, insert, update, delete on rate_table_version to %I', app_role);

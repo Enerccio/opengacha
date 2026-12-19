@@ -35,6 +35,8 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.BannerType.BannerTypePath;
+import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
+import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.RateTableVersion.RateTableVersionPath;
 import org.opengacha.persistence.jooq.tables.records.PityPoolRecord;
 
@@ -169,6 +171,30 @@ public class PityPool extends TableImpl<PityPoolRecord> {
             _bannerType = new BannerTypePath(this, null, Keys.BANNER_TYPE__BANNER_TYPE_PITY_POOL_ID_FKEY.getInverseKey());
 
         return _bannerType;
+    }
+
+    private transient PityCounterPath _pityCounter;
+
+    /**
+     * Get the implicit to-many join path to the <code>pity_counter</code> table
+     */
+    public PityCounterPath pityCounter() {
+        if (_pityCounter == null)
+            _pityCounter = new PityCounterPath(this, null, Keys.PITY_COUNTER__PITY_COUNTER_PITY_POOL_ID_FKEY.getInverseKey());
+
+        return _pityCounter;
+    }
+
+    private transient PullPath _pull;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table
+     */
+    public PullPath pull() {
+        if (_pull == null)
+            _pull = new PullPath(this, null, Keys.PULL__PULL_PITY_POOL_ID_FKEY.getInverseKey());
+
+        return _pull;
     }
 
     private transient RateTableVersionPath _rateTableVersion;

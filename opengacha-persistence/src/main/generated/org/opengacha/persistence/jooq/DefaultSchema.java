@@ -23,6 +23,8 @@ import org.opengacha.persistence.jooq.tables.BannerRateBinding;
 import org.opengacha.persistence.jooq.tables.BannerRegion;
 import org.opengacha.persistence.jooq.tables.BannerRegionChange;
 import org.opengacha.persistence.jooq.tables.BannerType;
+import org.opengacha.persistence.jooq.tables.BannerTypeCost;
+import org.opengacha.persistence.jooq.tables.BannerTypePricing;
 import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
@@ -38,8 +40,11 @@ import org.opengacha.persistence.jooq.tables.Item;
 import org.opengacha.persistence.jooq.tables.Ledger;
 import org.opengacha.persistence.jooq.tables.LoginIdentity;
 import org.opengacha.persistence.jooq.tables.LotConsumption;
+import org.opengacha.persistence.jooq.tables.PityCounter;
 import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
+import org.opengacha.persistence.jooq.tables.Pull;
+import org.opengacha.persistence.jooq.tables.PullReward;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.Region;
 
@@ -130,6 +135,18 @@ public class DefaultSchema extends SchemaImpl {
      * new type.
      */
     public final BannerType BANNER_TYPE = BannerType.BANNER_TYPE;
+
+    /**
+     * Ways to pay for one pull, in order of preference: a batch pays as many
+     * pulls as it can with the first, then the next.
+     */
+    public final BannerTypeCost BANNER_TYPE_COST = BannerTypeCost.BANNER_TYPE_COST;
+
+    /**
+     * How many pulls one request of a banner type may make. Replaced on import;
+     * each pull records what it paid.
+     */
+    public final BannerTypePricing BANNER_TYPE_PRICING = BannerTypePricing.BANNER_TYPE_PRICING;
 
     /**
      * Item categories. Never deleted: pull history and inventories refer to
@@ -223,6 +240,13 @@ public class DefaultSchema extends SchemaImpl {
     public final LotConsumption LOT_CONSUMPTION = LotConsumption.LOT_CONSUMPTION;
 
     /**
+     * A player's pity counters per pity pool (§5.3). A counter at 0 has no row.
+     * Only the pull transaction changes them; pull history keeps every before
+     * and after.
+     */
+    public final PityCounter PITY_COUNTER = PityCounter.PITY_COUNTER;
+
+    /**
      * Sets of pity counters shared by every banner whose type points at them.
      * Tags and counters can only be added: removing one would silently drop
      * players' progress.
@@ -234,6 +258,19 @@ public class DefaultSchema extends SchemaImpl {
      * (SELECT ... FOR UPDATE).
      */
     public final Player PLAYER = Player.PLAYER;
+
+    /**
+     * Append-only. One row per roll, main or secondary (§5.4): the event, its
+     * rate table version and hash, pity before and after, cost and its
+     * paid/free attribution, and the acquisition. Kept permanently.
+     */
+    public final Pull PULL = Pull.PULL;
+
+    /**
+     * Append-only. What a pull's reward rules granted (§8.3), with the rule
+     * that granted it. Ledger entries carry source_ref pull:&lt;pull_id&gt;.
+     */
+    public final PullReward PULL_REWARD = PullReward.PULL_REWARD;
 
     /**
      * Rate table versions. DRAFT is editable, APPROVED waits for publish,
@@ -275,6 +312,8 @@ public class DefaultSchema extends SchemaImpl {
             BannerRegion.BANNER_REGION,
             BannerRegionChange.BANNER_REGION_CHANGE,
             BannerType.BANNER_TYPE,
+            BannerTypeCost.BANNER_TYPE_COST,
+            BannerTypePricing.BANNER_TYPE_PRICING,
             Category.CATEGORY,
             Currency.CURRENCY,
             CurrencyLot.CURRENCY_LOT,
@@ -290,8 +329,11 @@ public class DefaultSchema extends SchemaImpl {
             Ledger.LEDGER,
             LoginIdentity.LOGIN_IDENTITY,
             LotConsumption.LOT_CONSUMPTION,
+            PityCounter.PITY_COUNTER,
             PityPool.PITY_POOL,
             Player.PLAYER,
+            Pull.PULL,
+            PullReward.PULL_REWARD,
             RateTableVersion.RATE_TABLE_VERSION,
             Region.REGION
         );

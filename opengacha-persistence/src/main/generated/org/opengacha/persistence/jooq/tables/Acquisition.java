@@ -40,6 +40,7 @@ import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.AcquisitionRulesVersion.AcquisitionRulesVersionPath;
 import org.opengacha.persistence.jooq.tables.Item.ItemPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
+import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.AcquisitionRecord;
 
@@ -261,6 +262,18 @@ public class Acquisition extends TableImpl<AcquisitionRecord> {
             _acquisitionRulesVersion = new AcquisitionRulesVersionPath(this, Keys.ACQUISITION__ACQUISITION_RULES_ID_RULES_VERSION_FKEY, null);
 
         return _acquisitionRulesVersion;
+    }
+
+    private transient PullPath _pull;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table
+     */
+    public PullPath pull() {
+        if (_pull == null)
+            _pull = new PullPath(this, null, Keys.PULL__PULL_ACQUISITION_ID_FKEY.getInverseKey());
+
+        return _pull;
     }
 
     @Override

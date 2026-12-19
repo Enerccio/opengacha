@@ -7,6 +7,8 @@ import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE;
 import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE;
 import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULES_VERSION;
 import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE_GRANT;
+import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_COST;
+import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_PRICING;
 import static org.opengacha.persistence.jooq.Tables.CATEGORY;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_CHANGE;
@@ -84,6 +86,7 @@ public final class CatalogImport {
         run.pityPools();
         run.bannerTypes();
         run.currencies();
+        run.pricing();
         run.acquisitionRules();
         run.grantSources();
         run.rateTables();
@@ -218,6 +221,50 @@ public final class CatalogImport {
                     updated.add(what);
                 } else {
                     unchanged.add(what);
+                }
+            }
+        }
+
+        /** What pulling on each banner type costs. Replaced when changed; pulls record what they paid. */
+        void pricing() {
+            for (BannerTypeDef def : config.bannerTypes().values().stream()
+                    .sorted(Comparator.comparing(def -> def.id().value())).toList()) {
+                String what = "pricing of banner type " + def.id();
+                String type = def.id().value();
+                Integer[] counts = def.pullCounts().toArray(Integer[]::new);
+                var row = dsl.selectFrom(BANNER_TYPE_PRICING).where(BANNER_TYPE_PRICING.BANNER_TYPE_ID.eq(type)).fetchOne();
+                List<BannerTypeDef.PullCost> stored = dsl.selectFrom(BANNER_TYPE_COST)
+                        .where(BANNER_TYPE_COST.BANNER_TYPE_ID.eq(type))
+                        .orderBy(BANNER_TYPE_COST.POSITION)
+                        .fetch(cost -> new BannerTypeDef.PullCost(new org.opengacha.common.id.CurrencyId(cost.getCurrencyId()), cost.getAmount()));
+                if (row != null && java.util.Arrays.equals(row.getPullCounts(), counts) && stored.equals(def.cost())) {
+                    unchanged.add(what);
+                    continue;
+                }
+                if (row == null) {
+                    dsl.insertInto(BANNER_TYPE_PRICING)
+                            .set(BANNER_TYPE_PRICING.BANNER_TYPE_ID, type)
+                            .set(BANNER_TYPE_PRICING.PULL_COUNTS, counts)
+                            .set(BANNER_TYPE_PRICING.UPDATED_AT, now)
+                            .execute();
+                    created.add(what);
+                } else {
+                    dsl.update(BANNER_TYPE_PRICING)
+                            .set(BANNER_TYPE_PRICING.PULL_COUNTS, counts)
+                            .set(BANNER_TYPE_PRICING.UPDATED_AT, now)
+                            .where(BANNER_TYPE_PRICING.BANNER_TYPE_ID.eq(type))
+                            .execute();
+                    dsl.deleteFrom(BANNER_TYPE_COST).where(BANNER_TYPE_COST.BANNER_TYPE_ID.eq(type)).execute();
+                    updated.add(what);
+                }
+                int position = 0;
+                for (BannerTypeDef.PullCost cost : def.cost()) {
+                    dsl.insertInto(BANNER_TYPE_COST)
+                            .set(BANNER_TYPE_COST.BANNER_TYPE_ID, type)
+                            .set(BANNER_TYPE_COST.POSITION, ++position)
+                            .set(BANNER_TYPE_COST.CURRENCY_ID, cost.currency().value())
+                            .set(BANNER_TYPE_COST.AMOUNT, cost.amount())
+                            .execute();
                 }
             }
         }

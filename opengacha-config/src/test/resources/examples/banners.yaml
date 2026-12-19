@@ -1,10 +1,24 @@
 # design.md §7.3 and §14.4: banner types decide the shared pity pool; banners have a global base and region overlays.
 
+# cost: ways to pay for one pull, in order of preference; a ten-pull uses tickets first.
 banner_types:
-  limited_character: { tags: [limited, character], pity_pool: limited_char }
-  rerun_character:   { tags: [limited, character], pity_pool: limited_char }   # reruns share limited pity
-  limited_weapon:    { tags: [limited, weapon],    pity_pool: limited_weapon }
-  standard:          { tags: [standard],           pity_pool: standard }
+  limited_character:
+    tags: [limited, character]
+    pity_pool: limited_char
+    cost: [{ currency: ticket_limited, amount: 1 }, { currency: premium, amount: 160 }]
+    pull_counts: [1, 10]
+  rerun_character:                                   # reruns share limited pity
+    tags: [limited, character]
+    pity_pool: limited_char
+    cost: [{ currency: ticket_limited, amount: 1 }, { currency: premium, amount: 160 }]
+  limited_weapon:
+    tags: [limited, weapon]
+    pity_pool: limited_weapon
+    cost: [{ currency: ticket_limited, amount: 1 }, { currency: premium, amount: 160 }]
+  standard:
+    tags: [standard]
+    pity_pool: standard
+    cost: [{ currency: premium, amount: 160 }]
 
 ---
 banner:

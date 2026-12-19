@@ -38,6 +38,7 @@ import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Indexes;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
+import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.RateTableVersion.RateTableVersionPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.BannerRateBindingRecord;
@@ -257,6 +258,18 @@ public class BannerRateBinding extends TableImpl<BannerRateBindingRecord> {
             _region = new RegionPath(this, Keys.BANNER_RATE_BINDING__BANNER_RATE_BINDING_REGION_ID_FKEY, null);
 
         return _region;
+    }
+
+    private transient PullPath _pull;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table
+     */
+    public PullPath pull() {
+        if (_pull == null)
+            _pull = new PullPath(this, null, Keys.PULL__PULL_BINDING_ID_FKEY.getInverseKey());
+
+        return _pull;
     }
 
     @Override

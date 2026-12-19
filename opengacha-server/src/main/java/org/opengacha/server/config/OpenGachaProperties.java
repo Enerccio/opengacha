@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.common.id.RegionId;
 import org.opengacha.persistence.region.Region;
@@ -30,7 +31,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("opengacha")
 public record OpenGachaProperties(
-        @Nullable List<RegionProperties> regions, @Nullable AuthProperties auth, @Nullable WalletProperties wallet) {
+        @Nullable List<RegionProperties> regions,
+        @Nullable AuthProperties auth,
+        @Nullable WalletProperties wallet,
+        @Nullable GachaProperties gacha) {
 
     /** Default session lifetime. */
     public static final Duration DEFAULT_SESSION_TTL = Duration.ofDays(30);
@@ -67,6 +71,20 @@ public record OpenGachaProperties(
 
     public Duration expiringSoon() {
         return wallet == null || wallet.expiringSoon() == null ? DEFAULT_EXPIRING_SOON : wallet.expiringSoon();
+    }
+
+    /**
+     * The gacha.
+     *
+     * @param disclosureFunding how a typical pull is paid for, by funding source (such as
+     *     {@code premium_paid: 160}), when computing odds disclosures: reward rules that depend on
+     *     funding are disclosed for this case. Empty if omitted: such rules are disclosed as not
+     *     applying.
+     */
+    public record GachaProperties(@Nullable Map<String, Long> disclosureFunding) {}
+
+    public Map<String, Long> disclosureFunding() {
+        return gacha == null || gacha.disclosureFunding() == null ? Map.of() : gacha.disclosureFunding();
     }
 
     public Duration expiryInterval() {

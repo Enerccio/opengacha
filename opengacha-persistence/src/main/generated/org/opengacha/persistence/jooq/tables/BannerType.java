@@ -35,6 +35,7 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
+import org.opengacha.persistence.jooq.tables.BannerTypePricing.BannerTypePricingPath;
 import org.opengacha.persistence.jooq.tables.PityPool.PityPoolPath;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
 
@@ -180,6 +181,19 @@ public class BannerType extends TableImpl<BannerTypeRecord> {
             _banner = new BannerPath(this, null, Keys.BANNER__BANNER_BANNER_TYPE_ID_FKEY.getInverseKey());
 
         return _banner;
+    }
+
+    private transient BannerTypePricingPath _bannerTypePricing;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>banner_type_pricing</code> table
+     */
+    public BannerTypePricingPath bannerTypePricing() {
+        if (_bannerTypePricing == null)
+            _bannerTypePricing = new BannerTypePricingPath(this, null, Keys.BANNER_TYPE_PRICING__BANNER_TYPE_PRICING_BANNER_TYPE_ID_FKEY.getInverseKey());
+
+        return _bannerTypePricing;
     }
 
     @Override

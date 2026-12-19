@@ -90,8 +90,29 @@ class CurrencyConfigTest {
                 "limited_char.yaml:9:3: rate_table(limited_char v1).reward_rules: grants unknown currency exchange_dust",
                 "limited_char.yaml:9:3: rate_table(limited_char v1).reward_rules: funded_by tests 'gold', which no currency reports"
                         + " (known: cosmetic_token, exchange_star, premium_free, premium_paid, spark_limited, ticket_limited)",
-                "banners.yaml:11:3: banner(limited_aria_2027_01): rate table limited_char v1 grants spark_limited,"
+                "banners.yaml:25:3: banner(limited_aria_2027_01): rate table limited_char v1 grants spark_limited,"
                         + " which is scoped to pity pool standard, but the banner uses limited_char",
                 "acquisition.yaml:19:3: acquisition_rules.acq_weapon: grants unknown currency exchange_dust");
+    }
+
+    @Test
+    void bannerTypesSayWhatAPullCosts() {
+        BannerTypeDef limited = config.bannerTypes().get(new org.opengacha.common.id.BannerTypeId("limited_character"));
+        assertThat(limited.cost()).containsExactly(
+                new BannerTypeDef.PullCost(new CurrencyId("ticket_limited"), 1),
+                new BannerTypeDef.PullCost(new CurrencyId("premium"), 160));
+        assertThat(limited.pullCounts()).containsExactly(1, 10);
+
+        assertThat(problems("""
+                banner_types:
+                  odd:
+                    pity_pool: standard
+                    cost: [{ currency: premium, amount: 0 }, { currency: gold, amount: 5 }, { currency: gold, amount: 6 }]
+                    pull_counts: [10, 10, 500]
+                """)).containsExactly(
+                "test.yaml:4:41: banner_types.odd.cost.amount: must be between 1 and 1000000000, got 0",
+                "test.yaml:4:77: banner_types.odd.cost: lists gold twice",
+                "test.yaml:5:23: banner_types.odd.pull_counts: lists 10 twice",
+                "test.yaml:5:27: banner_types.odd.pull_counts: must be between 1 and 100, got 500");
     }
 }

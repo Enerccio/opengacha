@@ -85,6 +85,14 @@ public final class BundleChecks {
                 }
             }
         }
+        for (BannerTypeDef type : config.bannerTypes().values().stream()
+                .sorted(Comparator.comparing(t -> t.id().value())).toList()) {
+            for (BannerTypeDef.PullCost cost : type.cost()) {
+                if (!config.currencies().containsKey(cost.currency())) {
+                    problems.add(new Problem(type.location(), "banner_types." + type.id(), "costs unknown currency " + cost.currency()));
+                }
+            }
+        }
         acquisition(config, problems);
         grantSources(config, problems);
         return problems;

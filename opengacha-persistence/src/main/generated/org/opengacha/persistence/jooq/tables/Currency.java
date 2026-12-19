@@ -36,11 +36,14 @@ import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.AcquisitionRuleGrant.AcquisitionRuleGrantPath;
 import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
+import org.opengacha.persistence.jooq.tables.BannerTypeCost.BannerTypeCostPath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd.CurrencyScopeEndPath;
 import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
 import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
+import org.opengacha.persistence.jooq.tables.Pull.PullPath;
+import org.opengacha.persistence.jooq.tables.PullReward.PullRewardPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
 
@@ -280,6 +283,19 @@ public class Currency extends TableImpl<CurrencyRecord> {
         return _balance;
     }
 
+    private transient BannerTypeCostPath _bannerTypeCost;
+
+    /**
+     * Get the implicit to-many join path to the <code>banner_type_cost</code>
+     * table
+     */
+    public BannerTypeCostPath bannerTypeCost() {
+        if (_bannerTypeCost == null)
+            _bannerTypeCost = new BannerTypeCostPath(this, null, Keys.BANNER_TYPE_COST__BANNER_TYPE_COST_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _bannerTypeCost;
+    }
+
     private transient CurrencyLotPath _currencyLot;
 
     /**
@@ -327,6 +343,30 @@ public class Currency extends TableImpl<CurrencyRecord> {
             _ledger = new LedgerPath(this, null, Keys.LEDGER__LEDGER_CURRENCY_ID_FKEY.getInverseKey());
 
         return _ledger;
+    }
+
+    private transient PullPath _pull;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table
+     */
+    public PullPath pull() {
+        if (_pull == null)
+            _pull = new PullPath(this, null, Keys.PULL__PULL_COST_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _pull;
+    }
+
+    private transient PullRewardPath _pullReward;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull_reward</code> table
+     */
+    public PullRewardPath pullReward() {
+        if (_pullReward == null)
+            _pullReward = new PullRewardPath(this, null, Keys.PULL_REWARD__PULL_REWARD_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _pullReward;
     }
 
     /**

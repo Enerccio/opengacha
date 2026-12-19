@@ -41,6 +41,8 @@ import org.opengacha.persistence.jooq.tables.Category.CategoryPath;
 import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
 import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
+import org.opengacha.persistence.jooq.tables.Pull.PullPath;
+import org.opengacha.persistence.jooq.tables.PullReward.PullRewardPath;
 import org.opengacha.persistence.jooq.tables.records.ItemRecord;
 
 
@@ -230,6 +232,30 @@ public class Item extends TableImpl<ItemRecord> {
             _inventoryItem = new InventoryItemPath(this, null, Keys.INVENTORY_ITEM__INVENTORY_ITEM_ITEM_ID_FKEY.getInverseKey());
 
         return _inventoryItem;
+    }
+
+    private transient PullPath _pull;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table
+     */
+    public PullPath pull() {
+        if (_pull == null)
+            _pull = new PullPath(this, null, Keys.PULL__PULL_ITEM_ID_FKEY.getInverseKey());
+
+        return _pull;
+    }
+
+    private transient PullRewardPath _pullReward;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull_reward</code> table
+     */
+    public PullRewardPath pullReward() {
+        if (_pullReward == null)
+            _pullReward = new PullRewardPath(this, null, Keys.PULL_REWARD__PULL_REWARD_ITEM_ID_FKEY.getInverseKey());
+
+        return _pullReward;
     }
 
     /**

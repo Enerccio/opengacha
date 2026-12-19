@@ -678,13 +678,51 @@ public final class ConfigLoader {
         }
         PityPoolId pool = values.parsed(fields.required("pity_pool"), fields.path("pity_pool"), PityPoolId::new);
         Set<Tag> tags = slugs(fields.optional("tags"), fields.path("tags"), Tag::new);
+        List<BannerTypeDef.PullCost> cost = new ArrayList<>();
+        YamlNode costNode = fields.optional("cost");
+        if (costNode != null) {
+            List<YamlNode> options = values.list(costNode, fields.path("cost"));
+            Set<CurrencyId> seen = new LinkedHashSet<>();
+            for (YamlNode option : options == null ? List.<YamlNode>of() : options) {
+                Fields optionFields = Fields.of(option, fields.path("cost"), problems);
+                if (optionFields == null) {
+                    continue;
+                }
+                CurrencyId currency = values.parsed(optionFields.required("currency"), optionFields.path("currency"), CurrencyId::new);
+                Long amount = values.integer(optionFields.required("amount"), optionFields.path("amount"), 1L, 1_000_000_000L);
+                optionFields.finish();
+                if (currency != null && amount != null) {
+                    if (!seen.add(currency)) {
+                        problems.add(option.location(), fields.path("cost"), "lists " + currency + " twice");
+                    } else {
+                        cost.add(new BannerTypeDef.PullCost(currency, amount));
+                    }
+                }
+            }
+        }
+        List<Integer> pullCounts = BannerTypeDef.DEFAULT_PULL_COUNTS;
+        YamlNode countsNode = fields.optional("pull_counts");
+        if (countsNode != null) {
+            List<YamlNode> counts = values.list(countsNode, fields.path("pull_counts"));
+            java.util.TreeSet<Integer> sorted = new java.util.TreeSet<>();
+            for (YamlNode count : counts == null ? List.<YamlNode>of() : counts) {
+                Integer value = values.integer(count, fields.path("pull_counts"), 1, 100);
+                if (value != null && !sorted.add(value)) {
+                    problems.add(count.location(), fields.path("pull_counts"), "lists " + value + " twice");
+                }
+            }
+            if (counts != null && counts.isEmpty()) {
+                problems.add(countsNode.location(), fields.path("pull_counts"), "must list at least one count");
+            }
+            pullCounts = List.copyOf(sorted);
+        }
         fields.finish();
         if (bannerTypes.containsKey(id)) {
             problems.add(entry.keyLocation(), path, "banner type " + id + " is already defined at " + bannerTypes.get(id).location());
             return;
         }
         if (pool != null) {
-            bannerTypes.put(id, new BannerTypeDef(id, pool, tags, entry.keyLocation()));
+            bannerTypes.put(id, new BannerTypeDef(id, pool, tags, cost, pullCounts, entry.keyLocation()));
         }
     }
 

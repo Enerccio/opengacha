@@ -159,6 +159,18 @@ public final class Inventory {
                 .fetchOne();
     }
 
+    /**
+     * Whether items of this item's category go into inventories at all. A category without
+     * acquisition rules, such as an empty "nothing" result, is never acquired.
+     */
+    public boolean acquirable(DSLContext dsl, ItemId item) {
+        String rules = dsl.select(CATEGORY.ACQUISITION)
+                .from(ITEM).join(CATEGORY).on(CATEGORY.CATEGORY_ID.eq(ITEM.CATEGORY_ID))
+                .where(ITEM.ITEM_ID.eq(item.value()))
+                .fetchOne(CATEGORY.ACQUISITION);
+        return rules != null;
+    }
+
     /** How many copies of the item the player has; 0 if none. */
     public int copies(DSLContext dsl, PlayerId player, ItemId item) {
         Integer copies = dsl.select(INVENTORY_ITEM.COPIES).from(INVENTORY_ITEM)

@@ -47,6 +47,8 @@ import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
 import org.opengacha.persistence.jooq.tables.Item.ItemPath;
 import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
+import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
+import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
 
@@ -330,6 +332,30 @@ public class Player extends TableImpl<PlayerRecord> {
             _loginIdentity = new LoginIdentityPath(this, null, Keys.LOGIN_IDENTITY__LOGIN_IDENTITY_PLAYER_ID_FKEY.getInverseKey());
 
         return _loginIdentity;
+    }
+
+    private transient PityCounterPath _pityCounter;
+
+    /**
+     * Get the implicit to-many join path to the <code>pity_counter</code> table
+     */
+    public PityCounterPath pityCounter() {
+        if (_pityCounter == null)
+            _pityCounter = new PityCounterPath(this, null, Keys.PITY_COUNTER__PITY_COUNTER_PLAYER_ID_FKEY.getInverseKey());
+
+        return _pityCounter;
+    }
+
+    private transient PullPath _pull;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table
+     */
+    public PullPath pull() {
+        if (_pull == null)
+            _pull = new PullPath(this, null, Keys.PULL__PULL_PLAYER_ID_FKEY.getInverseKey());
+
+        return _pull;
     }
 
     /**
