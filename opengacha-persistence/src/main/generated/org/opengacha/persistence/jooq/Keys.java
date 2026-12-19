@@ -46,6 +46,10 @@ import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.Region;
+import org.opengacha.persistence.jooq.tables.ShopLimit;
+import org.opengacha.persistence.jooq.tables.ShopOffer;
+import org.opengacha.persistence.jooq.tables.ShopPurchase;
+import org.opengacha.persistence.jooq.tables.ShopVersion;
 import org.opengacha.persistence.jooq.tables.records.AccountChangeRecord;
 import org.opengacha.persistence.jooq.tables.records.AcquisitionRecord;
 import org.opengacha.persistence.jooq.tables.records.AcquisitionRuleGrantRecord;
@@ -82,6 +86,10 @@ import org.opengacha.persistence.jooq.tables.records.PullRecord;
 import org.opengacha.persistence.jooq.tables.records.PullRewardRecord;
 import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
+import org.opengacha.persistence.jooq.tables.records.ShopLimitRecord;
+import org.opengacha.persistence.jooq.tables.records.ShopOfferRecord;
+import org.opengacha.persistence.jooq.tables.records.ShopPurchaseRecord;
+import org.opengacha.persistence.jooq.tables.records.ShopVersionRecord;
 
 
 /**
@@ -133,6 +141,10 @@ public class Keys {
     public static final UniqueKey<RateTableVersionRecord> RATE_TABLE_VERSION_PKEY = Internal.createUniqueKey(RateTableVersion.RATE_TABLE_VERSION, DSL.name("rate_table_version_pkey"), new TableField[] { RateTableVersion.RATE_TABLE_VERSION.RATE_TABLE_ID, RateTableVersion.RATE_TABLE_VERSION.VERSION }, true);
     public static final UniqueKey<RegionRecord> REGION_CODE_KEY = Internal.createUniqueKey(Region.REGION, DSL.name("region_code_key"), new TableField[] { Region.REGION.CODE }, true);
     public static final UniqueKey<RegionRecord> REGION_PKEY = Internal.createUniqueKey(Region.REGION, DSL.name("region_pkey"), new TableField[] { Region.REGION.REGION_ID }, true);
+    public static final UniqueKey<ShopLimitRecord> SHOP_LIMIT_PKEY = Internal.createUniqueKey(ShopLimit.SHOP_LIMIT, DSL.name("shop_limit_pkey"), new TableField[] { ShopLimit.SHOP_LIMIT.PLAYER_ID, ShopLimit.SHOP_LIMIT.SHOP_ID, ShopLimit.SHOP_LIMIT.OFFER_ID, ShopLimit.SHOP_LIMIT.PERIOD }, true);
+    public static final UniqueKey<ShopOfferRecord> SHOP_OFFER_PKEY = Internal.createUniqueKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_pkey"), new TableField[] { ShopOffer.SHOP_OFFER.SHOP_ID, ShopOffer.SHOP_OFFER.VERSION, ShopOffer.SHOP_OFFER.OFFER_ID }, true);
+    public static final UniqueKey<ShopPurchaseRecord> SHOP_PURCHASE_PKEY = Internal.createUniqueKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_pkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.PURCHASE_ID }, true);
+    public static final UniqueKey<ShopVersionRecord> SHOP_VERSION_PKEY = Internal.createUniqueKey(ShopVersion.SHOP_VERSION, DSL.name("shop_version_pkey"), new TableField[] { ShopVersion.SHOP_VERSION.SHOP_ID, ShopVersion.SHOP_VERSION.VERSION }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -208,4 +220,18 @@ public class Keys {
     public static final ForeignKey<PullRewardRecord, ItemRecord> PULL_REWARD__PULL_REWARD_ITEM_ID_FKEY = Internal.createForeignKey(PullReward.PULL_REWARD, DSL.name("pull_reward_item_id_fkey"), new TableField[] { PullReward.PULL_REWARD.ITEM_ID }, Keys.ITEM_PKEY, new TableField[] { Item.ITEM.ITEM_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PullRewardRecord, PullRecord> PULL_REWARD__PULL_REWARD_PULL_ID_FKEY = Internal.createForeignKey(PullReward.PULL_REWARD, DSL.name("pull_reward_pull_id_fkey"), new TableField[] { PullReward.PULL_REWARD.PULL_ID }, Keys.PULL_PKEY, new TableField[] { Pull.PULL.PULL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RateTableVersionRecord, PityPoolRecord> RATE_TABLE_VERSION__RATE_TABLE_VERSION_PITY_POOL_ID_FKEY = Internal.createForeignKey(RateTableVersion.RATE_TABLE_VERSION, DSL.name("rate_table_version_pity_pool_id_fkey"), new TableField[] { RateTableVersion.RATE_TABLE_VERSION.PITY_POOL_ID }, Keys.PITY_POOL_PKEY, new TableField[] { PityPool.PITY_POOL.PITY_POOL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopLimitRecord, PlayerRecord> SHOP_LIMIT__SHOP_LIMIT_PLAYER_ID_FKEY = Internal.createForeignKey(ShopLimit.SHOP_LIMIT, DSL.name("shop_limit_player_id_fkey"), new TableField[] { ShopLimit.SHOP_LIMIT.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopLimitRecord, RegionRecord> SHOP_LIMIT__SHOP_LIMIT_REGION_ID_FKEY = Internal.createForeignKey(ShopLimit.SHOP_LIMIT, DSL.name("shop_limit_region_id_fkey"), new TableField[] { ShopLimit.SHOP_LIMIT.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopOfferRecord, BannerRecord> SHOP_OFFER__SHOP_OFFER_FEATURED_BANNER_ID_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_featured_banner_id_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.FEATURED_BANNER_ID }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopOfferRecord, CurrencyRecord> SHOP_OFFER__SHOP_OFFER_GRANT_CURRENCY_ID_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_grant_currency_id_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.GRANT_CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopOfferRecord, ItemRecord> SHOP_OFFER__SHOP_OFFER_ITEM_ID_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_item_id_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.ITEM_ID }, Keys.ITEM_PKEY, new TableField[] { Item.ITEM.ITEM_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopOfferRecord, CurrencyRecord> SHOP_OFFER__SHOP_OFFER_PRICE_CURRENCY_ID_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_price_currency_id_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.PRICE_CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopOfferRecord, ShopVersionRecord> SHOP_OFFER__SHOP_OFFER_SHOP_ID_VERSION_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_shop_id_version_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.SHOP_ID, ShopOffer.SHOP_OFFER.VERSION }, Keys.SHOP_VERSION_PKEY, new TableField[] { ShopVersion.SHOP_VERSION.SHOP_ID, ShopVersion.SHOP_VERSION.VERSION }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopOfferRecord, BannerRecord> SHOP_OFFER__SHOP_OFFER_WHILE_BANNER_LIVE_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_while_banner_live_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.WHILE_BANNER_LIVE }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopPurchaseRecord, CurrencyRecord> SHOP_PURCHASE__SHOP_PURCHASE_GRANT_CURRENCY_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_grant_currency_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.GRANT_CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopPurchaseRecord, ItemRecord> SHOP_PURCHASE__SHOP_PURCHASE_ITEM_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_item_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.ITEM_ID }, Keys.ITEM_PKEY, new TableField[] { Item.ITEM.ITEM_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopPurchaseRecord, PlayerRecord> SHOP_PURCHASE__SHOP_PURCHASE_PLAYER_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_player_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopPurchaseRecord, CurrencyRecord> SHOP_PURCHASE__SHOP_PURCHASE_PRICE_CURRENCY_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_price_currency_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.PRICE_CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopPurchaseRecord, RegionRecord> SHOP_PURCHASE__SHOP_PURCHASE_REGION_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_region_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ShopPurchaseRecord, ShopOfferRecord> SHOP_PURCHASE__SHOP_PURCHASE_SHOP_ID_SHOP_VERSION_OFFER_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_shop_id_shop_version_offer_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.SHOP_ID, ShopPurchase.SHOP_PURCHASE.SHOP_VERSION, ShopPurchase.SHOP_PURCHASE.OFFER_ID }, Keys.SHOP_OFFER_PKEY, new TableField[] { ShopOffer.SHOP_OFFER.SHOP_ID, ShopOffer.SHOP_OFFER.VERSION, ShopOffer.SHOP_OFFER.OFFER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

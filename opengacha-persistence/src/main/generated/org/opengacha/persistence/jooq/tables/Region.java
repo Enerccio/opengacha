@@ -53,6 +53,8 @@ import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
+import org.opengacha.persistence.jooq.tables.ShopLimit.ShopLimitPath;
+import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
 
 
@@ -378,6 +380,31 @@ public class Region extends TableImpl<RegionRecord> {
             _pull = new PullPath(this, null, Keys.PULL__PULL_REGION_ID_FKEY.getInverseKey());
 
         return _pull;
+    }
+
+    private transient ShopLimitPath _shopLimit;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_limit</code> table
+     */
+    public ShopLimitPath shopLimit() {
+        if (_shopLimit == null)
+            _shopLimit = new ShopLimitPath(this, null, Keys.SHOP_LIMIT__SHOP_LIMIT_REGION_ID_FKEY.getInverseKey());
+
+        return _shopLimit;
+    }
+
+    private transient ShopPurchasePath _shopPurchase;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_purchase</code>
+     * table
+     */
+    public ShopPurchasePath shopPurchase() {
+        if (_shopPurchase == null)
+            _shopPurchase = new ShopPurchasePath(this, null, Keys.SHOP_PURCHASE__SHOP_PURCHASE_REGION_ID_FKEY.getInverseKey());
+
+        return _shopPurchase;
     }
 
     /**

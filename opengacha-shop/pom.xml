@@ -33,15 +33,18 @@
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
-            <artifactId>opengacha-rewards</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.opengacha</groupId>
-            <artifactId>opengacha-pricing</artifactId>
+            <artifactId>opengacha-inventory</artifactId>
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
             <artifactId>opengacha-testing</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-config</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
             <scope>test</scope>
         </dependency>
     </dependencies>

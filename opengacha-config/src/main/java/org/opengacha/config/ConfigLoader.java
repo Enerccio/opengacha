@@ -92,6 +92,7 @@ public final class ConfigLoader {
     private final List<RawEntry> rawAcquisition = new ArrayList<>();
     private final Map<String, AcquisitionRulesDef> acquisitionRules = new LinkedHashMap<>();
     private final Map<String, GrantSourceDef> grantSources = new LinkedHashMap<>();
+    private final Map<String, ShopDef> shops = new LinkedHashMap<>();
     private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
     private final Map<CurrencyId, CurrencyDef> currencies = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
@@ -114,7 +115,8 @@ public final class ConfigLoader {
         Map<VersionRef, RewardRuleSet> rules = new LinkedHashMap<>();
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
         return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
-                loader.bannerTypes, loader.banners, loader.currencies, loader.acquisitionRules, loader.grantSources);
+                loader.bannerTypes, loader.banners, loader.currencies, loader.acquisitionRules, loader.grantSources,
+                loader.shops);
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -148,6 +150,10 @@ public final class ConfigLoader {
         YamlNode banner = top.optional("banner");
         if (banner != null) {
             rawBanners.add(new RawBanner(banner));
+        }
+        YamlNode shop = top.optional("shop");
+        if (shop != null) {
+            shop(shop);
         }
         top.finish();
     }
@@ -414,6 +420,157 @@ public final class ConfigLoader {
             }
         }
         return grants;
+    }
+
+    // ---------------------------------------------------------------- shops
+
+    private void shop(YamlNode node) {
+        Fields fields = Fields.of(node, "shop", problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        String id = values.parsed(fields.required("id"), fields.path("id"), ConfigLoader::slug);
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        String path = id == null ? "shop" : "shop(" + id + ")";
+        List<ShopDef.Offer> offers = new ArrayList<>();
+        List<YamlNode> offerNodes = values.list(fields.required("offers"), fields.path("offers"));
+        if (offerNodes != null) {
+            Set<String> seen = new HashSet<>();
+            for (int i = 0; i < offerNodes.size(); i++) {
+                ShopDef.Offer offer = offer(offerNodes.get(i), path + ".offers[" + i + "]");
+                if (offer != null && !seen.add(offer.id())) {
+                    problems.add(offer.location(), path + ".offers[" + i + "]", "offer " + offer.id() + " is listed twice");
+                } else if (offer != null) {
+                    offers.add(offer);
+                }
+            }
+            if (offerNodes.isEmpty()) {
+                problems.add(fields.location(), fields.path("offers"), "a shop needs at least one offer");
+            }
+        }
+        fields.finish();
+        if (id == null || version == null || problems.size() > before) {
+            return;
+        }
+        if (shops.containsKey(id)) {
+            problems.add(fields.location(), path, "shop " + id + " is already defined at " + shops.get(id).location()
+                    + "; a bundle holds one version of each");
+            return;
+        }
+        shops.put(id, new ShopDef(id, version, offers, fields.location()));
+    }
+
+    private ShopDef.@Nullable Offer offer(YamlNode node, String path) {
+        Fields fields = Fields.of(node, path, problems);
+        if (fields == null) {
+            return null;
+        }
+        int before = problems.size();
+        String id = values.parsed(fields.required("id"), fields.path("id"), ConfigLoader::slug);
+        List<String> kinds = new ArrayList<>();
+        for (String kind : List.of("item", "items_from", "grant")) {
+            if (fields.has(kind)) {
+                kinds.add(kind);
+            }
+        }
+        ShopDef.Goods goods = null;
+        if (kinds.size() != 1) {
+            problems.add(fields.location(), path, "an offer gives exactly one of 'item', 'items_from' or 'grant'"
+                    + (kinds.isEmpty() ? "" : "; got " + String.join(", ", kinds)));
+            kinds.forEach(fields::optional);
+        } else {
+            goods = switch (kinds.getFirst()) {
+                case "item" -> {
+                    ItemId item = values.parsed(fields.optional("item"), fields.path("item"), ItemId::new);
+                    Integer count = fields.has("count") ? values.integer(fields.optional("count"), fields.path("count"), 1, 1_000) : Integer.valueOf(1);
+                    yield item == null || count == null ? null : new ShopDef.Goods.Item(item, count);
+                }
+                case "items_from" -> {
+                    Fields from = Fields.of(fields.optional("items_from"), fields.path("items_from"), problems);
+                    if (from == null) {
+                        yield null;
+                    }
+                    BannerId banner = values.parsed(from.required("banner"), from.path("banner"), BannerId::new);
+                    Integer rarity = from.has("rarity") ? values.integer(from.optional("rarity"), from.path("rarity"), 0, MAX_RARITY) : null;
+                    from.finish();
+                    yield banner == null ? null : new ShopDef.Goods.Featured(banner, rarity);
+                }
+                default -> {
+                    Fields grant = Fields.of(fields.optional("grant"), fields.path("grant"), problems);
+                    if (grant == null) {
+                        yield null;
+                    }
+                    CurrencyId currency = values.parsed(grant.required("currency"), grant.path("currency"), CurrencyId::new);
+                    Long amount = values.integer(grant.required("amount"), grant.path("amount"), 1L, 1_000_000_000_000L);
+                    grant.finish();
+                    yield currency == null || amount == null ? null : new ShopDef.Goods.Currency(currency, amount);
+                }
+            };
+        }
+        if (!kinds.contains("item") && fields.has("count")) {
+            fields.optional("count");
+            problems.add(fields.keyLocation("count"), fields.path("count"), "count only goes with 'item'");
+        }
+        ShopDef.Price price = null;
+        Fields priceFields = Fields.of(fields.required("price"), fields.path("price"), problems);
+        if (priceFields != null) {
+            CurrencyId currency = values.parsed(priceFields.required("currency"), priceFields.path("currency"), CurrencyId::new);
+            Long amount = values.integer(priceFields.required("amount"), priceFields.path("amount"), 1L, 1_000_000_000_000L);
+            priceFields.finish();
+            price = currency == null || amount == null ? null : new ShopDef.Price(currency, amount);
+        }
+        ShopDef.Limit limit = null;
+        YamlNode limitNode = fields.optional("limit");
+        if (limitNode != null) {
+            Fields limitFields = Fields.of(limitNode, fields.path("limit"), problems);
+            if (limitFields != null) {
+                Integer perPlayer = values.integer(limitFields.required("per_player"), limitFields.path("per_player"), 1, 1_000_000);
+                String reset = limitFields.has("reset")
+                        ? values.choice(limitFields.optional("reset"), limitFields.path("reset"), List.of("never", "daily", "weekly", "monthly"))
+                        : "never";
+                limitFields.finish();
+                if (perPlayer != null && reset != null) {
+                    limit = new ShopDef.Limit(perPlayer, ShopDef.Reset.valueOf(reset.toUpperCase(java.util.Locale.ROOT)));
+                }
+            }
+        }
+        ShopDef.Availability available = ShopDef.Availability.ALWAYS;
+        YamlNode availableNode = fields.optional("available");
+        if (availableNode != null) {
+            Fields availableFields = Fields.of(availableNode, fields.path("available"), problems);
+            if (availableFields != null) {
+                java.time.Instant from = instant(availableFields, "from");
+                java.time.Instant to = instant(availableFields, "to");
+                BannerId banner = availableFields.has("while_banner_live")
+                        ? values.parsed(availableFields.optional("while_banner_live"), availableFields.path("while_banner_live"), BannerId::new)
+                        : null;
+                availableFields.finish();
+                if (from != null && to != null && !from.isBefore(to)) {
+                    problems.add(availableNode.location(), fields.path("available"), "'from' must be before 'to'");
+                }
+                available = new ShopDef.Availability(from, to, banner);
+            }
+        }
+        fields.finish();
+        if (id == null || goods == null || price == null || problems.size() > before) {
+            return null;
+        }
+        return new ShopDef.Offer(id, goods, price, limit, available, fields.location());
+    }
+
+    private java.time.@Nullable Instant instant(Fields fields, String key) {
+        if (!fields.has(key)) {
+            fields.optional(key);
+            return null;
+        }
+        return values.parsed(fields.optional(key), fields.path(key),
+                text -> dateTime(text, "an instant with an offset, e.g. 2027-01-15T02:00:00Z", java.time.OffsetDateTime::parse).toInstant());
+    }
+
+    private static String slug(String text) {
+        new Tag(text); // slug rules
+        return text;
     }
 
     // ---------------------------------------------------------------- grant sources

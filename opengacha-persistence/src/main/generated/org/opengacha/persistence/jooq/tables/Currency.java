@@ -45,6 +45,8 @@ import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.PullReward.PullRewardPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
+import org.opengacha.persistence.jooq.tables.ShopOffer.ShopOfferPath;
+import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
 
 
@@ -367,6 +369,58 @@ public class Currency extends TableImpl<CurrencyRecord> {
             _pullReward = new PullRewardPath(this, null, Keys.PULL_REWARD__PULL_REWARD_CURRENCY_ID_FKEY.getInverseKey());
 
         return _pullReward;
+    }
+
+    private transient ShopOfferPath _shopOfferGrantCurrencyIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_offer</code> table,
+     * via the <code>shop_offer_grant_currency_id_fkey</code> key
+     */
+    public ShopOfferPath shopOfferGrantCurrencyIdFkey() {
+        if (_shopOfferGrantCurrencyIdFkey == null)
+            _shopOfferGrantCurrencyIdFkey = new ShopOfferPath(this, null, Keys.SHOP_OFFER__SHOP_OFFER_GRANT_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _shopOfferGrantCurrencyIdFkey;
+    }
+
+    private transient ShopOfferPath _shopOfferPriceCurrencyIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_offer</code> table,
+     * via the <code>shop_offer_price_currency_id_fkey</code> key
+     */
+    public ShopOfferPath shopOfferPriceCurrencyIdFkey() {
+        if (_shopOfferPriceCurrencyIdFkey == null)
+            _shopOfferPriceCurrencyIdFkey = new ShopOfferPath(this, null, Keys.SHOP_OFFER__SHOP_OFFER_PRICE_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _shopOfferPriceCurrencyIdFkey;
+    }
+
+    private transient ShopPurchasePath _shopPurchaseGrantCurrencyIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_purchase</code>
+     * table, via the <code>shop_purchase_grant_currency_id_fkey</code> key
+     */
+    public ShopPurchasePath shopPurchaseGrantCurrencyIdFkey() {
+        if (_shopPurchaseGrantCurrencyIdFkey == null)
+            _shopPurchaseGrantCurrencyIdFkey = new ShopPurchasePath(this, null, Keys.SHOP_PURCHASE__SHOP_PURCHASE_GRANT_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _shopPurchaseGrantCurrencyIdFkey;
+    }
+
+    private transient ShopPurchasePath _shopPurchasePriceCurrencyIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_purchase</code>
+     * table, via the <code>shop_purchase_price_currency_id_fkey</code> key
+     */
+    public ShopPurchasePath shopPurchasePriceCurrencyIdFkey() {
+        if (_shopPurchasePriceCurrencyIdFkey == null)
+            _shopPurchasePriceCurrencyIdFkey = new ShopPurchasePath(this, null, Keys.SHOP_PURCHASE__SHOP_PURCHASE_PRICE_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _shopPurchasePriceCurrencyIdFkey;
     }
 
     /**

@@ -1,0 +1,20 @@
+# design.md §8.5: exchange shops. Versioned like rate tables; the highest published version is in force.
+
+shop:
+  id: exchange_shop
+  version: 1
+  offers:
+    - id: spark_featured
+      items_from: { banner: limited_aria_2027_01, rarity: 5 }   # the 5★ featured items the banner is bound to
+      price: { currency: spark_limited, amount: 200 }
+      limit: { per_player: 1 }
+      available: { while_banner_live: limited_aria_2027_01 }
+    - id: star_standard_5
+      item: char_a
+      price: { currency: exchange_star, amount: 180 }
+      limit: { per_player: 1, reset: monthly }                    # at the region's daily reset time
+      available: { from: "2027-01-01T00:00:00Z", to: "2027-07-01T00:00:00Z" }
+    - id: dust_ticket
+      grant: { currency: ticket_limited, amount: 1 }
+      price: { currency: exchange_dust, amount: 300 }
+      limit: { per_player: 5, reset: daily }

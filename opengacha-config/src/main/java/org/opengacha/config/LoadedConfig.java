@@ -27,11 +27,13 @@ public record LoadedConfig(
         Map<BannerId, BannerDef> banners,
         Map<CurrencyId, CurrencyDef> currencies,
         Map<String, AcquisitionRulesDef> acquisitionRules,
-        Map<String, GrantSourceDef> grantSources) {
+        Map<String, GrantSourceDef> grantSources,
+        Map<String, ShopDef> shops) {
 
     public LoadedConfig {
         acquisitionRules = Map.copyOf(acquisitionRules);
         grantSources = Map.copyOf(grantSources);
+        shops = Map.copyOf(shops);
         currencies = Map.copyOf(currencies);
         bannerTypes = Map.copyOf(bannerTypes);
         banners = Map.copyOf(banners);

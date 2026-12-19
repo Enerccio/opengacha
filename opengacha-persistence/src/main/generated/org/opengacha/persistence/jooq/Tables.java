@@ -40,6 +40,10 @@ import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.Region;
+import org.opengacha.persistence.jooq.tables.ShopLimit;
+import org.opengacha.persistence.jooq.tables.ShopOffer;
+import org.opengacha.persistence.jooq.tables.ShopPurchase;
+import org.opengacha.persistence.jooq.tables.ShopVersion;
 
 
 /**
@@ -269,4 +273,28 @@ public class Tables {
      * exactly one.
      */
     public static final Region REGION = Region.REGION;
+
+    /**
+     * How many times a player bought an offer in a limit period. Counted per
+     * shop and offer across versions, so a new price does not reset a limit.
+     */
+    public static final ShopLimit SHOP_LIMIT = ShopLimit.SHOP_LIMIT;
+
+    /**
+     * The offers of a shop version, exactly one kind of goods each. Only a
+     * draft's offers can change.
+     */
+    public static final ShopOffer SHOP_OFFER = ShopOffer.SHOP_OFFER;
+
+    /**
+     * One purchase: what it gave and what it cost in total. Its ledger entries
+     * and acquisitions carry source_ref shop:&lt;purchase_id&gt;. Append-only.
+     */
+    public static final ShopPurchase SHOP_PURCHASE = ShopPurchase.SHOP_PURCHASE;
+
+    /**
+     * Shop versions. DRAFT is editable, APPROVED waits for publish, PUBLISHED
+     * is frozen forever; the highest published version of a shop is in force.
+     */
+    public static final ShopVersion SHOP_VERSION = ShopVersion.SHOP_VERSION;
 }

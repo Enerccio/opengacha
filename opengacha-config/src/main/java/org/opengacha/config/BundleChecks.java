@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.common.id.BannerId;
 import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.FundingSource;
 import org.opengacha.common.id.Tag;
@@ -95,7 +96,63 @@ public final class BundleChecks {
         }
         acquisition(config, problems);
         grantSources(config, problems);
+        shops(config, problems);
         return problems;
+    }
+
+    /**
+     * Every item, currency and banner a shop names exists; a featured offer's banner has featured
+     * items at the rarity it names; an offer never sells a currency for itself.
+     */
+    private static void shops(LoadedConfig config, List<Problem> problems) {
+        for (ShopDef shop : config.shops().values().stream().sorted(Comparator.comparing(ShopDef::id)).toList()) {
+            for (ShopDef.Offer offer : shop.offers()) {
+                String path = "shop(" + shop.id() + ").offers(" + offer.id() + ")";
+                java.util.function.Consumer<String> problem = message -> problems.add(new Problem(offer.location(), path, message));
+                if (!config.currencies().containsKey(offer.price().currency())) {
+                    problem.accept("costs unknown currency " + offer.price().currency());
+                }
+                switch (offer.goods()) {
+                    case ShopDef.Goods.Item item -> {
+                        if (!config.items().containsKey(item.item())) {
+                            problem.accept("sells unknown item " + item.item());
+                        }
+                    }
+                    case ShopDef.Goods.Currency currency -> {
+                        if (!config.currencies().containsKey(currency.currency())) {
+                            problem.accept("sells unknown currency " + currency.currency());
+                        } else if (currency.currency().equals(offer.price().currency())) {
+                            problem.accept("sells " + currency.currency() + " for itself");
+                        }
+                    }
+                    case ShopDef.Goods.Featured featured -> {
+                        BannerDef banner = config.banners().get(featured.banner());
+                        if (banner == null) {
+                            problem.accept("sells the featured items of unknown banner " + featured.banner());
+                            break;
+                        }
+                        Set<VersionRef> refs = new LinkedHashSet<>();
+                        refs.add(banner.rateTable());
+                        banner.overlays().values().forEach(overlay -> {
+                            if (overlay.rateTable() != null) {
+                                refs.add(overlay.rateTable());
+                            }
+                        });
+                        for (VersionRef ref : refs) {
+                            ConfiguredTable table = config.rateTables().get(ref);
+                            if (table != null && ShopDef.featured(table.table(), featured.rarity()).isEmpty()) {
+                                problem.accept("banner " + featured.banner() + "'s rate table " + ref + " has no featured items"
+                                        + (featured.rarity() == null ? "" : " at rarity " + featured.rarity()));
+                            }
+                        }
+                    }
+                }
+                BannerId live = offer.available().whileBannerLive();
+                if (live != null && !config.banners().containsKey(live)) {
+                    problem.accept("is available while unknown banner " + live + " is live");
+                }
+            }
+        }
     }
 
     /**

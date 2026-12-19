@@ -43,6 +43,8 @@ import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.PullReward.PullRewardPath;
+import org.opengacha.persistence.jooq.tables.ShopOffer.ShopOfferPath;
+import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
 import org.opengacha.persistence.jooq.tables.records.ItemRecord;
 
 
@@ -256,6 +258,31 @@ public class Item extends TableImpl<ItemRecord> {
             _pullReward = new PullRewardPath(this, null, Keys.PULL_REWARD__PULL_REWARD_ITEM_ID_FKEY.getInverseKey());
 
         return _pullReward;
+    }
+
+    private transient ShopOfferPath _shopOffer;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_offer</code> table
+     */
+    public ShopOfferPath shopOffer() {
+        if (_shopOffer == null)
+            _shopOffer = new ShopOfferPath(this, null, Keys.SHOP_OFFER__SHOP_OFFER_ITEM_ID_FKEY.getInverseKey());
+
+        return _shopOffer;
+    }
+
+    private transient ShopPurchasePath _shopPurchase;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_purchase</code>
+     * table
+     */
+    public ShopPurchasePath shopPurchase() {
+        if (_shopPurchase == null)
+            _shopPurchase = new ShopPurchasePath(this, null, Keys.SHOP_PURCHASE__SHOP_PURCHASE_ITEM_ID_FKEY.getInverseKey());
+
+        return _shopPurchase;
     }
 
     /**

@@ -18,6 +18,8 @@ import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.PITY_POOL;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
 import static org.opengacha.persistence.jooq.Tables.REGION;
+import static org.opengacha.persistence.jooq.Tables.SHOP_OFFER;
+import static org.opengacha.persistence.jooq.Tables.SHOP_VERSION;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -44,6 +46,7 @@ import org.opengacha.config.ConfiguredTable;
 import org.opengacha.config.ItemDef;
 import org.opengacha.config.LoadedConfig;
 import org.opengacha.config.PityPoolDef;
+import org.opengacha.config.ShopDef;
 import org.opengacha.config.VersionRef;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
@@ -53,6 +56,7 @@ import org.opengacha.persistence.jooq.tables.records.GrantSourceRecord;
 import org.opengacha.persistence.jooq.tables.records.ItemRecord;
 import org.opengacha.persistence.jooq.tables.records.PityPoolRecord;
 import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
+import org.opengacha.persistence.jooq.tables.records.ShopVersionRecord;
 
 /**
  * Stores a configuration bundle (design §14.5): the complete set of configuration files, loaded
@@ -62,7 +66,7 @@ import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
  *   <li>Categories and items are created or updated. Ones the bundle no longer has are deprecated,
  *       never deleted; an item's category and rarity can never change.
  *   <li>Pity pools can gain tags and counters, never lose them. Banner types never change.
- *   <li>Rate tables and banners become drafts. Re-importing an unchanged one changes nothing;
+ *   <li>Rate tables, banners and shop versions become drafts. Re-importing an unchanged one changes nothing;
  *       a changed draft or approved one is replaced and is a draft again; a changed published one is
  *       refused: publish a new version instead.
  * </ul>
@@ -91,6 +95,7 @@ public final class CatalogImport {
         run.grantSources();
         run.rateTables();
         run.banners();
+        run.shops();
         if (!run.problems.isEmpty()) {
             throw Db.conflict("The configuration cannot be imported", run.problems);
         }
@@ -589,6 +594,57 @@ public final class CatalogImport {
                     row.store();
                     dsl.deleteFrom(BANNER_OVERLAY).where(BANNER_OVERLAY.BANNER_ID.eq(def.id().value())).execute();
                     BannerRows.insertOverlays(dsl, def);
+                    updated.add(what);
+                }
+            }
+        }
+    
+        /**
+         * Shop versions are drafts like rate tables: an unchanged one is unchanged, a changed draft or
+         * approved one is replaced and a draft again, a changed published one is refused, and a
+         * version older than one in force is refused.
+         */
+        void shops() {
+            for (ShopDef shop : config.shops().values().stream().sorted(Comparator.comparing(ShopDef::id)).toList()) {
+                String what = "shop " + shop.id() + " v" + shop.version();
+                String hash = shop.contentHash();
+                Integer published = dsl.select(DSL.max(SHOP_VERSION.VERSION)).from(SHOP_VERSION)
+                        .where(SHOP_VERSION.SHOP_ID.eq(shop.id()).and(SHOP_VERSION.STATE.eq(VersionState.PUBLISHED.name())))
+                        .fetchOne(0, Integer.class);
+                ShopVersionRecord row = dsl.selectFrom(SHOP_VERSION)
+                        .where(SHOP_VERSION.SHOP_ID.eq(shop.id()), SHOP_VERSION.VERSION.eq(shop.version()))
+                        .fetchOne();
+                if (row != null && row.getContentHash().equals(hash)) {
+                    unchanged.add(what);
+                } else if (published != null && published > shop.version()) {
+                    problems.add(what + " is older than v" + published + ", which is already in force");
+                } else if (row == null) {
+                    dsl.insertInto(SHOP_VERSION)
+                            .set(SHOP_VERSION.SHOP_ID, shop.id())
+                            .set(SHOP_VERSION.VERSION, shop.version())
+                            .set(SHOP_VERSION.STATE, VersionState.DRAFT.name())
+                            .set(SHOP_VERSION.CONTENT_HASH, hash)
+                            .set(SHOP_VERSION.AUTHORED_BY, actor.id())
+                            .set(SHOP_VERSION.AUTHORED_AT, now)
+                            .execute();
+                    ShopRows.insertOffers(dsl, shop);
+                    created.add(what);
+                } else if (row.getState().equals(VersionState.PUBLISHED.name())) {
+                    problems.add(what + " is published and frozen, but the configuration changed it; give the change a new version");
+                } else {
+                    // back to draft first: the trigger only lets a draft's offers change
+                    row.setState(VersionState.DRAFT.name());
+                    row.setApprovedBy(null);
+                    row.setApprovedAt(null);
+                    row.store();
+                    dsl.deleteFrom(SHOP_OFFER)
+                            .where(SHOP_OFFER.SHOP_ID.eq(shop.id()), SHOP_OFFER.VERSION.eq(shop.version()))
+                            .execute();
+                    row.setContentHash(hash);
+                    row.setAuthoredBy(actor.id());
+                    row.setAuthoredAt(now);
+                    row.store();
+                    ShopRows.insertOffers(dsl, shop);
                     updated.add(what);
                 }
             }

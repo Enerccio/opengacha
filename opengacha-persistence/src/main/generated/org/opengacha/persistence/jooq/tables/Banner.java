@@ -42,6 +42,7 @@ import org.opengacha.persistence.jooq.tables.BannerRegionChange.BannerRegionChan
 import org.opengacha.persistence.jooq.tables.BannerType.BannerTypePath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
+import org.opengacha.persistence.jooq.tables.ShopOffer.ShopOfferPath;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 
 
@@ -299,6 +300,32 @@ public class Banner extends TableImpl<BannerRecord> {
             _pull = new PullPath(this, null, Keys.PULL__PULL_BANNER_ID_FKEY.getInverseKey());
 
         return _pull;
+    }
+
+    private transient ShopOfferPath _shopOfferFeaturedBannerIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_offer</code> table,
+     * via the <code>shop_offer_featured_banner_id_fkey</code> key
+     */
+    public ShopOfferPath shopOfferFeaturedBannerIdFkey() {
+        if (_shopOfferFeaturedBannerIdFkey == null)
+            _shopOfferFeaturedBannerIdFkey = new ShopOfferPath(this, null, Keys.SHOP_OFFER__SHOP_OFFER_FEATURED_BANNER_ID_FKEY.getInverseKey());
+
+        return _shopOfferFeaturedBannerIdFkey;
+    }
+
+    private transient ShopOfferPath _shopOfferWhileBannerLiveFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>shop_offer</code> table,
+     * via the <code>shop_offer_while_banner_live_fkey</code> key
+     */
+    public ShopOfferPath shopOfferWhileBannerLiveFkey() {
+        if (_shopOfferWhileBannerLiveFkey == null)
+            _shopOfferWhileBannerLiveFkey = new ShopOfferPath(this, null, Keys.SHOP_OFFER__SHOP_OFFER_WHILE_BANNER_LIVE_FKEY.getInverseKey());
+
+        return _shopOfferWhileBannerLiveFkey;
     }
 
     /**

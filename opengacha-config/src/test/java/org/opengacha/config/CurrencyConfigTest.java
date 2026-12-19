@@ -92,7 +92,8 @@ class CurrencyConfigTest {
                         + " (known: cosmetic_token, exchange_star, premium_free, premium_paid, spark_limited, ticket_limited)",
                 "banners.yaml:25:3: banner(limited_aria_2027_01): rate table limited_char v1 grants spark_limited,"
                         + " which is scoped to pity pool standard, but the banner uses limited_char",
-                "acquisition.yaml:19:3: acquisition_rules.acq_weapon: grants unknown currency exchange_dust");
+                "acquisition.yaml:19:3: acquisition_rules.acq_weapon: grants unknown currency exchange_dust",
+                "shop.yaml:17:7: shop(exchange_shop).offers(dust_ticket): costs unknown currency exchange_dust");
     }
 
     @Test
