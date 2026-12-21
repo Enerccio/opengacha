@@ -20,7 +20,7 @@ class DisclosureTest {
     private final LoadedConfig config = ConfigLoader.load(sources());
 
     private static List<ConfigSource> sources() {
-        try (var files = java.nio.file.Files.list(Path.of("src/test/resources/examples"))) {
+        try (var files = java.nio.file.Files.list(Path.of("src/main/resources/opengacha/examples"))) {
             return files.filter(file -> file.toString().endsWith(".yaml")).sorted().map(file -> {
                 try {
                     return ConfigSource.of(file);

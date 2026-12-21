@@ -1,0 +1,287 @@
+package org.opengacha.console.players;
+
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.formlayout.FormLayout;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.spring.security.AuthenticationContext;
+import jakarta.annotation.security.PermitAll;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import org.opengacha.account.AccountAdministration;
+import org.opengacha.account.AccountChange;
+import org.opengacha.account.AccountClass;
+import org.opengacha.account.Accounts;
+import org.opengacha.admin.CatalogOverview;
+import org.opengacha.common.id.PlayerId;
+import org.opengacha.console.Roles;
+import org.opengacha.console.ui.Actions;
+import org.opengacha.console.ui.Format;
+import org.opengacha.engine.run.PityStates;
+import org.opengacha.gacha.Gacha;
+import org.opengacha.gacha.PullSummary;
+import org.opengacha.inventory.Inventory;
+import org.opengacha.inventory.OwnedItem;
+import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.persistence.region.RegionStore;
+import org.opengacha.rewards.GrantLine;
+import org.opengacha.rewards.GrantRequest;
+import org.opengacha.rewards.Grants;
+import org.opengacha.shop.PurchaseSummary;
+import org.opengacha.shop.Shops;
+import org.opengacha.wallet.BalanceView;
+import org.opengacha.wallet.LedgerEntry;
+import org.opengacha.wallet.Wallet;
+
+/** One player: account, wallet, ledger, items, pulls, purchases and pity, with grants and class changes. */
+@Route("players/:id")
+@PageTitle("Player")
+@PermitAll
+public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
+
+    private static final int HISTORY = 200;
+
+    private final TransactionRunner transactions;
+    private final Accounts accounts;
+    private final AccountAdministration administration;
+    private final Wallet wallet;
+    private final Inventory inventory;
+    private final Gacha gacha;
+    private final Shops shops;
+    private final Grants grants;
+    private final CatalogOverview catalog;
+    private final AuthenticationContext authentication;
+    private final RegionStore regions;
+    private PlayerId player;
+
+    public PlayerView(TransactionRunner transactions, Accounts accounts, AccountAdministration administration, Wallet wallet,
+            Inventory inventory, Gacha gacha, Shops shops, Grants grants, CatalogOverview catalog,
+            AuthenticationContext authentication, RegionStore regions) {
+        this.regions = regions;
+        this.transactions = transactions;
+        this.accounts = accounts;
+        this.administration = administration;
+        this.wallet = wallet;
+        this.inventory = inventory;
+        this.gacha = gacha;
+        this.shops = shops;
+        this.grants = grants;
+        this.catalog = catalog;
+        this.authentication = authentication;
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        try {
+            player = new PlayerId(Long.parseLong(event.getRouteParameters().get("id").orElseThrow()));
+        } catch (RuntimeException e) {
+            event.forwardTo(PlayersView.class);
+            return;
+        }
+        render();
+    }
+
+    private void render() {
+        removeAll();
+        var account = transactions.inTransaction(dsl -> accounts.find(dsl, player));
+        if (account.isEmpty()) {
+            add(new H2("No player " + player));
+            return;
+        }
+        var a = account.get();
+        add(new H2(Format.orEmpty(a.displayName()).isEmpty() ? "Player " + player.value() : a.displayName() + " (" + player.value() + ")"),
+                new Paragraph("Region " + regionCode(a.region()) + " · class " + a.accountClass() + " · age " + a.ageStatus()
+                        + (a.jurisdiction() == null ? "" : " · " + a.jurisdiction()) + " · created " + Format.at(a.createdAt())));
+
+        TabSheet tabs = new TabSheet();
+        tabs.setWidthFull();
+        tabs.add("Wallet", balances());
+        tabs.add("Ledger", ledger());
+        tabs.add("Items", items());
+        tabs.add("Pulls", pulls());
+        tabs.add("Purchases", purchases());
+        tabs.add("Pity", pity());
+        tabs.add("Account log", accountLog());
+        if (authentication.hasRole(Roles.ADMIN)) {
+            tabs.add("Grant", grantForm());
+            tabs.add("Account class", classForm(a.accountClass()));
+        }
+        add(tabs);
+    }
+
+    private Component balances() {
+        List<BalanceView> rows = transactions.inTransaction(dsl -> wallet.balances(dsl, player, Duration.ofDays(7)));
+        Grid<BalanceView> grid = new Grid<>(BalanceView.class, false);
+        grid.addColumn(b -> b.currency().value()).setHeader("Currency");
+        grid.addColumn(b -> b.amount().value()).setHeader("Balance");
+        grid.addColumn(b -> b.paid().value()).setHeader("Paid");
+        grid.addColumn(b -> b.free().value()).setHeader("Free");
+        grid.addColumn(b -> b.expiringSoon().value()).setHeader("Expiring in 7 days");
+        grid.addColumn(b -> Format.at(b.nextExpiry())).setHeader("Next expiry");
+        grid.setItems(rows);
+        grid.setAllRowsVisible(true);
+        return grid;
+    }
+
+    private Component ledger() {
+        List<LedgerEntry> rows = transactions.inTransaction(dsl -> wallet.history(dsl, player, HISTORY));
+        Grid<LedgerEntry> grid = new Grid<>(LedgerEntry.class, false);
+        grid.addColumn(e -> Format.at(e.createdAt())).setHeader("At").setAutoWidth(true);
+        grid.addColumn(e -> e.currency().value()).setHeader("Currency").setAutoWidth(true);
+        grid.addColumn(LedgerEntry::delta).setHeader("Change").setAutoWidth(true);
+        grid.addColumn(LedgerEntry::balanceAfter).setHeader("Balance").setAutoWidth(true);
+        grid.addColumn(e -> e.reason().name()).setHeader("Reason").setAutoWidth(true);
+        grid.addColumn(e -> e.sourceType().name() + " " + e.sourceRef().value()).setHeader("Source").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("28rem");
+        return grid;
+    }
+
+    private Component items() {
+        List<OwnedItem> rows = transactions.inTransaction(dsl -> inventory.items(dsl, player));
+        Grid<OwnedItem> grid = new Grid<>(OwnedItem.class, false);
+        grid.addColumn(i -> i.item().value()).setHeader("Item").setAutoWidth(true);
+        grid.addColumn(OwnedItem::category).setHeader("Category").setAutoWidth(true);
+        grid.addColumn(OwnedItem::rarity).setHeader("Rarity").setAutoWidth(true);
+        grid.addColumn(OwnedItem::copies).setHeader("Copies").setAutoWidth(true);
+        grid.addColumn(i -> Format.at(i.firstAcquiredAt())).setHeader("First acquired").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("28rem");
+        return grid;
+    }
+
+    private Component pulls() {
+        List<PullSummary> rows = transactions.inTransaction(dsl -> gacha.history(dsl, player, HISTORY));
+        Grid<PullSummary> grid = new Grid<>(PullSummary.class, false);
+        grid.addColumn(p -> Format.at(p.at())).setHeader("At").setAutoWidth(true);
+        grid.addColumn(p -> p.banner().value()).setHeader("Banner").setAutoWidth(true);
+        grid.addColumn(p -> p.kind().name()).setHeader("Roll").setAutoWidth(true);
+        grid.addColumn(p -> p.item().value()).setHeader("Item").setAutoWidth(true);
+        grid.addColumn(PullSummary::rarity).setHeader("Rarity").setAutoWidth(true);
+        grid.addColumn(p -> p.featured() ? "featured" : "").setHeader("Featured").setAutoWidth(true);
+        grid.addColumn(p -> p.pityTriggered().name()).setHeader("Pity").setAutoWidth(true);
+        grid.addColumn(p -> Format.orEmpty(p.outcome())).setHeader("Outcome").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("28rem");
+        return grid;
+    }
+
+    private Component purchases() {
+        List<PurchaseSummary> rows = transactions.inTransaction(dsl -> shops.history(dsl, player, HISTORY));
+        Grid<PurchaseSummary> grid = new Grid<>(PurchaseSummary.class, false);
+        grid.addColumn(p -> Format.at(p.at())).setHeader("At").setAutoWidth(true);
+        grid.addColumn(p -> p.shopId() + " v" + p.version()).setHeader("Shop").setAutoWidth(true);
+        grid.addColumn(PurchaseSummary::offerId).setHeader("Offer").setAutoWidth(true);
+        grid.addColumn(p -> p.amount() + " " + (p.item() != null ? p.item() : p.currency())).setHeader("Got").setAutoWidth(true);
+        grid.addColumn(p -> p.priceAmount() + " " + p.priceCurrency()).setHeader("Paid").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("28rem");
+        return grid;
+    }
+
+    private Component pity() {
+        PityStates states = transactions.inTransaction(dsl -> gacha.pity(dsl, player));
+        VerticalLayout layout = new VerticalLayout();
+        if (states.pools().isEmpty()) {
+            layout.add(new Paragraph("No pity counters yet."));
+        }
+        Map<String, String> pools = new TreeMap<>();
+        states.pools().forEach((pool, state) -> {
+            Map<String, Integer> counters = new TreeMap<>();
+            state.values().forEach((key, value) -> counters.put(key.value(), value));
+            pools.put(pool.value(), counters.toString());
+        });
+        pools.forEach((pool, counters) -> layout.add(new Paragraph(pool + ": " + counters)));
+        return layout;
+    }
+
+    private Component accountLog() {
+        List<AccountChange> rows = transactions.inTransaction(dsl -> administration.history(dsl, player));
+        Grid<AccountChange> grid = new Grid<>(AccountChange.class, false);
+        grid.addColumn(c -> c.toString()).setHeader("Change");
+        grid.setItems(rows);
+        grid.setAllRowsVisible(true);
+        return grid;
+    }
+
+    /** A grant through the single audited grant path, as source admin_grant. */
+    private Component grantForm() {
+        Map<String, String> currencies = transactions.inTransaction(catalog::currencies);
+        List<String> items = transactions.inTransaction(catalog::items);
+        RadioButtonGroup<String> kind = new RadioButtonGroup<>("Grant");
+        kind.setItems("Currency", "Item");
+        kind.setValue("Currency");
+        ComboBox<String> currency = new ComboBox<>("Currency", currencies.keySet());
+        ComboBox<String> item = new ComboBox<>("Item", items);
+        item.setVisible(false);
+        kind.addValueChangeListener(change -> {
+            currency.setVisible(change.getValue().equals("Currency"));
+            item.setVisible(change.getValue().equals("Item"));
+        });
+        IntegerField amount = new IntegerField("Amount or copies");
+        amount.setMin(1);
+        amount.setValue(1);
+        TextField reason = new TextField("Reason");
+        TextField ticket = new TextField("Ticket");
+        Button grant = new Button("Grant", click -> {
+            if (amount.getValue() == null || amount.getValue() < 1) {
+                Actions.error("Enter an amount");
+                return;
+            }
+            GrantLine line = kind.getValue().equals("Currency")
+                    ? new GrantLine.Currency(new org.opengacha.common.id.CurrencyId(currency.getValue()), amount.getValue())
+                    : new GrantLine.Item(new org.opengacha.common.id.ItemId(item.getValue()), amount.getValue());
+            GrantRequest request = new GrantRequest("admin_grant", new org.opengacha.common.id.SourceRef("console:" + UUID.randomUUID()),
+                    List.of(line), Actions.actor(authentication), null, blankToNull(reason.getValue()), blankToNull(ticket.getValue()));
+            if (Actions.run(() -> transactions.inPlayerTransaction(player, tx -> grants.grant(tx, request)), "Granted")) {
+                render();
+            }
+        });
+        grant.addThemeVariants(ButtonVariant.PRIMARY);
+        FormLayout form = new FormLayout(kind, currency, item, amount, reason, ticket);
+        VerticalLayout layout = new VerticalLayout(new Paragraph("Grants use the admin_grant source and its policy: what it may "
+                + "grant, its limits, required fields and the approval threshold."), form, grant);
+        return layout;
+    }
+
+    private Component classForm(AccountClass current) {
+        ComboBox<AccountClass> accountClass = new ComboBox<>("Account class", AccountClass.values());
+        accountClass.setValue(current);
+        TextField reason = new TextField("Reason");
+        Button change = new Button("Change", click -> {
+            if (Actions.run(() -> transactions.inPlayerTransaction(player, tx -> {
+                administration.changeClass(tx, accountClass.getValue(), Actions.actor(authentication), reason.getValue());
+                return null;
+            }), "Changed")) {
+                render();
+            }
+        });
+        return new VerticalLayout(new HorizontalLayout(accountClass, reason), change);
+    }
+
+    private String regionCode(org.opengacha.common.id.RegionId region) {
+        return transactions.inTransaction(regions::findAll).stream().filter(r -> r.id().equals(region))
+                .map(r -> r.code()).findFirst().orElse(region.toString());
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
+    }
+}

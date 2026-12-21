@@ -15,3 +15,9 @@ target/
 
 # Local env
 .env
+
+# Vaadin (generated in development mode)
+**/src/main/frontend/generated/
+node_modules/
+**/src/main/bundles/
+vite.generated.ts

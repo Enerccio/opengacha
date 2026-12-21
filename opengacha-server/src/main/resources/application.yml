@@ -27,9 +27,10 @@ spring:
     locations: classpath:db/migration
     # Migrations are the only way the schema changes
     clean-disabled: true
-    # Migrations can run as a separate schema-owner role. By default they use the application's credentials.
-    user: ${OPENGACHA_DB_MIGRATION_USER:${OPENGACHA_DB_USER:opengacha}}
-    password: ${OPENGACHA_DB_MIGRATION_PASSWORD:${OPENGACHA_DB_PASSWORD:}}
+    # Migrations can run as a separate schema-owner role. By default they use the application's credentials,
+    # wherever those are set (environment, or spring.datasource in a profile or local file).
+    user: ${OPENGACHA_DB_MIGRATION_USER:${spring.datasource.username}}
+    password: ${OPENGACHA_DB_MIGRATION_PASSWORD:${spring.datasource.password}}
     placeholders:
       # Role that receives the restricted application grants (R__grants.sql). Skipped if it doesn't exist.
       approle: ${OPENGACHA_DB_APP_ROLE:opengacha_app}
@@ -89,3 +90,7 @@ logging:
 #   gacha:
 #     disclosure-funding:        # how a typical pull is paid, for odds disclosures; optional
 #       premium_paid: 160
+#     max-exact-states: 250000   # rate tables whose pity chain could be larger are refused at import
+#                                # unless they set long_run_rates: simulated; optional
+#     simulated-players: 2000    # size of the simulation for such tables; optional
+#     simulated-pulls-per-player: 2000

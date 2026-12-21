@@ -68,11 +68,13 @@ public final class MonteCarlo {
                             pullsToGoal[player] = pull;
                         }
                     }
+                    playerTotals.tiers.forEach((rarity, count) -> playerTotals.tierSquares.put(rarity, count * count));
                     return playerTotals;
                 })
                 .reduce(new Totals(), Totals::merge);
         return new MonteCarloReport(players, (long) players * pullsPerPlayer, totals.tiers, totals.featured,
-                totals.items, totals.currencies, totals.secondaryRolls, totals.secondaryItems, pullsToGoal);
+                totals.items, totals.currencies, totals.secondaryRolls, totals.secondaryItems, pullsToGoal,
+                totals.tierSquares, totals.secondaryByTable, totals.secondaryResults);
     }
 
     private static final class Totals {
@@ -82,6 +84,10 @@ public final class MonteCarlo {
         final Map<CurrencyId, Long> currencies = new HashMap<>();
         final Map<RateTableId, Long> secondaryRolls = new HashMap<>();
         final Map<ItemId, Long> secondaryItems = new HashMap<>();
+        // per player, the square of each tier's count (summed over players when merged): for the margin of error
+        final Map<Integer, Long> tierSquares = new HashMap<>();
+        final Map<RateTableId, Map<ItemId, Long>> secondaryByTable = new HashMap<>();
+        final Map<ItemId, RollResult> secondaryResults = new HashMap<>();
 
         void add(PullRecord main) {
             RollResult result = main.event().result();
@@ -94,6 +100,9 @@ public final class MonteCarlo {
                 if (record != main) {
                     secondaryRolls.merge(record.event().table(), 1L, Long::sum);
                     secondaryItems.merge(record.event().result().item(), 1L, Long::sum);
+                    secondaryByTable.computeIfAbsent(record.event().table(), table -> new HashMap<>())
+                            .merge(record.event().result().item(), 1L, Long::sum);
+                    secondaryResults.putIfAbsent(record.event().result().item(), record.event().result());
                 }
                 for (Grant grant : record.grants()) {
                     if (grant instanceof Grant.CurrencyGrant currency) {
@@ -112,6 +121,10 @@ public final class MonteCarlo {
                 source.currencies.forEach((key, value) -> merged.currencies.merge(key, value, Long::sum));
                 source.secondaryRolls.forEach((key, value) -> merged.secondaryRolls.merge(key, value, Long::sum));
                 source.secondaryItems.forEach((key, value) -> merged.secondaryItems.merge(key, value, Long::sum));
+                source.tierSquares.forEach((key, value) -> merged.tierSquares.merge(key, value, Long::sum));
+                source.secondaryByTable.forEach((table, counts) -> counts.forEach((item, value) -> merged.secondaryByTable
+                        .computeIfAbsent(table, key -> new HashMap<>()).merge(item, value, Long::sum)));
+                source.secondaryResults.forEach(merged.secondaryResults::putIfAbsent);
             }
             return merged;
         }

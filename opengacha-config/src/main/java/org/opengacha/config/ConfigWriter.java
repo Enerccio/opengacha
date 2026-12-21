@@ -61,6 +61,9 @@ public final class ConfigWriter {
     public static String snapshot(ConfiguredTable table, LoadedConfig config) {
         ConfigWriter writer = new ConfigWriter(config);
         writer.table(table.table(), table.rules());
+        if (table.longRunRates() != LongRunRates.EXACT) {
+            writer.tables.get(table.ref()).put("long_run_rates", table.longRunRates().yaml());
+        }
         return writer.write();
     }
 

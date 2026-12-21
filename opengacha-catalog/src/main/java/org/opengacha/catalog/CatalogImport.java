@@ -45,9 +45,13 @@ import org.opengacha.config.ConfigWriter;
 import org.opengacha.config.ConfiguredTable;
 import org.opengacha.config.ItemDef;
 import org.opengacha.config.LoadedConfig;
+import org.opengacha.config.LongRunRates;
 import org.opengacha.config.PityPoolDef;
 import org.opengacha.config.ShopDef;
 import org.opengacha.config.VersionRef;
+import org.opengacha.simulator.ExactAnalysis;
+import org.opengacha.simulator.StateBound;
+import org.opengacha.simulator.StateLimitException;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
 import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
@@ -76,14 +80,24 @@ import org.opengacha.persistence.jooq.tables.records.ShopVersionRecord;
 public final class CatalogImport {
 
     private final Clock clock;
+    private final long maxExactStates;
 
     public CatalogImport(Clock clock) {
+        this(clock, ExactAnalysis.DEFAULT_MAX_STATES);
+    }
+
+    /**
+     * @param maxExactStates the most pity states a rate table with exact long-run rates may have
+     *     (see {@link StateBound}); tables over it are refused unless they ask for simulated rates
+     */
+    public CatalogImport(Clock clock, long maxExactStates) {
         this.clock = clock;
+        this.maxExactStates = maxExactStates;
     }
 
     /** @throws org.opengacha.common.error.DomainException a conflict listing everything refused */
     public ImportReport importConfig(DSLContext dsl, LoadedConfig config, Actor actor) {
-        Run run = new Run(dsl, config, actor, Db.now(clock));
+        Run run = new Run(dsl, config, actor, Db.now(clock), maxExactStates);
         BundleChecks.check(config).forEach(problem -> run.problems.add(problem.toString()));
         run.categories();
         run.items();
@@ -113,7 +127,10 @@ public final class CatalogImport {
         final List<String> unchanged = new ArrayList<>();
         final List<String> deprecated = new ArrayList<>();
 
-        Run(DSLContext dsl, LoadedConfig config, Actor actor, OffsetDateTime now) {
+        final long maxExactStates;
+
+        Run(DSLContext dsl, LoadedConfig config, Actor actor, OffsetDateTime now, long maxExactStates) {
+            this.maxExactStates = maxExactStates;
             this.dsl = dsl;
             this.config = config;
             this.actor = actor;
@@ -518,6 +535,13 @@ public final class CatalogImport {
             for (ConfiguredTable table : tables) {
                 VersionRef ref = table.ref();
                 String what = "rate table " + ref;
+                if (table.longRunRates() == LongRunRates.EXACT) {
+                    StateBound bound = StateBound.of(table.table());
+                    if (bound.states() > maxExactStates) {
+                        problems.add(new StateLimitException(bound, maxExactStates).getMessage());
+                        continue;
+                    }
+                }
                 RateTableVersionRecord row = dsl.selectFrom(RATE_TABLE_VERSION)
                         .where(RATE_TABLE_VERSION.RATE_TABLE_ID.eq(ref.id()), RATE_TABLE_VERSION.VERSION.eq(ref.version()))
                         .fetchOne();

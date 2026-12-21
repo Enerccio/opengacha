@@ -32,7 +32,9 @@ public final class DisclosureRenderer {
         for (Disclosure.TierOdds tier : disclosure.tiers()) {
             out.append("| ").append(tier.rarity()).append("★ | ")
                     .append(percent(tier.basePpm())).append(" | ")
-                    .append(percent(tier.consolidatedPpm())).append(" | ")
+                    .append(percent(tier.consolidatedPpm()))
+                    .append(tier.consolidatedMarginPpm() == null ? "" : " ± " + percent(tier.consolidatedMarginPpm()))
+                    .append(" | ")
                     .append(tier.softPityStart() == null ? "–" : "from pull " + tier.softPityStart()
                             + (tier.softPityStepPpm() == null ? "" : ", +" + percent(tier.softPityStepPpm()) + " per pull"))
                     .append(" | ")
@@ -43,6 +45,13 @@ public final class DisclosureRenderer {
                     .append(" |\n");
         }
         out.append("\nThe long-run rate counts pity: it is the share of all pulls that give this rarity over many pulls.\n\n");
+        Disclosure.Simulation simulation = disclosure.simulation();
+        if (simulation != null) {
+            out.append("The long-run rates and the pulls to the featured item are **simulated**, not solved exactly: ")
+                    .append(simulation.players()).append(" players × ").append(simulation.pullsPerPlayer())
+                    .append(" pulls, seed ").append(simulation.seed())
+                    .append(". ± is the margin of error at 95 % confidence. Base rates and item chances are exact, and the worst case is proven from hard pity and the guarantee.\n\n");
+        }
 
         Disclosure.FeaturedOdds featured = disclosure.featured();
         if (featured != null) {

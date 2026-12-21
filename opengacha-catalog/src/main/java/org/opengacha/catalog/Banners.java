@@ -16,6 +16,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -39,6 +42,7 @@ import org.opengacha.config.disclosure.Disclosure;
 import org.opengacha.config.disclosure.DisclosureRenderer;
 import org.opengacha.engine.event.BannerContext;
 import org.opengacha.engine.event.Funding;
+import org.opengacha.simulator.StateLimitException;
 import org.opengacha.persistence.jooq.tables.records.BannerRateBindingRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerRegionRecord;
@@ -61,15 +65,22 @@ public final class Banners {
     private final Clock clock;
     private final RateTableVersions versions;
     private final List<Funding> disclosureFunding;
+    private final Disclosure.Options disclosureOptions;
 
     /**
      * @param disclosureFunding how a typical pull is paid for when computing the disclosure; reward
      *     rules that depend on funding (and their extra rolls) are disclosed for this case
      */
     public Banners(Clock clock, RateTableVersions versions, List<Funding> disclosureFunding) {
+        this(clock, versions, disclosureFunding, Disclosure.Options.DEFAULT);
+    }
+
+    /** @param disclosureOptions the state limit for exact rates and the size of simulations */
+    public Banners(Clock clock, RateTableVersions versions, List<Funding> disclosureFunding, Disclosure.Options disclosureOptions) {
         this.clock = clock;
         this.versions = versions;
         this.disclosureFunding = List.copyOf(disclosureFunding);
+        this.disclosureOptions = Objects.requireNonNull(disclosureOptions, "disclosureOptions");
     }
 
     public VersionState state(DSLContext dsl, BannerId banner) {
@@ -113,6 +124,8 @@ public final class Banners {
         row.setPublishedAt(now);
         row.store();
         Set<Tag> tags = tags(dsl, row);
+        // the disclosure depends on the banner and the rate table version, not the region: build it once per version
+        Map<VersionRef, Disclosure> disclosures = new HashMap<>();
         for (Resolved region : regions) {
             dsl.insertInto(BANNER_REGION)
                     .set(BANNER_REGION.BANNER_ID, id.value())
@@ -125,7 +138,7 @@ public final class Banners {
                     .set(BANNER_REGION.UPDATED_BY, publisher.id())
                     .execute();
             insertBinding(dsl, id, tags, region.region(), region.rateTable(), now, PUBLISHED_REASON,
-                    row.getAuthoredBy(), row.getApprovedBy(), null, null);
+                    row.getAuthoredBy(), row.getApprovedBy(), null, null, disclosures);
         }
     }
 
@@ -243,7 +256,7 @@ public final class Banners {
             }
         }
         return insertBinding(dsl, id, tags(dsl, banner), region, table, Db.at(effectiveFrom), why,
-                requestedBy.id(), approvedBy.id(), diff, confirmation);
+                requestedBy.id(), approvedBy.id(), diff, confirmation, new HashMap<>());
     }
 
     /** The banner as region {@code region} sees it at {@code at}; empty if not published there, or no rates yet. */
@@ -392,9 +405,15 @@ public final class Banners {
 
     private long insertBinding(DSLContext dsl, BannerId id, Set<Tag> tags, RegionId region, VersionRef table,
             OffsetDateTime effectiveFrom, String reason, String requestedBy, String approvedBy,
-            @Nullable PityDiff diff, @Nullable String confirmation) {
-        PublishedTable rates = versions.published(dsl, table);
-        Disclosure disclosure = Disclosure.of(rates.table(), new BannerContext(id, tags), rates.catalog(), disclosureFunding);
+            @Nullable PityDiff diff, @Nullable String confirmation, Map<VersionRef, Disclosure> disclosures) {
+        Disclosure disclosure = disclosures.computeIfAbsent(table, ref -> {
+            PublishedTable rates = versions.published(dsl, ref);
+            try {
+                return Disclosure.of(rates.table(), new BannerContext(id, tags), rates.catalog(), disclosureFunding, disclosureOptions);
+            } catch (StateLimitException e) {
+                throw Db.conflict("the odds of banner " + id + " cannot be computed exactly", List.of(e.getMessage()));
+            }
+        });
         return dsl.insertInto(BANNER_RATE_BINDING)
                 .set(BANNER_RATE_BINDING.BANNER_ID, id.value())
                 .set(BANNER_RATE_BINDING.REGION_ID, (short) region.value())

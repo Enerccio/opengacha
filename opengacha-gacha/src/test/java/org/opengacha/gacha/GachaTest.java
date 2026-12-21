@@ -115,7 +115,7 @@ class GachaTest {
     private static LoadedConfig bundle() {
         List<ConfigSource> sources = new ArrayList<>();
         for (String name : EXAMPLES) {
-            try (InputStream in = GachaTest.class.getResourceAsStream("/examples/" + name)) {
+            try (InputStream in = GachaTest.class.getResourceAsStream("/opengacha/examples/" + name)) {
                 sources.add(new ConfigSource(name, new String(in.readAllBytes(), StandardCharsets.UTF_8)));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);

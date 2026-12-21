@@ -18,6 +18,16 @@
         <spring-boot.run.skip>false</spring-boot.run.skip>
     </properties>
 
+    <profiles>
+        <!-- -Pconsole: run opengacha-console instead; this module is then only built on the way -->
+        <profile>
+            <id>console</id>
+            <properties>
+                <spring-boot.run.skip>true</spring-boot.run.skip>
+            </properties>
+        </profile>
+    </profiles>
+
     <dependencies>
         <dependency>
             <groupId>org.opengacha</groupId>
@@ -153,6 +163,23 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- the executable jar is opengacha-server-<version>-exec.jar; the plain jar stays
+                         usable as a dependency (opengacha-console builds on it) -->
+                    <classifier>exec</classifier>
+                </configuration>
+            </plugin>
+            <plugin>
+                <!-- test fixtures such as TestcontainersConfiguration, for opengacha-console's local runs -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

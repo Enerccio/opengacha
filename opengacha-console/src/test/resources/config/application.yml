@@ -1,0 +1,27 @@
+# Development settings for TestOpenGachaConsoleApplication (spring-boot:test-run). Never use these users in production.
+opengacha:
+  regions:
+    - id: 1
+      code: europe
+      timezone: Europe/Berlin
+      daily-reset: "04:00"
+    - id: 2
+      code: asia
+      timezone: Asia/Tokyo
+      daily-reset: "05:00"
+    - id: 3
+      code: china
+      timezone: Asia/Shanghai
+      daily-reset: "05:00"
+  auth:
+    dev-identities: true
+  gacha:
+    disclosure-funding:
+      premium_paid: 160
+  console:
+    demo-store: true
+    # Two people, because whoever imports a version cannot approve it. Local development only.
+    users:
+      - { name: alice, password: "{noop}alice-dev" }
+      - { name: bob, password: "{noop}bob-dev" }
+      - { name: viewer, password: "{noop}viewer-dev", roles: [VIEWER] }

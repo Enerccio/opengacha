@@ -40,7 +40,16 @@ public final class ContentHash {
     private ContentHash() {}
 
     public static String of(RateTable table, @Nullable RewardRuleSet rules) {
-        return sha256(canonical(table, rules));
+        return of(table, rules, LongRunRates.EXACT);
+    }
+
+    /** As {@link #of(RateTable, RewardRuleSet)}; the long-run method counts only when it isn't the default. */
+    public static String of(RateTable table, @Nullable RewardRuleSet rules, LongRunRates longRunRates) {
+        String canonical = canonical(table, rules);
+        if (longRunRates != LongRunRates.EXACT) {
+            canonical = canonical.substring(0, canonical.length() - 1) + ",\"long_run_rates\":" + str(longRunRates.yaml()) + "}";
+        }
+        return sha256(canonical);
     }
 
     public static String of(RewardRuleSet rules) {

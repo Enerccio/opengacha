@@ -7,10 +7,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** The example configuration files in src/test/resources/examples. */
+/** The example configuration files in src/main/resources/opengacha/examples. */
 final class Examples {
 
-    static final Path DIRECTORY = Path.of("src/test/resources/examples");
+    static final Path DIRECTORY = Path.of("src/main/resources/opengacha/examples");
 
     private Examples() {}
 

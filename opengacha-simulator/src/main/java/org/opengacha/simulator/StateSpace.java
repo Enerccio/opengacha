@@ -2,6 +2,7 @@ package org.opengacha.simulator;
 
 import java.util.HashMap;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.opengacha.common.id.CounterKey;
 import org.opengacha.common.value.Ppm;
 import org.opengacha.engine.PityState;
@@ -30,6 +31,41 @@ final class StateSpace {
                 clamps.put(pity.counter(), pityClamp(base, pity));
             }
             collect(tier.distribution());
+        }
+    }
+
+    /**
+     * How many distinct values each counter can take in the chain (its clamp + 1), largest first.
+     * Their product bounds the number of states.
+     */
+    Map<CounterKey, Integer> ranges() {
+        Map<CounterKey, Integer> ranges = new java.util.LinkedHashMap<>();
+        clamps.entrySet().stream()
+                .sorted(Map.Entry.<CounterKey, Integer>comparingByValue().reversed()
+                        .thenComparing(entry -> entry.getKey().value()))
+                .forEach(entry -> ranges.put(entry.getKey(), entry.getValue() + 1));
+        return ranges;
+    }
+
+    /** The product of {@link #ranges()}: at least as many as the reachable states. Saturates at {@link Long#MAX_VALUE}. */
+    long bound() {
+        long bound = 1;
+        for (int range : ranges().values()) {
+            try {
+                bound = Math.multiplyExact(bound, range);
+            } catch (ArithmeticException e) {
+                return Long.MAX_VALUE;
+            }
+        }
+        return bound;
+    }
+
+    /** The pull number by which this tier's pity makes it certain; null if it never does. */
+    static @Nullable Integer certainBy(Ppm base, PityRule pity) {
+        try {
+            return pityClamp(base, pity) + 1;
+        } catch (IllegalStateException e) {
+            return null;
         }
     }
 

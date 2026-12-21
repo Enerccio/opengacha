@@ -2,7 +2,7 @@
 
 An open-source, self-hostable, game-agnostic **gacha and game economy backend**.
 
-> **Status: early development.** The foundation and the roll engine are in place: shared value types, database transactions with per-player locking, idempotency, migrations, region configuration, error responses, test support, CI, a pure roll engine with pity, guarantees, rate-ups, splits, targeted picks and exact odds, pull reward rules with secondary rolls, a simulator for exact long-run rates and Monte Carlo, rate table and banner configuration in YAML with validation, content hashing, a pity compatibility diff and a generated odds disclosure, and a catalog that stores it with approval, publish-and-freeze versioning, per-region schedules, a kill switch and rate bindings with disclosure history, player accounts with pluggable login providers, sessions and an audited account log, a wallet with an append-only ledger, paid/free currency lots, a configured spend order, caps, expiry and reconciliation, an inventory with versioned new/duplicate/maxed acquisition rules and a single audited grant path with per-source policies, and the gacha service: the all-or-nothing pull transaction with tickets-first payment, pity, reward rules, secondary rolls, pull history, idempotent retries and a player API for banners, odds, pulls and pity, and exchange shops with versioned offers, featured-item picks, per-player limits that reset at the region's daily reset, and availability tied to time windows or live banners. Payments and refunds come next. Nothing is production-ready yet.
+> **Status: early development.** The foundation and the roll engine are in place: shared value types, database transactions with per-player locking, idempotency, migrations, region configuration, error responses, test support, CI, a pure roll engine with pity, guarantees, rate-ups, splits, targeted picks and exact odds, pull reward rules with secondary rolls, a simulator for exact long-run rates and Monte Carlo, rate table and banner configuration in YAML with validation, content hashing, a pity compatibility diff and a generated odds disclosure, and a catalog that stores it with approval, publish-and-freeze versioning, per-region schedules, a kill switch and rate bindings with disclosure history, player accounts with pluggable login providers, sessions and an audited account log, a wallet with an append-only ledger, paid/free currency lots, a configured spend order, caps, expiry and reconciliation, an inventory with versioned new/duplicate/maxed acquisition rules and a single audited grant path with per-source policies, and the gacha service: the all-or-nothing pull transaction with tickets-first payment, pity, reward rules, secondary rolls, pull history, idempotent retries and a player API for banners, odds, pulls and pity, and exchange shops with versioned offers, featured-item picks, per-player limits that reset at the region's daily reset, and availability tied to time windows or live banners. An optional web console covers catalog import and approval, player lookup and grants, and a demo store for trying the player side. Payments and refunds come next. Nothing is production-ready yet.
 
 ## What it will be
 
@@ -63,6 +63,7 @@ A modular monolith: one deployable server built from independent Maven modules. 
 | `opengacha-audit` | Transactional outbox, analytics and audit events |
 | `opengacha-admin` | Publishing, approvals, player lookup, compensation |
 | `opengacha-server` | Spring Boot application: wiring, HTTP API, configuration |
+| `opengacha-console` | Optional web console (Vaadin) on top of the server, with a demo store |
 | `opengacha-testing` | Shared test fixtures |
 
 **Stack:** Java 25, Spring Boot 4 (only in the server module), PostgreSQL 18, jOOQ, Flyway, Valkey (Redis-compatible, for rate limiting and cache only), virtual threads, Testcontainers.
@@ -108,6 +109,8 @@ Then run the server with the `dev` profile:
 ```bash
 ./mvnw -pl opengacha-server -am spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+
+To see it working, run the optional web console instead, with development users and a demo store: see [opengacha-console/README.md](opengacha-console/README.md).
 
 Regions are configured under `opengacha.regions` (at least one is required; the `dev` profile defines one).
 

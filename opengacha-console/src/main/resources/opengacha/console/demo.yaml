@@ -1,0 +1,25 @@
+# Demo additions to the example bundle: a limited banner and a shop that are open now,
+# so the demo store has something live to pull on and buy from.
+
+banner:
+  id: demo_limited
+  base:
+    banner_type: limited_character
+    tags: [aria]
+    rate_table: { id: limited_char, version: 1 }
+    schedule: { start: "2026-01-01T00:00:00Z", end: "2099-01-01T00:00:00Z" }
+
+---
+shop:
+  id: demo_shop
+  version: 1
+  offers:
+    - id: spark_pick
+      items_from: { banner: demo_limited, rarity: 5 }   # spark: pick the featured 5-star
+      price: { currency: spark_limited, amount: 200 }
+      limit: { per_player: 1, reset: monthly }
+      available: { while_banner_live: demo_limited }
+    - id: stars_for_ticket
+      grant: { currency: ticket_limited, amount: 1 }
+      price: { currency: exchange_star, amount: 50 }
+      limit: { per_player: 10, reset: daily }

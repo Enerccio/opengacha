@@ -37,6 +37,14 @@ How it works:
 - **Rewards** apply the reward rules to every possible roll, weighted by how often it happens. Rules depend on funding (spark only for premium, say), so the analysis takes the funding of a pull as input.
 - **Secondary rolls** use their own table's chain, which only moves when they are triggered. This is exact unless a secondary table shares a pity pool with its parent; Monte Carlo covers that case.
 
+### State limit
+
+A chain costs memory in proportion to its states, and their number is the product of every counter's range, so it grows fast. `StateBound.of(table)` computes that product from the table alone, without building anything. `ExactAnalysis.of(setup, funding, target, maxStates)` checks it first (for the banner's table and every secondary table) and throws `StateLimitException` before building a chain that could exceed the limit; the message names the counters that drive the bound. The default limit is `ExactAnalysis.DEFAULT_MAX_STATES` (250,000).
+
+### Simulated analysis
+
+For a table over the limit, `SimulatedAnalysis.of(setup, funding, players, pullsPerPlayer, seed)` gives the same figures from a Monte Carlo run: tier rates with their 95 % margin of error (measured across players, since pity links one player's pulls), pulls to a featured top-tier item, and secondary rolls. The horizon is raised to at least four worst cases. The worst case is not simulated: `featuredWorstCase(table)` proves it from hard pity and the guarantee, or reports none.
+
 ## Monte Carlo
 
 ```java

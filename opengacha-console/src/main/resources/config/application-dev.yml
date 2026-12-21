@@ -1,0 +1,33 @@
+# Console additions to the server's "dev" profile (opengacha-server's application-dev.yml still applies,
+# including ~/.config/opengacha/application-local.yml for the database and Valkey).
+#
+# Region IDs and codes are permanent once in the database. The server's dev profile owns region 1 ('dev');
+# the console adds the regions the example bundle uses, so both can share one development database.
+opengacha:
+  regions:
+    - id: 1
+      code: dev
+      timezone: UTC
+    - id: 2
+      code: europe
+      timezone: Europe/Berlin
+      daily-reset: "04:00"
+    - id: 3
+      code: asia
+      timezone: Asia/Tokyo
+      daily-reset: "05:00"
+    - id: 4
+      code: china
+      timezone: Asia/Shanghai
+      daily-reset: "05:00"
+  gacha:
+    disclosure-funding:
+      premium_paid: 160
+  console:
+    demo-store: true
+    # Console users are machine-specific: put them in ~/.config/opengacha/application-local.yml, e.g.
+    #   opengacha:
+    #     console:
+    #       users:
+    #         - { name: alice, password: "{noop}..." }
+    #         - { name: bob, password: "{noop}..." }

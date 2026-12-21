@@ -43,6 +43,9 @@ public final class ExactAnalysis {
 
     private static final int MAX_PULLS_TO_GOAL = 1_000_000;
 
+    /** The default limit on the states of one chain: see {@link StateBound}. */
+    public static final long DEFAULT_MAX_STATES = 250_000;
+
     private final PityChain chain;
     private final double[] stationary;
     private final Map<Integer, Double> tierRates = new TreeMap<>(Comparator.reverseOrder());
@@ -59,8 +62,9 @@ public final class ExactAnalysis {
             int depth,
             List<Funding> funding,
             @Nullable ItemId target,
+            long maxStates,
             Map<Object, ExactAnalysis> cache) {
-        this.chain = new PityChain(table, target, PityState.EMPTY);
+        this.chain = new PityChain(table, target, PityState.EMPTY, maxStates);
         this.stationary = chain.stationary();
         Map<RollResult, Evaluation> evaluations = new HashMap<>();
         for (int state = 0; state < chain.size(); state++) {
@@ -82,7 +86,7 @@ public final class ExactAnalysis {
                 if (rules != null) {
                     Evaluation evaluation = evaluations.computeIfAbsent(result,
                             key -> RuleEvaluator.evaluate(rules, event(setup, table, depth, key, funding), setup.catalog()));
-                    apply(evaluation, weight, setup, depth, funding, cache);
+                    apply(evaluation, weight, setup, depth, funding, maxStates, cache);
                 }
             }
         }
@@ -95,12 +99,24 @@ public final class ExactAnalysis {
      * @param target the player's chosen target for a targeted table; null for none
      */
     public static ExactAnalysis of(PullSetup setup, List<Funding> funding, @Nullable ItemId target) {
+        return of(setup, funding, target, DEFAULT_MAX_STATES);
+    }
+
+    /**
+     * As {@link #of(PullSetup, List, ItemId)}, with a limit on the states of each chain (the
+     * banner's table and every secondary table).
+     *
+     * @throws StateLimitException before building a chain whose {@link StateBound} exceeds the
+     *     limit, or if a chain grows past it anyway
+     */
+    public static ExactAnalysis of(PullSetup setup, List<Funding> funding, @Nullable ItemId target, long maxStates) {
         Objects.requireNonNull(setup, "setup");
-        return new ExactAnalysis(setup, setup.table(), setup.rules(), 0, List.copyOf(funding), target, new IdentityHashMap<>());
+        return new ExactAnalysis(setup, setup.table(), setup.rules(), 0, List.copyOf(funding), target, maxStates,
+                new IdentityHashMap<>());
     }
 
     private void apply(Evaluation evaluation, double weight, PullSetup setup, int depth, List<Funding> funding,
-            Map<Object, ExactAnalysis> cache) {
+            long maxStates, Map<Object, ExactAnalysis> cache) {
         for (Grant grant : evaluation.grants()) {
             switch (grant) {
                 case Grant.CurrencyGrant currency ->
@@ -111,7 +127,7 @@ public final class ExactAnalysis {
         for (Evaluation.SecondaryRoll roll : evaluation.rolls()) {
             Action.Roll action = roll.roll();
             ExactAnalysis nested = cache.computeIfAbsent(action, key -> new ExactAnalysis(
-                    setup, action.table(), action.rules(), depth + 1, funding, null, cache));
+                    setup, action.table(), action.rules(), depth + 1, funding, null, maxStates, cache));
             secondary.computeIfAbsent(action.table().id(), id -> new SecondaryAccumulator()).add(weight, nested);
             nested.currencyPerPull.forEach((currency, amount) -> currencyPerPull.merge(currency, weight * amount, Double::sum));
             nested.itemGrantsPerPull.forEach((item, count) -> itemGrantsPerPull.merge(item, weight * count, Double::sum));

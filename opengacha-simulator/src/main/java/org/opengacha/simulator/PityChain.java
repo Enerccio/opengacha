@@ -26,7 +26,6 @@ import org.opengacha.engine.table.RateTable;
  */
 final class PityChain {
 
-    static final int MAX_STATES = 1_000_000;
     private static final double TOLERANCE = 1e-13;
     private static final int MAX_ITERATIONS = 10_000_000;
 
@@ -40,8 +39,14 @@ final class PityChain {
     private int[][] nextStates;
     private double[][] nextProbabilities;
 
-    PityChain(RateTable table, @Nullable ItemId target, PityState start) {
+    private final long maxStates;
+    private final RateTable table;
+
+    PityChain(RateTable table, @Nullable ItemId target, PityState start, long maxStates) {
         this.space = new StateSpace(table);
+        this.maxStates = maxStates;
+        this.table = table;
+        StateBound.check(table, space, maxStates);
         Deque<Integer> pending = new ArrayDeque<>();
         pending.add(add(space.canonical(start)));
         add(space.canonical(PityState.EMPTY));
@@ -73,8 +78,8 @@ final class PityChain {
         if (existing != null) {
             return existing;
         }
-        if (states.size() >= MAX_STATES) {
-            throw new IllegalStateException("The pity chain has more than " + MAX_STATES + " states");
+        if (states.size() >= maxStates) {
+            throw new StateLimitException(StateBound.of(space, table), maxStates);
         }
         states.add(state);
         edges.add(null);

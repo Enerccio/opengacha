@@ -6,6 +6,7 @@ import java.util.OptionalDouble;
 import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.ItemId;
 import org.opengacha.common.id.RateTableId;
+import org.opengacha.engine.RollResult;
 
 /**
  * Totals of a Monte Carlo run.
@@ -22,7 +23,10 @@ public record MonteCarloReport(
         Map<CurrencyId, Long> currencies,
         Map<RateTableId, Long> secondaryRolls,
         Map<ItemId, Long> secondaryItems,
-        int[] pullsToGoal) {
+        int[] pullsToGoal,
+        Map<Integer, Long> tierSquares,
+        Map<RateTableId, Map<ItemId, Long>> secondaryItemsByTable,
+        Map<ItemId, RollResult> secondaryResults) {
 
     public MonteCarloReport {
         tiers = Map.copyOf(tiers);
@@ -32,6 +36,27 @@ public record MonteCarloReport(
         secondaryRolls = Map.copyOf(secondaryRolls);
         secondaryItems = Map.copyOf(secondaryItems);
         pullsToGoal = pullsToGoal.clone();
+        tierSquares = Map.copyOf(tierSquares);
+        Map<RateTableId, Map<ItemId, Long>> byTable = new java.util.HashMap<>();
+        secondaryItemsByTable.forEach((table, counts) -> byTable.put(table, Map.copyOf(counts)));
+        secondaryItemsByTable = Map.copyOf(byTable);
+        secondaryResults = Map.copyOf(secondaryResults);
+    }
+
+    /**
+     * The margin of error of {@link #tierRate}, at 95 % confidence. Players are independent, so the
+     * spread of their own rates measures the error; pulls within one player are not independent
+     * (pity links them), so the pulls are not counted as separate samples.
+     */
+    public double tierRateMargin(int rarity) {
+        if (players < 2) {
+            return Double.NaN;
+        }
+        double perPlayer = (double) pulls / players;
+        double mean = tierRate(rarity);
+        double sumSquares = tierSquares.getOrDefault(rarity, 0L) / (perPlayer * perPlayer);
+        double variance = Math.max(0, (sumSquares - players * mean * mean) / (players - 1));
+        return 1.96 * Math.sqrt(variance / players);
     }
 
     public double tierRate(int rarity) {
@@ -86,7 +111,9 @@ public record MonteCarloReport(
                 && currencies.equals(report.currencies)
                 && secondaryRolls.equals(report.secondaryRolls)
                 && secondaryItems.equals(report.secondaryItems)
-                && Arrays.equals(pullsToGoal, report.pullsToGoal);
+                && Arrays.equals(pullsToGoal, report.pullsToGoal)
+                && tierSquares.equals(report.tierSquares)
+                && secondaryItemsByTable.equals(report.secondaryItemsByTable);
     }
 
     @Override

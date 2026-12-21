@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.config.disclosure.Disclosure;
 import org.opengacha.common.id.RegionId;
 import org.opengacha.persistence.region.Region;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -80,11 +81,32 @@ public record OpenGachaProperties(
      *     {@code premium_paid: 160}), when computing odds disclosures: reward rules that depend on
      *     funding are disclosed for this case. Empty if omitted: such rules are disclosed as not
      *     applying.
+     * @param maxExactStates the most pity states a rate table may have for its long-run rates to be
+     *     solved exactly (default 250,000); larger tables are refused at import unless they declare
+     *     {@code long_run_rates: simulated}
+     * @param simulatedPlayers players simulated for such tables (default 2,000)
+     * @param simulatedPullsPerPlayer pulls per simulated player (default 2,000; raised past the worst case)
      */
-    public record GachaProperties(@Nullable Map<String, Long> disclosureFunding) {}
+    public record GachaProperties(
+            @Nullable Map<String, Long> disclosureFunding,
+            @Nullable Long maxExactStates,
+            @Nullable Integer simulatedPlayers,
+            @Nullable Integer simulatedPullsPerPlayer) {}
 
     public Map<String, Long> disclosureFunding() {
         return gacha == null || gacha.disclosureFunding() == null ? Map.of() : gacha.disclosureFunding();
+    }
+
+    /** The state limit and simulation size for odds disclosures. */
+    public Disclosure.Options disclosureOptions() {
+        Disclosure.Options defaults = Disclosure.Options.DEFAULT;
+        if (gacha == null) {
+            return defaults;
+        }
+        return new Disclosure.Options(
+                gacha.maxExactStates() == null ? defaults.maxStates() : gacha.maxExactStates(),
+                gacha.simulatedPlayers() == null ? defaults.players() : gacha.simulatedPlayers(),
+                gacha.simulatedPullsPerPlayer() == null ? defaults.pullsPerPlayer() : gacha.simulatedPullsPerPlayer());
     }
 
     public Duration expiryInterval() {

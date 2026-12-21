@@ -1,0 +1,18 @@
+/* OpenGacha console: small additions to the Aura theme. Plain CSS values only. */
+.og-muted { color: #6b7280; font-size: 0.875rem; }
+.og-state { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+.og-state-DRAFT { background: #fef3c7; color: #92400e; }
+.og-state-APPROVED { background: #dbeafe; color: #1e40af; }
+.og-state-PUBLISHED { background: #dcfce7; color: #166534; }
+.og-state-LIVE { background: #dcfce7; color: #166534; }
+.og-state-SCHEDULED { background: #e0e7ff; color: #3730a3; }
+.og-state-ENDED, .og-state-DISABLED { background: #f3f4f6; color: #4b5563; }
+.og-state-PAUSED { background: #fee2e2; color: #991b1b; }
+.og-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; width: 100%; }
+.og-card { border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 0.75rem 1rem; min-width: 14rem; background: #fff; }
+.og-roll { border-radius: 0.5rem; padding: 0.5rem 0.75rem; min-width: 9rem; border: 2px solid #e5e7eb; background: #fff; }
+.og-rarity-5 { border-color: #f59e0b; background: #fffbeb; }
+.og-rarity-4 { border-color: #a855f7; background: #faf5ff; }
+.og-rarity-3 { border-color: #3b82f6; background: #eff6ff; }
+.og-secondary { margin-left: 1rem; font-size: 0.8rem; color: #4b5563; }
+.og-big { font-size: 1.5rem; font-weight: 700; }

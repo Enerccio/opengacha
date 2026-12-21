@@ -1,14 +1,19 @@
 package org.opengacha.config.disclosure;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntToDoubleFunction;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.common.value.Ppm;
 import org.opengacha.config.ConfiguredTable;
+import org.opengacha.config.LongRunRates;
 import org.opengacha.engine.ItemProbability;
 import org.opengacha.engine.Probabilities;
 import org.opengacha.engine.ProbabilityTable;
@@ -30,6 +35,8 @@ import org.opengacha.simulator.ExactAnalysis;
 import org.opengacha.simulator.ItemRate;
 import org.opengacha.simulator.PullsToGoal;
 import org.opengacha.simulator.SecondaryRate;
+import org.opengacha.simulator.SimulatedAnalysis;
+import org.opengacha.simulator.StateLimitException;
 
 /**
  * Everything a player is told about a banner's odds.
@@ -39,6 +46,7 @@ import org.opengacha.simulator.SecondaryRate;
  * @param featured how many pulls the top-tier featured item takes; null if the top tier has none
  * @param secondaryRolls free extra rolls the reward rules trigger, with their own odds
  * @param pullRewards the reward rules in words
+ * @param simulation how the long-run figures were simulated; null when they are exact
  */
 public record Disclosure(
         String rateTable,
@@ -48,7 +56,33 @@ public record Disclosure(
         List<ItemOdds> items,
         @Nullable FeaturedOdds featured,
         List<SecondaryOdds> secondaryRolls,
-        List<RewardLine> pullRewards) {
+        List<RewardLine> pullRewards,
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Simulation simulation) {
+
+    /**
+     * Options for building a disclosure.
+     *
+     * @param maxStates the most pity states an exact analysis may build (see {@code StateBound})
+     * @param players simulated players, for tables with {@code long_run_rates: simulated}
+     * @param pullsPerPlayer each simulated player's pulls (raised past the worst case when needed)
+     */
+    public record Options(long maxStates, int players, int pullsPerPlayer) {
+
+        public static final Options DEFAULT = new Options(ExactAnalysis.DEFAULT_MAX_STATES, 2_000, 2_000);
+
+        public Options {
+            if (maxStates < 1 || players < 2 || pullsPerPlayer < 1) {
+                throw new IllegalArgumentException("Need a state limit, at least two players and one pull each");
+            }
+        }
+    }
+
+    /**
+     * How simulated figures were produced, so anyone can reproduce them.
+     *
+     * @param seed derived from the rate table's content hash
+     */
+    public record Simulation(int players, int pullsPerPlayer, long seed) {}
 
     public record TierOdds(
             int rarity,
@@ -58,7 +92,8 @@ public record Disclosure(
             @Nullable Integer softPityStepPpm,
             @Nullable Integer hardPity,
             @Nullable Integer featuredSharePpm,
-            @Nullable Integer guaranteeAfterLosses) {}
+            @Nullable Integer guaranteeAfterLosses,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer consolidatedMarginPpm) {}
 
     public record ItemOdds(
             String item, String category, int rarity, boolean featured, List<String> sources,
@@ -89,10 +124,42 @@ public record Disclosure(
      *     depend on it
      */
     public static Disclosure of(ConfiguredTable configured, BannerContext banner, ItemCatalog catalog, List<Funding> funding) {
+        return of(configured, banner, catalog, funding, Options.DEFAULT);
+    }
+
+    /**
+     * As {@link #of(ConfiguredTable, BannerContext, ItemCatalog, List)}, with explicit options.
+     *
+     * @throws StateLimitException if the table asks for exact rates and its pity chain could exceed
+     *     {@code options.maxStates()}
+     */
+    public static Disclosure of(ConfiguredTable configured, BannerContext banner, ItemCatalog catalog, List<Funding> funding,
+            Options options) {
         RateTable table = configured.table();
         RewardRuleSet rules = configured.rules();
         ProbabilityTable base = Probabilities.base(table);
-        ExactAnalysis analysis = ExactAnalysis.of(new PullSetup(banner, table, rules, catalog), funding, null);
+        PullSetup setup = new PullSetup(banner, table, rules, catalog);
+        IntToDoubleFunction tierRate;
+        IntToDoubleFunction tierMargin;
+        Supplier<PullsToGoal> featuredPulls;
+        List<SecondaryRate> secondaryRates;
+        Simulation simulation = null;
+        int topRarity = table.tiers().getFirst().rarity();
+        if (configured.longRunRates() == LongRunRates.SIMULATED) {
+            long seed = new BigInteger(configured.hash().substring(0, 16), 16).longValue();
+            SimulatedAnalysis analysis = SimulatedAnalysis.of(setup, funding, options.players(), options.pullsPerPlayer(), seed);
+            tierRate = analysis::tierRate;
+            tierMargin = analysis::tierRateMargin;
+            featuredPulls = analysis::pullsToFeatured;
+            secondaryRates = analysis.secondaryRates();
+            simulation = new Simulation(options.players(), analysis.pullsPerPlayer(), seed);
+        } else {
+            ExactAnalysis analysis = ExactAnalysis.of(setup, funding, null, options.maxStates());
+            tierRate = analysis::tierRate;
+            tierMargin = null;
+            featuredPulls = () -> analysis.pullsTo(result -> result.rarity() == topRarity && result.featured());
+            secondaryRates = analysis.secondaryRates();
+        }
 
         int fixedTotal = 0;
         for (Tier tier : table.tiers()) {
@@ -121,10 +188,11 @@ public record Disclosure(
                 case Distribution.Targeted targeted -> targeted.inner();
                 default -> null;
             };
-            tiers.add(new TierOdds(tier.rarity(), basePpm, ppm(analysis.tierRate(tier.rarity())), softStart, softStep,
+            tiers.add(new TierOdds(tier.rarity(), basePpm, ppm(tierRate.applyAsDouble(tier.rarity())), softStart, softStep,
                     pity == null ? null : pity.hard(),
                     rateUp == null ? null : rateUp.featuredShare().value(),
-                    rateUp == null || rateUp.guarantee() == null ? null : rateUp.guarantee().afterLosses()));
+                    rateUp == null || rateUp.guarantee() == null ? null : rateUp.guarantee().afterLosses(),
+                    tierMargin == null ? null : ppm(tierMargin.applyAsDouble(tier.rarity()))));
         }
 
         List<ItemOdds> items = base.items().stream().map(Disclosure::itemOdds).toList();
@@ -132,7 +200,7 @@ public record Disclosure(
         int top = table.tiers().getFirst().rarity();
         FeaturedOdds featured = null;
         if (base.items().stream().anyMatch(item -> item.rarity() == top && item.featured())) {
-            PullsToGoal goal = analysis.pullsTo(result -> result.rarity() == top && result.featured());
+            PullsToGoal goal = featuredPulls.get();
             featured = new FeaturedOdds(BigDecimal.valueOf(goal.expected()).setScale(2, RoundingMode.HALF_UP),
                     goal.median(), goal.p90(), goal.p99(),
                     goal.worstCase().isPresent() ? goal.worstCase().getAsInt() : null);
@@ -158,7 +226,7 @@ public record Disclosure(
                     }
                 }
             }
-            for (SecondaryRate rate : analysis.secondaryRates()) {
+            for (SecondaryRate rate : secondaryRates) {
                 Action.Roll roll = rolls.get(rate.table().value());
                 if (roll == null) {
                     continue; // rolled by a nested rule set; disclosed with that table
@@ -176,7 +244,8 @@ public record Disclosure(
                         triggers.get(rate.table().value()), ppm(rate.triggerRate()), secondaryItems));
             }
         }
-        return new Disclosure(table.id().value(), table.version(), configured.hash(), tiers, items, featured, secondary, rewards);
+        return new Disclosure(table.id().value(), table.version(), configured.hash(), tiers, items, featured, secondary, rewards,
+                simulation);
     }
 
     private static ItemOdds itemOdds(ItemProbability item) {

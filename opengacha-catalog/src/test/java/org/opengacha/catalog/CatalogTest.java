@@ -81,7 +81,7 @@ class CatalogTest {
     // ---------------------------------------------------------------- helpers
 
     private static String example(String name) {
-        try (InputStream in = CatalogTest.class.getResourceAsStream("/examples/" + name)) {
+        try (InputStream in = CatalogTest.class.getResourceAsStream("/opengacha/examples/" + name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -173,6 +173,36 @@ class CatalogTest {
         assertThat(second.created()).isEmpty();
         assertThat(second.updated()).isEmpty();
         assertThat(second.unchanged()).hasSize(first.created().size());
+    }
+
+    @Test
+    void tablesOverTheStateLimitAreRefusedUnlessSimulated() {
+        CatalogImport strict = new CatalogImport(clock, 1_000);
+
+        DomainError refused = error(() -> tx(dsl -> strict.importConfig(dsl, bundle(), ALICE)));
+        assertThat(refused).isInstanceOf(DomainError.Conflict.class);
+        assertThat(refused.message()).contains("rate table limited_char v1 has up to 3600 pity states",
+                "since_5 (90)", "long_run_rates: simulated");
+        assertThat(error(() -> tableState(CHAR_V1))).as("nothing was imported").isInstanceOf(DomainError.NotFound.class);
+    }
+
+    @Test
+    void simulatedTableIsPublishedWithASimulatedDisclosure() {
+        importBundle(bundle("limited_char.yaml",
+                text -> text.replace("  pity_pool: limited_char\n", "  pity_pool: limited_char\n  long_run_rates: simulated\n")));
+        publishTable(CHAR_V1);
+        run(dsl -> banners.approve(dsl, ARIA, BOB));
+        run(dsl -> banners.publish(dsl, ARIA, BOB));
+
+        DisclosureRecord disclosure = tx(dsl -> banners.disclosure(dsl, ARIA, asia, Instant.parse("2027-01-20T00:00:00Z")))
+                .orElseThrow();
+        assertThat(disclosure.markdown()).contains("**simulated**", " ± ", "Never more than 180 pulls");
+        assertThat(disclosure.json()).contains("\"simulation\"");
+        DisclosureRecord europe = tx(dsl -> banners.disclosure(dsl, ARIA, this.europe, Instant.parse("2027-01-20T00:00:00Z")))
+                .orElseThrow();
+        if (europe.rateTable().equals(disclosure.rateTable())) {
+            assertThat(europe.json()).as("computed once for the version, the same in every region").isEqualTo(disclosure.json());
+        }
     }
 
     @Test

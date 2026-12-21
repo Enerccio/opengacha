@@ -20,8 +20,8 @@ import org.springframework.context.annotation.Configuration;
 class GachaConfiguration {
 
     @Bean
-    CatalogImport catalogImport(Clock clock) {
-        return new CatalogImport(clock);
+    CatalogImport catalogImport(Clock clock, OpenGachaProperties properties) {
+        return new CatalogImport(clock, properties.disclosureOptions().maxStates());
     }
 
     @Bean
@@ -34,7 +34,7 @@ class GachaConfiguration {
         List<Funding> funding = new TreeMap<>(properties.disclosureFunding()).entrySet().stream()
                 .map(entry -> Funding.of(entry.getKey(), entry.getValue()))
                 .toList();
-        return new Banners(clock, versions, funding);
+        return new Banners(clock, versions, funding, properties.disclosureOptions());
     }
 
     /** Rolls and IDs both come from the server's SecureRandom-backed source. */

@@ -13,7 +13,7 @@ String json = DisclosureRenderer.json(odds);                    // GET /banners/
 String md = DisclosureRenderer.markdown(odds);
 ```
 
-Complete examples are in [src/test/resources/examples](src/test/resources/examples). They describe
+Complete examples are in [src/main/resources/opengacha/examples](src/main/resources/opengacha/examples). They describe
 exactly the reference tables the engine tests build in code, and a test checks that they do.
 
 ## Files
@@ -43,6 +43,7 @@ rate_table:
   version: 1
   pity_pool: limited_char
   weight_scale: 1_000_000              # optional; only ppm is supported
+  long_run_rates: exact                # optional: exact (default) or simulated, for tables too large to solve
   tiers:                               # any order; sorted by rarity, highest first
     - rarity: 5
       base: 6_000                      # or `remainder` (the lowest tier only)
@@ -167,6 +168,9 @@ guarantees and a lower featured share are unfavourable and need confirmation at 
 `Disclosure.of` builds the odds a player is told from the same table the engine rolls: base and
 long-run rate per tier, pity, featured share, exact per-item chances, pulls to the featured item
 (mean, median, p90, p99, worst case), extra rolls with their trigger and per-pull chance, and the
-reward rules in words. The JSON and Markdown renderings are pinned by golden files in
+reward rules in words. Long-run figures are exact unless the table says `long_run_rates: simulated`;
+then they come from a Monte Carlo run seeded from the content hash, and the disclosure says so, with
+the run's size, its seed and each rate's margin of error. An exact table whose pity chain could exceed
+the state limit (`Disclosure.Options`) is refused with `StateLimitException`. The JSON and Markdown renderings are pinned by golden files in
 `src/test/resources/golden`; after an intended change, rerun the tests with `-Dgolden.update=true`
 and review the diff.

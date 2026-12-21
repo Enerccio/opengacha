@@ -46,6 +46,7 @@
 
         <!-- Assembly -->
         <module>opengacha-server</module>
+        <module>opengacha-console</module>
     </modules>
 
     <properties>
@@ -57,6 +58,7 @@
         <!-- Spring Boot manages all third-party library versions (Jackson, JUnit, Testcontainers,
              Flyway, jOOQ, PostgreSQL, HikariCP, Logback, …). Override a Boot property here only on purpose. -->
         <spring-boot.version>4.2.1</spring-boot.version>
+        <vaadin.version>25.4.0</vaadin.version>
 
         <!-- Docker socket path as seen by the Docker daemon, mounted into Testcontainers' Ryuk cleanup
              container. Correct for Docker Desktop, Colima and standard Linux Docker. For rootless Docker
@@ -104,12 +106,20 @@
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-pricing</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-audit</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-admin</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>org.opengacha</groupId><artifactId>opengacha-server</artifactId><version>${project.version}</version></dependency>
 
             <!-- Third-party versions -->
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
                 <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.vaadin</groupId>
+                <artifactId>vaadin-bom</artifactId>
+                <version>${vaadin.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

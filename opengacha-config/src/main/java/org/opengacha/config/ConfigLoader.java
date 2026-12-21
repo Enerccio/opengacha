@@ -1147,6 +1147,10 @@ public final class ConfigLoader {
             }
         }
 
+        String longRunText = values.choice(fields.optional("long_run_rates"), fields.path("long_run_rates"),
+                List.of("exact", "simulated"));
+        LongRunRates longRunRates = "simulated".equals(longRunText) ? LongRunRates.SIMULATED : LongRunRates.EXACT;
+
         Fields distributions = Fields.of(fields.required("distribution"), fields.path("distribution"), problems);
         List<YamlNode> tierNodes = values.list(fields.required("tiers"), fields.path("tiers"));
         List<Tier> tiers = new ArrayList<>();
@@ -1197,7 +1201,7 @@ public final class ConfigLoader {
                     path + ".distribution." + tier.rarity(),
                     itemList(list) + " rarity " + rarity + ", but " + (list.size() == 1 ? "is" : "are") + " in tier " + tier.rarity()));
         }
-        return new ConfiguredTable(table, rules, ContentHash.of(table, rules), fields.location());
+        return new ConfiguredTable(table, rules, longRunRates, ContentHash.of(table, rules, longRunRates), fields.location());
     }
 
     private @Nullable Tier tier(YamlNode node, String path, @Nullable Fields distributions) {

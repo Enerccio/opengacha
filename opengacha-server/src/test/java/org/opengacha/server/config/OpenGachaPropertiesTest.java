@@ -62,7 +62,7 @@ class OpenGachaPropertiesTest {
         OpenGachaProperties set = new OpenGachaProperties(null,
                 new OpenGachaProperties.AuthProperties(java.time.Duration.ofHours(2), true),
                 new OpenGachaProperties.WalletProperties(java.time.Duration.ofDays(1), java.time.Duration.ZERO),
-                new OpenGachaProperties.GachaProperties(java.util.Map.of("premium_paid", 160L)));
+                new OpenGachaProperties.GachaProperties(java.util.Map.of("premium_paid", 160L), 5_000L, null, 300));
         assertThat(set.sessionTtl()).isEqualTo(java.time.Duration.ofHours(2));
         assertThat(set.devIdentities()).isTrue();
         assertThat(set.expiringSoon()).isEqualTo(java.time.Duration.ofDays(1));
@@ -71,5 +71,7 @@ class OpenGachaPropertiesTest {
         assertThat(none.disclosureFunding()).isEmpty();
         assertThat(none.expiringSoon()).isEqualTo(java.time.Duration.ofDays(7));
         assertThat(none.expiryInterval()).isEqualTo(java.time.Duration.ofMinutes(5));
+        assertThat(none.disclosureOptions()).isEqualTo(org.opengacha.config.disclosure.Disclosure.Options.DEFAULT);
+        assertThat(set.disclosureOptions()).isEqualTo(new org.opengacha.config.disclosure.Disclosure.Options(5_000, 2_000, 300));
     }
 }

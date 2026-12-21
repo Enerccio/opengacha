@@ -105,7 +105,7 @@ class ShopsTest {
     private ImportReport importBundle(UnaryOperator<String> changeShop) {
         List<ConfigSource> sources = new ArrayList<>();
         for (String name : EXAMPLES) {
-            try (InputStream in = ShopsTest.class.getResourceAsStream("/examples/" + name)) {
+            try (InputStream in = ShopsTest.class.getResourceAsStream("/opengacha/examples/" + name)) {
                 String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 sources.add(new ConfigSource(name, name.equals("shop.yaml") ? changeShop.apply(text) : text));
             } catch (IOException e) {
