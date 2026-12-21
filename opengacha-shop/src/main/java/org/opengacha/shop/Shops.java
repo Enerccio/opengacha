@@ -34,6 +34,7 @@ import org.opengacha.config.ShopDef;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.ItemAcquired;
 import org.opengacha.persistence.PlayerTransaction;
+import org.opengacha.wallet.DebtBlock;
 import org.opengacha.wallet.Grant;
 import org.opengacha.wallet.GrantResult;
 import org.opengacha.wallet.SourceType;
@@ -115,6 +116,7 @@ public final class Shops {
         if (quantity < 1 || quantity > MAX_QUANTITY) {
             throw new DomainException(new DomainError.Validation("quantity", "must be between 1 and " + MAX_QUANTITY));
         }
+        wallet.requireNoDebt(tx, DebtBlock.EXCHANGE_SHOP);
         ShopDef shop = shop(dsl, shopId);
         ShopDef.Offer offer = shop.offers().stream().filter(o -> o.id().equals(offerId)).findFirst()
                 .orElseThrow(() -> new DomainException(new DomainError.NotFound("offer", shopId + "/" + offerId)));

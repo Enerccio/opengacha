@@ -47,6 +47,40 @@ public sealed interface DomainError {
         }
     }
 
+    /** A debt left by a refund blocks this until it is covered. */
+    record InDebt(CurrencyId currency, Amount owed) implements DomainError {
+        @Override
+        public String code() {
+            return "in_debt";
+        }
+
+        @Override
+        public String message() {
+            return "Blocked until a debt of " + owed + " " + currency + " from a refund is covered";
+        }
+    }
+
+    /** The account is disabled; only an admin can enable it again. */
+    record AccountDisabled() implements DomainError {
+        @Override
+        public String code() {
+            return "account_disabled";
+        }
+
+        @Override
+        public String message() {
+            return "This account is disabled; contact support";
+        }
+    }
+
+    /** A service this depends on, such as a platform store, cannot be reached now. Retry later. */
+    record Unavailable(String message) implements DomainError {
+        @Override
+        public String code() {
+            return "unavailable";
+        }
+    }
+
     /** The request itself is invalid. */
     record Validation(String field, String message) implements DomainError {
         @Override

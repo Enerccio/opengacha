@@ -262,7 +262,7 @@ public class Ledger extends TableImpl<LedgerRecord> {
             Internal.createCheck(this, DSL.name("ledger_balance_not_negative"), "((balance_after >= 0))", true),
             Internal.createCheck(this, DSL.name("ledger_overflow"), "((((overflow_amount IS NULL) = (overflow_action IS NULL)) AND ((overflow_amount IS NULL) OR (overflow_amount > 0))))", true),
             Internal.createCheck(this, DSL.name("ledger_player_in_region"), "(((player_id >> 48) = region_id))", true),
-            Internal.createCheck(this, DSL.name("ledger_reason"), "((reason = ANY (ARRAY['GRANT'::text, 'SPEND'::text, 'EXPIRY'::text, 'SCOPE_END'::text, 'CONVERSION'::text])))", true)
+            Internal.createCheck(this, DSL.name("ledger_reason"), "((reason = ANY (ARRAY['GRANT'::text, 'SPEND'::text, 'EXPIRY'::text, 'SCOPE_END'::text, 'CONVERSION'::text, 'REFUND'::text])))", true)
         );
     }
 

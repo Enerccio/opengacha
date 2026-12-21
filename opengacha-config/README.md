@@ -31,6 +31,7 @@ these sections. Definitions can refer to each other across files and documents.
 | `reward_rules` | one reward rule set (below) |
 | `banner_types` | `id: { pity_pool, tags?: [..] }`; the tags must be a subset of the pool's |
 | `banner` | one banner (below) |
+| `store_products` | the products sold for real money and what they grant (see opengacha-payments) |
 
 IDs are lower-case slugs. Numbers may use `_` (`1_000_000`). Rates and shares are in parts per
 million.

@@ -1,0 +1,16 @@
+# design.md §12: what a real-money purchase grants. Grants are written as funding sources:
+# <currency>_paid (exactly one per product), <currency>_free for a premium bonus, or a plain
+# currency ID for a bonus in another currency. A change needs a new version.
+
+store_products:
+  version: 1
+  products:
+    gems_60:
+      store_ids: { apple: com.example.game.gems60, google: gems_60, web: gems_60 }
+      grants: { premium_paid: 60 }
+    gems_330:
+      store_ids: { apple: com.example.game.gems330, google: gems_330, web: gems_330 }
+      grants: { premium_paid: 300, premium_free: 30 }
+    starter_pack:
+      store_ids: { apple: com.example.game.starter, google: starter_pack }
+      grants: { premium_paid: 300, ticket_limited: 5 }

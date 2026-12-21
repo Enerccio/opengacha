@@ -43,6 +43,12 @@ public class DomainExceptionHandler {
                 problem.setProperty("required", funds.required().value());
                 problem.setProperty("available", funds.available().value());
             }
+            case DomainError.InDebt debt -> {
+                problem.setProperty("currency", debt.currency().value());
+                problem.setProperty("owed", debt.owed().value());
+            }
+            case DomainError.AccountDisabled disabled -> {}
+            case DomainError.Unavailable unavailable -> {}
             case DomainError.NotFound notFound -> problem.setProperty("entity", notFound.entity());
             case DomainError.Conflict conflict -> {}
             case DomainError.Forbidden forbidden -> {}
@@ -60,6 +66,9 @@ public class DomainExceptionHandler {
             case DomainError.NotFound e -> HttpStatus.NOT_FOUND;
             case DomainError.Conflict e -> HttpStatus.CONFLICT;
             case DomainError.InsufficientFunds e -> UNPROCESSABLE;
+            case DomainError.InDebt e -> HttpStatus.FORBIDDEN;
+            case DomainError.AccountDisabled e -> HttpStatus.FORBIDDEN;
+            case DomainError.Unavailable e -> HttpStatus.SERVICE_UNAVAILABLE;
             case DomainError.Validation e -> HttpStatus.BAD_REQUEST;
             case DomainError.Forbidden e -> HttpStatus.FORBIDDEN;
             case DomainError.Unauthenticated e -> HttpStatus.UNAUTHORIZED;
@@ -71,6 +80,9 @@ public class DomainExceptionHandler {
             case DomainError.NotFound e -> "Not found";
             case DomainError.Conflict e -> "Conflict";
             case DomainError.InsufficientFunds e -> "Insufficient funds";
+            case DomainError.InDebt e -> "In debt";
+            case DomainError.AccountDisabled e -> "Account disabled";
+            case DomainError.Unavailable e -> "Temporarily unavailable";
             case DomainError.Validation e -> "Invalid request";
             case DomainError.Forbidden e -> "Forbidden";
             case DomainError.Unauthenticated e -> "Unauthenticated";

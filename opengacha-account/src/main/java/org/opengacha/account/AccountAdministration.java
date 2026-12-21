@@ -67,6 +67,49 @@ public final class AccountAdministration {
         }
     }
 
+    /**
+     * Disables the account: it can no longer log in or play. Nothing it owns changes.
+     *
+     * @return false if it already was
+     */
+    public boolean disable(PlayerTransaction tx, Actor actor, String reason) {
+        if (current(tx).disabled()) {
+            return false;
+        }
+        write(tx, clock, "disabled", "false", "true", reason, actor, update -> update.set(PLAYER.DISABLED_AT, now()));
+        return true;
+    }
+
+    /** Enables a disabled account again. */
+    public boolean enable(PlayerTransaction tx, Actor actor, String reason) {
+        if (!current(tx).disabled()) {
+            return false;
+        }
+        write(tx, clock, "disabled", "true", "false", reason, actor, update -> update.setNull(PLAYER.DISABLED_AT));
+        return true;
+    }
+
+    /** Marks the account for an admin to review. The player notices nothing. */
+    public boolean flag(PlayerTransaction tx, Actor actor, String reason) {
+        boolean flagged = current(tx).flaggedAt() != null;
+        write(tx, clock, "flagged", String.valueOf(flagged), "true", reason, actor,
+                update -> flagged ? update : update.set(PLAYER.FLAGGED_AT, now()));
+        return !flagged;
+    }
+
+    /** Clears the review mark. */
+    public boolean clearFlag(PlayerTransaction tx, Actor actor, String reason) {
+        if (current(tx).flaggedAt() == null) {
+            return false;
+        }
+        write(tx, clock, "flagged", "true", "false", reason, actor, update -> update.setNull(PLAYER.FLAGGED_AT));
+        return true;
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    }
+
     /** The account's audit log, oldest first. */
     public List<AccountChange> history(DSLContext dsl, PlayerId player) {
         return dsl.selectFrom(ACCOUNT_CHANGE)

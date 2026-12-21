@@ -10,6 +10,8 @@ import org.opengacha.common.id.RegionId;
  *
  * @param jurisdiction ISO 3166-1 alpha-2 country of the player's legal home, if known
  * @param storeCountry ISO 3166-1 alpha-2 country of the storefront they buy in, if known
+ * @param disabledAt set while the account cannot log in or play
+ * @param flaggedAt set while the account waits for an admin's review; never shown to the player
  */
 public record Account(
         PlayerId id,
@@ -20,4 +22,11 @@ public record Account(
         @Nullable String storeCountry,
         AgeStatus ageStatus,
         boolean guardianConsent,
-        Instant createdAt) {}
+        Instant createdAt,
+        @Nullable Instant disabledAt,
+        @Nullable Instant flaggedAt) {
+
+    public boolean disabled() {
+        return disabledAt != null;
+    }
+}

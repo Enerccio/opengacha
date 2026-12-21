@@ -94,3 +94,32 @@ logging:
 #                                # unless they set long_run_rates: simulated; optional
 #     simulated-players: 2000    # size of the simulation for such tables; optional
 #     simulated-pulls-per-player: 2000
+#   payments:                    # a store is enabled by configuring it; none is by default
+#     apple:
+#       bundle-id: com.example.game
+#       root-certificate: /etc/opengacha/AppleRootCA-G3.cer
+#       allow-sandbox: false
+#     google:
+#       package-name: com.example.game
+#       service-account-file: /etc/opengacha/play-service-account.json
+#       push-audience: https://game.example.com/payments/google/notifications
+#       push-email: pubsub-push@project.iam.gserviceaccount.com
+#       allow-test: false
+#     web:
+#       secret: ${OPENGACHA_WEB_SHOP_SECRET}   # signs the web shop's messages; 32 characters or more
+#     fake-stores: false         # accepts made-up receipts: development only
+#     process-interval: 1m       # how often this server processes refunds; 0 to not run it here
+#     refund-policy:             # what a refund does once the currency was spent; all optional
+#       mode: negative_balance          # negative_balance | flag_only
+#       block-while-negative: [pull]    # pull | spend_premium | exchange_shop
+#       debt-covered-by: [paid, free]   # which incoming currency pays the debt; paid always does
+#       grace-period: 30d               # no deadline if omitted
+#       grace-warning: 3d
+#       on-grace-expired: disable_account   # disable_account | flag
+#       incident-window: 72h            # refunds this close together count as one incident
+#       repeat:
+#         threshold: 2                  # 0 for never
+#         window: 365d                  # the account's lifetime if omitted
+#         counts: [chargeback, refund]
+#         action: flag
+#       during-debt: flag

@@ -168,6 +168,38 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
         return (OffsetDateTime) get(9);
     }
 
+    /**
+     * Setter for <code>player.disabled_at</code>. Set while the account is
+     * disabled: it cannot log in or play. account_change has who, when and why.
+     */
+    public void setDisabledAt(OffsetDateTime value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>player.disabled_at</code>. Set while the account is
+     * disabled: it cannot log in or play. account_change has who, when and why.
+     */
+    public OffsetDateTime getDisabledAt() {
+        return (OffsetDateTime) get(10);
+    }
+
+    /**
+     * Setter for <code>player.flagged_at</code>. Set while the account waits
+     * for an admin to review it. No effect on the player.
+     */
+    public void setFlaggedAt(OffsetDateTime value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>player.flagged_at</code>. Set while the account waits
+     * for an admin to review it. No effect on the player.
+     */
+    public OffsetDateTime getFlaggedAt() {
+        return (OffsetDateTime) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -191,7 +223,7 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
     /**
      * Create a detached, initialised PlayerRecord
      */
-    public PlayerRecord(Long playerId, Short regionId, String accountClass, OffsetDateTime createdAt, String displayName, String jurisdiction, String storeCountry, String ageStatus, Boolean guardianConsent, OffsetDateTime updatedAt) {
+    public PlayerRecord(Long playerId, Short regionId, String accountClass, OffsetDateTime createdAt, String displayName, String jurisdiction, String storeCountry, String ageStatus, Boolean guardianConsent, OffsetDateTime updatedAt, OffsetDateTime disabledAt, OffsetDateTime flaggedAt) {
         super(Player.PLAYER);
 
         setPlayerId(playerId);
@@ -204,6 +236,8 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
         setAgeStatus(ageStatus);
         setGuardianConsent(guardianConsent);
         setUpdatedAt(updatedAt);
+        setDisabledAt(disabledAt);
+        setFlaggedAt(flaggedAt);
         resetTouchedOnNotNull();
     }
 }

@@ -39,6 +39,7 @@ import org.opengacha.gacha.Gacha;
 import org.opengacha.gacha.PullSummary;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.OwnedItem;
+import org.opengacha.payments.Payments;
 import org.opengacha.persistence.TransactionRunner;
 import org.opengacha.persistence.region.RegionStore;
 import org.opengacha.rewards.GrantLine;
@@ -65,6 +66,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private final Inventory inventory;
     private final Gacha gacha;
     private final Shops shops;
+    private final Payments payments;
     private final Grants grants;
     private final CatalogOverview catalog;
     private final AuthenticationContext authentication;
@@ -72,7 +74,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private PlayerId player;
 
     public PlayerView(TransactionRunner transactions, Accounts accounts, AccountAdministration administration, Wallet wallet,
-            Inventory inventory, Gacha gacha, Shops shops, Grants grants, CatalogOverview catalog,
+            Inventory inventory, Gacha gacha, Shops shops, Payments payments, Grants grants, CatalogOverview catalog,
             AuthenticationContext authentication, RegionStore regions) {
         this.regions = regions;
         this.transactions = transactions;
@@ -82,6 +84,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         this.inventory = inventory;
         this.gacha = gacha;
         this.shops = shops;
+        this.payments = payments;
         this.grants = grants;
         this.catalog = catalog;
         this.authentication = authentication;
@@ -108,7 +111,9 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         var a = account.get();
         add(new H2(Format.orEmpty(a.displayName()).isEmpty() ? "Player " + player.value() : a.displayName() + " (" + player.value() + ")"),
                 new Paragraph("Region " + regionCode(a.region()) + " · class " + a.accountClass() + " · age " + a.ageStatus()
-                        + (a.jurisdiction() == null ? "" : " · " + a.jurisdiction()) + " · created " + Format.at(a.createdAt())));
+                        + (a.jurisdiction() == null ? "" : " · " + a.jurisdiction()) + " · created " + Format.at(a.createdAt())
+                        + (a.disabled() ? " · DISABLED since " + Format.at(a.disabledAt()) : "")
+                        + (a.flaggedAt() == null ? "" : " · flagged for review " + Format.at(a.flaggedAt()))));
 
         TabSheet tabs = new TabSheet();
         tabs.setWidthFull();
@@ -117,11 +122,13 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         tabs.add("Items", items());
         tabs.add("Pulls", pulls());
         tabs.add("Purchases", purchases());
+        tabs.add("Store purchases", storePurchases());
         tabs.add("Pity", pity());
         tabs.add("Account log", accountLog());
         if (authentication.hasRole(Roles.ADMIN)) {
             tabs.add("Grant", grantForm());
             tabs.add("Account class", classForm(a.accountClass()));
+            tabs.add("Account status", statusForm(a.disabled(), a.flaggedAt() != null));
         }
         add(tabs);
     }
@@ -133,6 +140,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         grid.addColumn(b -> b.amount().value()).setHeader("Balance");
         grid.addColumn(b -> b.paid().value()).setHeader("Paid");
         grid.addColumn(b -> b.free().value()).setHeader("Free");
+        grid.addColumn(b -> b.debt().value() == 0 ? "" : "-" + b.debt().value()).setHeader("Debt");
         grid.addColumn(b -> b.expiringSoon().value()).setHeader("Expiring in 7 days");
         grid.addColumn(b -> Format.at(b.nextExpiry())).setHeader("Next expiry");
         grid.setItems(rows);
@@ -191,6 +199,20 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         grid.addColumn(PurchaseSummary::offerId).setHeader("Offer").setAutoWidth(true);
         grid.addColumn(p -> p.amount() + " " + (p.item() != null ? p.item() : p.currency())).setHeader("Got").setAutoWidth(true);
         grid.addColumn(p -> p.priceAmount() + " " + p.priceCurrency()).setHeader("Paid").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("28rem");
+        return grid;
+    }
+
+    private Component storePurchases() {
+        List<org.opengacha.payments.PurchaseSummary> rows = transactions.inTransaction(dsl -> payments.history(dsl, player, HISTORY));
+        Grid<org.opengacha.payments.PurchaseSummary> grid = new Grid<>(org.opengacha.payments.PurchaseSummary.class, false);
+        grid.addColumn(p -> Format.at(p.creditedAt())).setHeader("At").setAutoWidth(true);
+        grid.addColumn(p -> p.platform().name() + (p.sandbox() ? " (test)" : "")).setHeader("Store").setAutoWidth(true);
+        grid.addColumn(p -> p.productId() + (p.quantity() == 1 ? "" : " ×" + p.quantity())).setHeader("Product").setAutoWidth(true);
+        grid.addColumn(p -> p.price() == null ? "" : p.price().toString()).setHeader("Price").setAutoWidth(true);
+        grid.addColumn(p -> p.storeTransactionId()).setHeader("Transaction").setAutoWidth(true);
+        grid.addColumn(p -> Format.at(p.refundedAt())).setHeader("Refunded").setAutoWidth(true);
         grid.setItems(rows);
         grid.setHeight("28rem");
         return grid;
@@ -274,6 +296,24 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
             }
         });
         return new VerticalLayout(new HorizontalLayout(accountClass, reason), change);
+    }
+
+    private Component statusForm(boolean disabled, boolean flagged) {
+        TextField reason = new TextField("Reason");
+        Button toggle = new Button(disabled ? "Enable account" : "Disable account", click -> change(tx -> disabled
+                ? administration.enable(tx, Actions.actor(authentication), reason.getValue())
+                : administration.disable(tx, Actions.actor(authentication), reason.getValue())));
+        Button flag = new Button(flagged ? "Clear review flag" : "Flag for review", click -> change(tx -> flagged
+                ? administration.clearFlag(tx, Actions.actor(authentication), reason.getValue())
+                : administration.flag(tx, Actions.actor(authentication), reason.getValue())));
+        return new VerticalLayout(new Paragraph("A disabled account cannot log in or play. A flag only marks the account "
+                + "for review; the player does not see it."), reason, new HorizontalLayout(toggle, flag));
+    }
+
+    private void change(org.opengacha.persistence.PlayerWork<Boolean> work) {
+        if (Actions.run(() -> transactions.inPlayerTransaction(player, work), "Changed")) {
+            render();
+        }
     }
 
     private String regionCode(org.opengacha.common.id.RegionId region) {

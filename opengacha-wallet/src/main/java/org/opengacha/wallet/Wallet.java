@@ -4,6 +4,7 @@ import static org.opengacha.persistence.jooq.Tables.BALANCE;
 import static org.opengacha.persistence.jooq.Tables.CURRENCY;
 import static org.opengacha.persistence.jooq.Tables.CURRENCY_LOT;
 import static org.opengacha.persistence.jooq.Tables.CURRENCY_SCOPE_END;
+import static org.opengacha.persistence.jooq.Tables.DEBT;
 import static org.opengacha.persistence.jooq.Tables.LEDGER;
 import static org.opengacha.persistence.jooq.Tables.LOT_CONSUMPTION;
 import static org.opengacha.persistence.jooq.Tables.PLAYER;
@@ -37,6 +38,7 @@ import org.opengacha.common.value.Money;
 import org.opengacha.persistence.PlayerTransaction;
 import org.opengacha.persistence.jooq.tables.records.CurrencyLotRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
+import org.opengacha.persistence.jooq.tables.records.DebtRecord;
 import org.opengacha.persistence.jooq.tables.records.LedgerRecord;
 
 /**
@@ -82,7 +84,7 @@ public final class Wallet {
                     .where(LEDGER.TXN_ID.eq(earlier.getTxnId()))
                     .orderBy(LEDGER.ENTRY_ID)
                     .fetch(Wallet::entry);
-            return new GrantResult(new TxnId(earlier.getTxnId()), entries, true);
+            return new GrantResult(new TxnId(earlier.getTxnId()), entries, Amount.ZERO, true);
         }
         CurrencyRules rules = rules(dsl, grant.currency());
         if (rules.deprecated()) {
@@ -98,7 +100,11 @@ public final class Wallet {
         TxnId txn = TxnId.next(clock, random);
         List<LedgerEntry> entries = new ArrayList<>();
         credit(dsl, player, txn, clock.instant(), rules, grant, LedgerReason.GRANT, entries);
-        return new GrantResult(txn, entries, false);
+        long debtPaid = payDebt(dsl, player, rules, grant.sourceRef(), clock.instant());
+        for (LedgerEntry conversion : entries.subList(1, entries.size())) {
+            payDebt(dsl, player, rules(dsl, conversion.currency()), grant.sourceRef(), clock.instant());
+        }
+        return new GrantResult(txn, entries, new Amount(debtPaid), false);
     }
 
     private void credit(DSLContext dsl, PlayerId player, TxnId txn, Instant now, CurrencyRules rules, Grant grant,
@@ -170,6 +176,9 @@ public final class Wallet {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
         CurrencyRules rules = rules(dsl, spend.currency());
+        if (rules.premium()) {
+            requireNoDebt(tx, DebtBlock.SPEND_PREMIUM);
+        }
         Instant now = clock.instant();
         List<CurrencyLotRecord> lots = dsl.selectFrom(CURRENCY_LOT)
                 .where(CURRENCY_LOT.PLAYER_ID.eq(player.value()),
@@ -247,6 +256,160 @@ public final class Wallet {
         return shares;
     }
 
+    // ---------------------------------------------------------------- refunds and debt
+
+    /**
+     * Takes back what a refunded purchase granted: removes what is left of its lots, and reports
+     * what was already spent. It makes no debt; {@link #addDebt} does. Call it once per purchase.
+     *
+     * @param grants the source references of the purchase's grants
+     * @param refund what the removal's ledger entries refer to
+     */
+    public RefundResult refund(PlayerTransaction tx, List<SourceRef> grants, SourceRef refund) {
+        DSLContext dsl = tx.dsl();
+        PlayerId player = tx.playerId();
+        Instant now = clock.instant();
+        Map<String, List<CurrencyLotRecord>> byCurrency = new TreeMap<>();
+        dsl.selectFrom(CURRENCY_LOT)
+                .where(CURRENCY_LOT.PLAYER_ID.eq(player.value()),
+                        CURRENCY_LOT.SOURCE_TYPE.in(SourceType.IAP.name(), SourceType.OVERFLOW_CONVERSION.name()),
+                        CURRENCY_LOT.SOURCE_REF.in(grants.stream().map(SourceRef::value).toList()))
+                .orderBy(CURRENCY_LOT.LOT_ID)
+                .fetch()
+                .forEach(lot -> byCurrency.computeIfAbsent(lot.getCurrencyId(), key -> new ArrayList<>()).add(lot));
+        TxnId txn = TxnId.next(clock, random);
+        List<RefundResult.Line> lines = new ArrayList<>();
+        boolean coveredDebt = false;
+        for (Map.Entry<String, List<CurrencyLotRecord>> entry : byCurrency.entrySet()) {
+            CurrencyId currency = new CurrencyId(entry.getKey());
+            long spent = 0;
+            for (var use : dsl.select(LEDGER.SOURCE_TYPE, LEDGER.REASON, LOT_CONSUMPTION.AMOUNT)
+                    .from(LOT_CONSUMPTION)
+                    .join(LEDGER).on(LEDGER.TXN_ID.eq(LOT_CONSUMPTION.TXN_ID), LEDGER.CURRENCY_ID.eq(currency.value()), LEDGER.DELTA.lt(0L))
+                    .where(LOT_CONSUMPTION.LOT_ID.in(entry.getValue().stream().map(CurrencyLotRecord::getLotId).toList()))
+                    .fetch()) {
+                if (use.value2().equals(LedgerReason.SPEND.name())) {
+                    spent += use.value3();
+                    coveredDebt |= use.value1().equals(SourceType.DEBT.name());
+                }
+            }
+            long removed = drain(dsl, txn, entry.getValue().stream().filter(lot -> lot.getRemaining() > 0).toList());
+            if (removed > 0) {
+                long after = balance(dsl, player, currency) - removed;
+                setBalance(dsl, player, currency, after, now);
+                ledger(dsl, txn, player, currency, -removed, after, LedgerReason.REFUND, SourceType.REFUND_REVERSAL, refund,
+                        null, null, now);
+            }
+            lines.add(new RefundResult.Line(currency, removed, spent));
+        }
+        return new RefundResult(lines, coveredDebt);
+    }
+
+    /**
+     * Puts the player in debt, then pays it down at once from currency they still hold, as the
+     * terms allow. The terms replace those of an open debt in the same currency.
+     *
+     * @return what is still owed in the currency; no debt is made in one that can no longer be
+     *     earned or bought, since it could never be covered
+     */
+    public Amount addDebt(PlayerTransaction tx, CurrencyId currency, long amount, DebtTerms terms, SourceRef refund) {
+        DSLContext dsl = tx.dsl();
+        PlayerId player = tx.playerId();
+        CurrencyRules rules = rules(dsl, currency);
+        if (rules.deprecated() || (!rules.global() && scopeEnded(dsl, currency, player.region()))) {
+            return Amount.ZERO;
+        }
+        Instant now = clock.instant();
+        long before = owed(dsl, player, currency);
+        long owed = Math.addExact(before, new Amount(amount).value());
+        String[] coveredBy = terms.coveredBy().stream().map(Enum::name).sorted().toArray(String[]::new);
+        String[] blocks = terms.blocks().stream().map(Enum::name).sorted().toArray(String[]::new);
+        dsl.insertInto(DEBT)
+                .set(DEBT.PLAYER_ID, player.value())
+                .set(DEBT.REGION_ID, (short) player.region().value())
+                .set(DEBT.CURRENCY_ID, currency.value())
+                .set(DEBT.OWED, owed)
+                .set(DEBT.COVERED_BY, coveredBy)
+                .set(DEBT.BLOCKS, blocks)
+                .set(DEBT.SINCE, at(now))
+                .set(DEBT.UPDATED_AT, at(now))
+                .onConflict(DEBT.PLAYER_ID, DEBT.CURRENCY_ID)
+                .doUpdate()
+                .set(DEBT.OWED, owed)
+                .set(DEBT.COVERED_BY, coveredBy)
+                .set(DEBT.BLOCKS, blocks)
+                .set(DEBT.SINCE, org.jooq.impl.DSL.when(DEBT.OWED.eq(0L), at(now)).otherwise(DEBT.SINCE))
+                .set(DEBT.UPDATED_AT, at(now))
+                .execute();
+        payDebt(dsl, player, rules, refund, now);
+        return new Amount(owed(dsl, player, currency));
+    }
+
+    /** Spends usable lots of the kinds that cover the player's debt in the currency, if there is one. */
+    private long payDebt(DSLContext dsl, PlayerId player, CurrencyRules rules, SourceRef ref, Instant now) {
+        DebtRecord debt = dsl.selectFrom(DEBT)
+                .where(DEBT.PLAYER_ID.eq(player.value()), DEBT.CURRENCY_ID.eq(rules.id().value()), DEBT.OWED.gt(0L))
+                .fetchOne();
+        if (debt == null) {
+            return 0;
+        }
+        List<CurrencyLotRecord> lots = dsl.selectFrom(CURRENCY_LOT)
+                .where(CURRENCY_LOT.PLAYER_ID.eq(player.value()),
+                        CURRENCY_LOT.CURRENCY_ID.eq(rules.id().value()),
+                        CURRENCY_LOT.REMAINING.gt(0L),
+                        CURRENCY_LOT.KIND.in(debt.getCoveredBy()),
+                        CURRENCY_LOT.EXPIRES_AT.isNull().or(CURRENCY_LOT.EXPIRES_AT.gt(at(now))))
+                .fetch().stream().sorted(spendOrder(rules.spendOrder())).toList();
+        TxnId txn = TxnId.next(clock, random);
+        long need = debt.getOwed();
+        for (CurrencyLotRecord lot : lots) {
+            if (need == 0) {
+                break;
+            }
+            long take = Math.min(need, lot.getRemaining());
+            draw(dsl, txn, lot, take);
+            need -= take;
+        }
+        long paid = debt.getOwed() - need;
+        if (paid == 0) {
+            return 0;
+        }
+        debt.setOwed(need);
+        debt.setUpdatedAt(at(now));
+        debt.update();
+        long after = balance(dsl, player, rules.id()) - paid;
+        setBalance(dsl, player, rules.id(), after, now);
+        ledger(dsl, txn, player, rules.id(), -paid, after, LedgerReason.SPEND, SourceType.DEBT, ref, null, null, now);
+        return paid;
+    }
+
+    /** The player's open debts, by currency. */
+    public List<Debt> debts(DSLContext dsl, PlayerId player) {
+        return dsl.selectFrom(DEBT)
+                .where(DEBT.PLAYER_ID.eq(player.value()), DEBT.OWED.gt(0L))
+                .orderBy(DEBT.CURRENCY_ID)
+                .fetch(row -> new Debt(new CurrencyId(row.getCurrencyId()), new Amount(row.getOwed()),
+                        java.util.Arrays.stream(row.getCoveredBy()).map(LotKind::valueOf).collect(java.util.stream.Collectors.toSet()),
+                        java.util.Arrays.stream(row.getBlocks()).map(DebtBlock::valueOf).collect(java.util.stream.Collectors.toSet()),
+                        row.getSince().toInstant()));
+    }
+
+    /** @throws DomainException with {@link DomainError.InDebt} if an open debt blocks the action */
+    public void requireNoDebt(PlayerTransaction tx, DebtBlock action) {
+        for (Debt debt : debts(tx.dsl(), tx.playerId())) {
+            if (debt.blocks().contains(action)) {
+                throw new DomainException(new DomainError.InDebt(debt.currency(), debt.owed()));
+            }
+        }
+    }
+
+    private static long owed(DSLContext dsl, PlayerId player, CurrencyId currency) {
+        Long owed = dsl.select(DEBT.OWED).from(DEBT)
+                .where(DEBT.PLAYER_ID.eq(player.value()), DEBT.CURRENCY_ID.eq(currency.value()))
+                .fetchOne(DEBT.OWED);
+        return owed == null ? 0 : owed;
+    }
+
     // ---------------------------------------------------------------- expiry and scope end
 
     /** Expires the player's lots whose expiry has passed: one ledger entry per currency. */
@@ -319,6 +482,7 @@ public final class Wallet {
                 CurrencyRules target = rules(dsl, conversion.to());
                 credit(dsl, player, txn, now, target, Grant.free(target.id(), units, SourceType.SCOPE_CONVERSION, ref),
                         LedgerReason.CONVERSION, entries);
+                payDebt(dsl, player, target, ref, now);
             }
         }
         return entries;
@@ -365,9 +529,15 @@ public final class Wallet {
                             old.expiring() + (expiring ? lot.getRemaining() : 0),
                             next));
                 });
+        Map<String, Amount> debts = new java.util.HashMap<>();
+        debts(dsl, player).forEach(debt -> {
+            debts.put(debt.currency().value(), debt.owed());
+            sums.putIfAbsent(debt.currency().value(), new Sums(0, 0, 0, null));
+        });
         List<BalanceView> views = new ArrayList<>();
         sums.forEach((currency, s) -> views.add(new BalanceView(new CurrencyId(currency), new Amount(s.paid() + s.free()),
-                new Amount(s.paid()), new Amount(s.free()), new Amount(s.expiring()), s.next())));
+                new Amount(s.paid()), new Amount(s.free()), new Amount(s.expiring()), s.next(),
+                debts.getOrDefault(currency, Amount.ZERO))));
         return views;
     }
 

@@ -146,6 +146,20 @@ class ShopsTest {
     }
 
     @Test
+    void aDebtBlocksTheShopOnlyIfThePolicySaysSo() {
+        give(DUST, 600);
+        for (var block : org.opengacha.wallet.DebtBlock.values()) {
+            var terms = new org.opengacha.wallet.DebtTerms(java.util.Set.of(org.opengacha.wallet.LotKind.PAID), java.util.Set.of(block));
+            runner.inPlayerTransaction(player, tx -> wallet.addDebt(tx, STAR, 1, terms, new SourceRef("refund:" + block)));
+            if (block == org.opengacha.wallet.DebtBlock.EXCHANGE_SHOP) {
+                assertThat(error(() -> buy("dust_ticket", null, 1))).isInstanceOf(DomainError.InDebt.class);
+            } else {
+                assertThat(buy("dust_ticket", null, 1).quantity()).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
     void sparkBuysAFeaturedItemOfTheLiveBanner() {
         give(SPARK, 250);
         OfferView before = offer("spark_featured");

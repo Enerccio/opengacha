@@ -157,7 +157,7 @@ class WalletTest {
         assertThat(entry.reason()).isEqualTo(LedgerReason.GRANT);
         assertThat(entry.sourceType()).isEqualTo(SourceType.IAP);
         free(PREMIUM, 40);
-        assertThat(balances()).containsExactly(new BalanceView(PREMIUM, new Amount(100), new Amount(60), new Amount(40), Amount.ZERO, null));
+        assertThat(balances()).containsExactly(new BalanceView(PREMIUM, new Amount(100), new Amount(60), new Amount(40), Amount.ZERO, null, Amount.ZERO));
         assertThat(mismatches()).isEmpty();
     }
 

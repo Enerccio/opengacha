@@ -11,7 +11,8 @@ import org.opengacha.common.value.Money;
 /**
  * A request to credit currency.
  *
- * @param unitValue for paid lots, the money paid per unit; required for paid, absent for free
+ * @param unitValue for paid lots, the money paid per unit, if it is a whole number of minor units;
+ *     absent for free. The exact price of a store purchase is on the purchase.
  * @param expiresAt when the granted lot expires; null for never
  */
 public record Grant(
@@ -34,8 +35,8 @@ public record Grant(
         if (amount.isZero()) {
             throw new IllegalArgumentException("A grant must be positive");
         }
-        if ((kind == LotKind.PAID) != (unitValue != null)) {
-            throw new IllegalArgumentException("Paid grants need a unit value, free grants have none");
+        if (kind == LotKind.FREE && unitValue != null) {
+            throw new IllegalArgumentException("Free grants have no unit value");
         }
         if (kind == LotKind.PAID && platform == Platform.NONE) {
             throw new IllegalArgumentException("Paid grants need the platform they were bought on");
@@ -48,7 +49,7 @@ public record Grant(
     }
 
     /** Paid currency from a store purchase. */
-    public static Grant paid(CurrencyId currency, long amount, SourceRef purchase, Platform platform, Money unitValue) {
+    public static Grant paid(CurrencyId currency, long amount, SourceRef purchase, Platform platform, @Nullable Money unitValue) {
         return new Grant(currency, new Amount(amount), LotKind.PAID, SourceType.IAP, purchase, platform, unitValue, null);
     }
 

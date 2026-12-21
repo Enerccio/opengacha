@@ -53,6 +53,7 @@ import org.opengacha.engine.run.PullSetup;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.ItemAcquired;
 import org.opengacha.persistence.PlayerTransaction;
+import org.opengacha.wallet.DebtBlock;
 import org.opengacha.wallet.FundingShare;
 import org.opengacha.wallet.Spend;
 import org.opengacha.wallet.SourceType;
@@ -102,6 +103,7 @@ public final class Gacha {
     public PullBatch pull(PlayerTransaction tx, BannerId bannerId, int count) {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
+        wallet.requireNoDebt(tx, DebtBlock.PULL);
         Instant now = clock.instant();
         BannerView banner = banners.view(dsl, bannerId, player.region(), now)
                 .orElseThrow(() -> new DomainException(new DomainError.NotFound("banner", bannerId.value())));

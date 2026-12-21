@@ -7,9 +7,10 @@ import org.opengacha.common.value.Amount;
 /**
  * What a grant did: the grant's own entry first, then any conversion of an overflow.
  *
+ * @param debtPaid how much of it went straight to paying down a debt
  * @param replayed true if this source had already granted the currency; nothing changed now
  */
-public record GrantResult(TxnId txn, List<LedgerEntry> entries, boolean replayed) {
+public record GrantResult(TxnId txn, List<LedgerEntry> entries, Amount debtPaid, boolean replayed) {
 
     public GrantResult {
         entries = List.copyOf(entries);

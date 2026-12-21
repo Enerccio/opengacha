@@ -39,14 +39,17 @@ import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
 import org.opengacha.persistence.jooq.tables.BannerTypeCost.BannerTypeCostPath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd.CurrencyScopeEndPath;
+import org.opengacha.persistence.jooq.tables.Debt.DebtPath;
 import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
 import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.PullReward.PullRewardPath;
+import org.opengacha.persistence.jooq.tables.RefundLog.RefundLogPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.ShopOffer.ShopOfferPath;
 import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
+import org.opengacha.persistence.jooq.tables.StoreProductGrant.StoreProductGrantPath;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
 
 
@@ -323,6 +326,18 @@ public class Currency extends TableImpl<CurrencyRecord> {
         return _currencyScopeEnd;
     }
 
+    private transient DebtPath _debt;
+
+    /**
+     * Get the implicit to-many join path to the <code>debt</code> table
+     */
+    public DebtPath debt() {
+        if (_debt == null)
+            _debt = new DebtPath(this, null, Keys.DEBT__DEBT_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _debt;
+    }
+
     private transient GrantLinePath _grantLine;
 
     /**
@@ -369,6 +384,18 @@ public class Currency extends TableImpl<CurrencyRecord> {
             _pullReward = new PullRewardPath(this, null, Keys.PULL_REWARD__PULL_REWARD_CURRENCY_ID_FKEY.getInverseKey());
 
         return _pullReward;
+    }
+
+    private transient RefundLogPath _refundLog;
+
+    /**
+     * Get the implicit to-many join path to the <code>refund_log</code> table
+     */
+    public RefundLogPath refundLog() {
+        if (_refundLog == null)
+            _refundLog = new RefundLogPath(this, null, Keys.REFUND_LOG__REFUND_LOG_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _refundLog;
     }
 
     private transient ShopOfferPath _shopOfferGrantCurrencyIdFkey;
@@ -423,10 +450,24 @@ public class Currency extends TableImpl<CurrencyRecord> {
         return _shopPurchasePriceCurrencyIdFkey;
     }
 
+    private transient StoreProductGrantPath _storeProductGrant;
+
     /**
-     * Get the implicit many-to-many join path to the <code>player</code> table
+     * Get the implicit to-many join path to the
+     * <code>store_product_grant</code> table
      */
-    public PlayerPath player() {
+    public StoreProductGrantPath storeProductGrant() {
+        if (_storeProductGrant == null)
+            _storeProductGrant = new StoreProductGrantPath(this, null, Keys.STORE_PRODUCT_GRANT__STORE_PRODUCT_GRANT_CURRENCY_ID_FKEY.getInverseKey());
+
+        return _storeProductGrant;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>player</code> table,
+     * via the <code>balance_player_id_fkey</code> key
+     */
+    public PlayerPath balancePlayerIdFkey() {
         return balance().player();
     }
 
@@ -435,6 +476,14 @@ public class Currency extends TableImpl<CurrencyRecord> {
      */
     public RegionPath region() {
         return currencyScopeEnd().region();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>player</code> table,
+     * via the <code>debt_player_id_fkey</code> key
+     */
+    public PlayerPath debtPlayerIdFkey() {
+        return debt().player();
     }
 
     @Override

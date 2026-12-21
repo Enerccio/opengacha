@@ -10,6 +10,8 @@ import org.opengacha.common.value.Amount;
  *
  * @param expiringSoon how much expires within the requested window
  * @param nextExpiry when the next lot expires; null if none does
+ * @param debt what the player owes after a refund; the net balance is {@code amount - debt}
  */
 public record BalanceView(
-        CurrencyId currency, Amount amount, Amount paid, Amount free, Amount expiringSoon, @Nullable Instant nextExpiry) {}
+        CurrencyId currency, Amount amount, Amount paid, Amount free, Amount expiringSoon, @Nullable Instant nextExpiry,
+        Amount debt) {}

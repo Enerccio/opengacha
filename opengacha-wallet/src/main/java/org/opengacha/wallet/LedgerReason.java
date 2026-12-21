@@ -9,5 +9,7 @@ public enum LedgerReason {
     /** The currency's scope ended: its balance was converted or expired. */
     SCOPE_END,
     /** Currency credited by a conversion: from an overflow or a scope end. */
-    CONVERSION
+    CONVERSION,
+    /** Unspent currency of a refunded purchase, taken back. */
+    REFUND
 }

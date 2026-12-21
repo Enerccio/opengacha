@@ -19,7 +19,12 @@ import org.opengacha.persistence.jooq.tables.Ledger;
 import org.opengacha.persistence.jooq.tables.LoginIdentity;
 import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.Pull;
+import org.opengacha.persistence.jooq.tables.RefundEvent;
+import org.opengacha.persistence.jooq.tables.RefundIncident;
+import org.opengacha.persistence.jooq.tables.RefundLog;
 import org.opengacha.persistence.jooq.tables.ShopPurchase;
+import org.opengacha.persistence.jooq.tables.StoreProductGrant;
+import org.opengacha.persistence.jooq.tables.StorePurchase;
 
 
 /**
@@ -45,8 +50,17 @@ public class Indexes {
     public static final Index LEDGER_PLAYER_IDX = Internal.createIndex(DSL.name("ledger_player_idx"), Ledger.LEDGER, new OrderField[] { Ledger.LEDGER.PLAYER_ID, Ledger.LEDGER.CURRENCY_ID, Ledger.LEDGER.ENTRY_ID }, false);
     public static final Index LEDGER_TXN_IDX = Internal.createIndex(DSL.name("ledger_txn_idx"), Ledger.LEDGER, new OrderField[] { Ledger.LEDGER.TXN_ID }, false);
     public static final Index LOGIN_IDENTITY_PLAYER_IDX = Internal.createIndex(DSL.name("login_identity_player_idx"), LoginIdentity.LOGIN_IDENTITY, new OrderField[] { LoginIdentity.LOGIN_IDENTITY.PLAYER_ID }, false);
+    public static final Index PLAYER_FLAGGED_IDX = Internal.createIndex(DSL.name("player_flagged_idx"), Player.PLAYER, new OrderField[] { Player.PLAYER.FLAGGED_AT }, false);
     public static final Index PLAYER_REGION_IDX = Internal.createIndex(DSL.name("player_region_idx"), Player.PLAYER, new OrderField[] { Player.PLAYER.REGION_ID }, false);
     public static final Index PULL_BATCH_IDX = Internal.createIndex(DSL.name("pull_batch_idx"), Pull.PULL, new OrderField[] { Pull.PULL.BATCH_ID }, false);
     public static final Index PULL_PLAYER_IDX = Internal.createIndex(DSL.name("pull_player_idx"), Pull.PULL, new OrderField[] { Pull.PULL.PLAYER_ID, Pull.PULL.CREATED_AT.desc() }, false);
+    public static final Index REFUND_EVENT_DUE_IDX = Internal.createIndex(DSL.name("refund_event_due_idx"), RefundEvent.REFUND_EVENT, new OrderField[] { RefundEvent.REFUND_EVENT.NEXT_ATTEMPT_AT }, false);
+    public static final Index REFUND_EVENT_REVERSED_ONCE_IDX = Internal.createIndex(DSL.name("refund_event_reversed_once_idx"), RefundEvent.REFUND_EVENT, new OrderField[] { RefundEvent.REFUND_EVENT.PURCHASE_ID }, true);
+    public static final Index REFUND_EVENT_TRANSACTION_IDX = Internal.createIndex(DSL.name("refund_event_transaction_idx"), RefundEvent.REFUND_EVENT, new OrderField[] { RefundEvent.REFUND_EVENT.PLATFORM, RefundEvent.REFUND_EVENT.STORE_TRANSACTION_ID }, false);
+    public static final Index REFUND_INCIDENT_GRACE_IDX = Internal.createIndex(DSL.name("refund_incident_grace_idx"), RefundIncident.REFUND_INCIDENT, new OrderField[] { RefundIncident.REFUND_INCIDENT.GRACE_ENDS_AT }, false);
+    public static final Index REFUND_INCIDENT_PLAYER_IDX = Internal.createIndex(DSL.name("refund_incident_player_idx"), RefundIncident.REFUND_INCIDENT, new OrderField[] { RefundIncident.REFUND_INCIDENT.PLAYER_ID, RefundIncident.REFUND_INCIDENT.OPENED_AT.desc() }, false);
+    public static final Index REFUND_LOG_PLAYER_IDX = Internal.createIndex(DSL.name("refund_log_player_idx"), RefundLog.REFUND_LOG, new OrderField[] { RefundLog.REFUND_LOG.PLAYER_ID, RefundLog.REFUND_LOG.LOG_ID }, false);
     public static final Index SHOP_PURCHASE_PLAYER_IDX = Internal.createIndex(DSL.name("shop_purchase_player_idx"), ShopPurchase.SHOP_PURCHASE, new OrderField[] { ShopPurchase.SHOP_PURCHASE.PLAYER_ID, ShopPurchase.SHOP_PURCHASE.CREATED_AT.desc() }, false);
+    public static final Index STORE_PRODUCT_ONE_PAID_IDX = Internal.createIndex(DSL.name("store_product_one_paid_idx"), StoreProductGrant.STORE_PRODUCT_GRANT, new OrderField[] { StoreProductGrant.STORE_PRODUCT_GRANT.VERSION, StoreProductGrant.STORE_PRODUCT_GRANT.PRODUCT_ID }, true);
+    public static final Index STORE_PURCHASE_PLAYER_IDX = Internal.createIndex(DSL.name("store_purchase_player_idx"), StorePurchase.STORE_PURCHASE, new OrderField[] { StorePurchase.STORE_PURCHASE.PLAYER_ID, StorePurchase.STORE_PURCHASE.CREDITED_AT.desc() }, false);
 }

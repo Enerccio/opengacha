@@ -28,6 +28,7 @@ import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
+import org.opengacha.persistence.jooq.tables.Debt;
 import org.opengacha.persistence.jooq.tables.GrantLine;
 import org.opengacha.persistence.jooq.tables.GrantRecord;
 import org.opengacha.persistence.jooq.tables.GrantSource;
@@ -45,11 +46,19 @@ import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
+import org.opengacha.persistence.jooq.tables.RefundEvent;
+import org.opengacha.persistence.jooq.tables.RefundIncident;
+import org.opengacha.persistence.jooq.tables.RefundLog;
 import org.opengacha.persistence.jooq.tables.Region;
 import org.opengacha.persistence.jooq.tables.ShopLimit;
 import org.opengacha.persistence.jooq.tables.ShopOffer;
 import org.opengacha.persistence.jooq.tables.ShopPurchase;
 import org.opengacha.persistence.jooq.tables.ShopVersion;
+import org.opengacha.persistence.jooq.tables.StoreProduct;
+import org.opengacha.persistence.jooq.tables.StoreProductGrant;
+import org.opengacha.persistence.jooq.tables.StoreProductListing;
+import org.opengacha.persistence.jooq.tables.StoreProductsVersion;
+import org.opengacha.persistence.jooq.tables.StorePurchase;
 import org.opengacha.persistence.jooq.tables.records.AccountChangeRecord;
 import org.opengacha.persistence.jooq.tables.records.AcquisitionRecord;
 import org.opengacha.persistence.jooq.tables.records.AcquisitionRuleGrantRecord;
@@ -68,6 +77,7 @@ import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyLotRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyScopeEndRecord;
+import org.opengacha.persistence.jooq.tables.records.DebtRecord;
 import org.opengacha.persistence.jooq.tables.records.GrantLineRecord;
 import org.opengacha.persistence.jooq.tables.records.GrantRecordRecord;
 import org.opengacha.persistence.jooq.tables.records.GrantSourceChangeRecord;
@@ -85,11 +95,19 @@ import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
 import org.opengacha.persistence.jooq.tables.records.PullRecord;
 import org.opengacha.persistence.jooq.tables.records.PullRewardRecord;
 import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
+import org.opengacha.persistence.jooq.tables.records.RefundEventRecord;
+import org.opengacha.persistence.jooq.tables.records.RefundIncidentRecord;
+import org.opengacha.persistence.jooq.tables.records.RefundLogRecord;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
 import org.opengacha.persistence.jooq.tables.records.ShopLimitRecord;
 import org.opengacha.persistence.jooq.tables.records.ShopOfferRecord;
 import org.opengacha.persistence.jooq.tables.records.ShopPurchaseRecord;
 import org.opengacha.persistence.jooq.tables.records.ShopVersionRecord;
+import org.opengacha.persistence.jooq.tables.records.StoreProductGrantRecord;
+import org.opengacha.persistence.jooq.tables.records.StoreProductListingRecord;
+import org.opengacha.persistence.jooq.tables.records.StoreProductRecord;
+import org.opengacha.persistence.jooq.tables.records.StoreProductsVersionRecord;
+import org.opengacha.persistence.jooq.tables.records.StorePurchaseRecord;
 
 
 /**
@@ -121,6 +139,7 @@ public class Keys {
     public static final UniqueKey<CurrencyRecord> CURRENCY_PKEY = Internal.createUniqueKey(Currency.CURRENCY, DSL.name("currency_pkey"), new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true);
     public static final UniqueKey<CurrencyLotRecord> CURRENCY_LOT_PKEY = Internal.createUniqueKey(CurrencyLot.CURRENCY_LOT, DSL.name("currency_lot_pkey"), new TableField[] { CurrencyLot.CURRENCY_LOT.LOT_ID }, true);
     public static final UniqueKey<CurrencyScopeEndRecord> CURRENCY_SCOPE_END_PKEY = Internal.createUniqueKey(CurrencyScopeEnd.CURRENCY_SCOPE_END, DSL.name("currency_scope_end_pkey"), new TableField[] { CurrencyScopeEnd.CURRENCY_SCOPE_END.CURRENCY_ID, CurrencyScopeEnd.CURRENCY_SCOPE_END.REGION_ID }, true);
+    public static final UniqueKey<DebtRecord> DEBT_PKEY = Internal.createUniqueKey(Debt.DEBT, DSL.name("debt_pkey"), new TableField[] { Debt.DEBT.PLAYER_ID, Debt.DEBT.CURRENCY_ID }, true);
     public static final UniqueKey<GrantLineRecord> GRANT_LINE_PKEY = Internal.createUniqueKey(GrantLine.GRANT_LINE, DSL.name("grant_line_pkey"), new TableField[] { GrantLine.GRANT_LINE.GRANT_ID, GrantLine.GRANT_LINE.LINE_NO }, true);
     public static final UniqueKey<GrantRecordRecord> GRANT_RECORD_ONCE = Internal.createUniqueKey(GrantRecord.GRANT_RECORD, DSL.name("grant_record_once"), new TableField[] { GrantRecord.GRANT_RECORD.PLAYER_ID, GrantRecord.GRANT_RECORD.SOURCE_ID, GrantRecord.GRANT_RECORD.SOURCE_REF }, true);
     public static final UniqueKey<GrantRecordRecord> GRANT_RECORD_PKEY = Internal.createUniqueKey(GrantRecord.GRANT_RECORD, DSL.name("grant_record_pkey"), new TableField[] { GrantRecord.GRANT_RECORD.GRANT_ID }, true);
@@ -139,12 +158,23 @@ public class Keys {
     public static final UniqueKey<PullRecord> PULL_PKEY = Internal.createUniqueKey(Pull.PULL, DSL.name("pull_pkey"), new TableField[] { Pull.PULL.PULL_ID }, true);
     public static final UniqueKey<PullRewardRecord> PULL_REWARD_PKEY = Internal.createUniqueKey(PullReward.PULL_REWARD, DSL.name("pull_reward_pkey"), new TableField[] { PullReward.PULL_REWARD.PULL_ID, PullReward.PULL_REWARD.LINE_NO }, true);
     public static final UniqueKey<RateTableVersionRecord> RATE_TABLE_VERSION_PKEY = Internal.createUniqueKey(RateTableVersion.RATE_TABLE_VERSION, DSL.name("rate_table_version_pkey"), new TableField[] { RateTableVersion.RATE_TABLE_VERSION.RATE_TABLE_ID, RateTableVersion.RATE_TABLE_VERSION.VERSION }, true);
+    public static final UniqueKey<RefundEventRecord> REFUND_EVENT_ONCE = Internal.createUniqueKey(RefundEvent.REFUND_EVENT, DSL.name("refund_event_once"), new TableField[] { RefundEvent.REFUND_EVENT.PLATFORM, RefundEvent.REFUND_EVENT.NOTIFICATION_ID }, true);
+    public static final UniqueKey<RefundEventRecord> REFUND_EVENT_PKEY = Internal.createUniqueKey(RefundEvent.REFUND_EVENT, DSL.name("refund_event_pkey"), new TableField[] { RefundEvent.REFUND_EVENT.EVENT_ID }, true);
+    public static final UniqueKey<RefundIncidentRecord> REFUND_INCIDENT_PKEY = Internal.createUniqueKey(RefundIncident.REFUND_INCIDENT, DSL.name("refund_incident_pkey"), new TableField[] { RefundIncident.REFUND_INCIDENT.INCIDENT_ID }, true);
+    public static final UniqueKey<RefundLogRecord> REFUND_LOG_PKEY = Internal.createUniqueKey(RefundLog.REFUND_LOG, DSL.name("refund_log_pkey"), new TableField[] { RefundLog.REFUND_LOG.LOG_ID }, true);
     public static final UniqueKey<RegionRecord> REGION_CODE_KEY = Internal.createUniqueKey(Region.REGION, DSL.name("region_code_key"), new TableField[] { Region.REGION.CODE }, true);
     public static final UniqueKey<RegionRecord> REGION_PKEY = Internal.createUniqueKey(Region.REGION, DSL.name("region_pkey"), new TableField[] { Region.REGION.REGION_ID }, true);
     public static final UniqueKey<ShopLimitRecord> SHOP_LIMIT_PKEY = Internal.createUniqueKey(ShopLimit.SHOP_LIMIT, DSL.name("shop_limit_pkey"), new TableField[] { ShopLimit.SHOP_LIMIT.PLAYER_ID, ShopLimit.SHOP_LIMIT.SHOP_ID, ShopLimit.SHOP_LIMIT.OFFER_ID, ShopLimit.SHOP_LIMIT.PERIOD }, true);
     public static final UniqueKey<ShopOfferRecord> SHOP_OFFER_PKEY = Internal.createUniqueKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_pkey"), new TableField[] { ShopOffer.SHOP_OFFER.SHOP_ID, ShopOffer.SHOP_OFFER.VERSION, ShopOffer.SHOP_OFFER.OFFER_ID }, true);
     public static final UniqueKey<ShopPurchaseRecord> SHOP_PURCHASE_PKEY = Internal.createUniqueKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_pkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.PURCHASE_ID }, true);
     public static final UniqueKey<ShopVersionRecord> SHOP_VERSION_PKEY = Internal.createUniqueKey(ShopVersion.SHOP_VERSION, DSL.name("shop_version_pkey"), new TableField[] { ShopVersion.SHOP_VERSION.SHOP_ID, ShopVersion.SHOP_VERSION.VERSION }, true);
+    public static final UniqueKey<StoreProductRecord> STORE_PRODUCT_PKEY = Internal.createUniqueKey(StoreProduct.STORE_PRODUCT, DSL.name("store_product_pkey"), new TableField[] { StoreProduct.STORE_PRODUCT.VERSION, StoreProduct.STORE_PRODUCT.PRODUCT_ID }, true);
+    public static final UniqueKey<StoreProductGrantRecord> STORE_PRODUCT_GRANT_PKEY = Internal.createUniqueKey(StoreProductGrant.STORE_PRODUCT_GRANT, DSL.name("store_product_grant_pkey"), new TableField[] { StoreProductGrant.STORE_PRODUCT_GRANT.VERSION, StoreProductGrant.STORE_PRODUCT_GRANT.PRODUCT_ID, StoreProductGrant.STORE_PRODUCT_GRANT.CURRENCY_ID, StoreProductGrant.STORE_PRODUCT_GRANT.KIND }, true);
+    public static final UniqueKey<StoreProductListingRecord> STORE_PRODUCT_LISTING_PKEY = Internal.createUniqueKey(StoreProductListing.STORE_PRODUCT_LISTING, DSL.name("store_product_listing_pkey"), new TableField[] { StoreProductListing.STORE_PRODUCT_LISTING.VERSION, StoreProductListing.STORE_PRODUCT_LISTING.PLATFORM, StoreProductListing.STORE_PRODUCT_LISTING.STORE_PRODUCT_ID }, true);
+    public static final UniqueKey<StoreProductListingRecord> STORE_PRODUCT_LISTING_VERSION_PRODUCT_ID_PLATFORM_KEY = Internal.createUniqueKey(StoreProductListing.STORE_PRODUCT_LISTING, DSL.name("store_product_listing_version_product_id_platform_key"), new TableField[] { StoreProductListing.STORE_PRODUCT_LISTING.VERSION, StoreProductListing.STORE_PRODUCT_LISTING.PRODUCT_ID, StoreProductListing.STORE_PRODUCT_LISTING.PLATFORM }, true);
+    public static final UniqueKey<StoreProductsVersionRecord> STORE_PRODUCTS_VERSION_PKEY = Internal.createUniqueKey(StoreProductsVersion.STORE_PRODUCTS_VERSION, DSL.name("store_products_version_pkey"), new TableField[] { StoreProductsVersion.STORE_PRODUCTS_VERSION.VERSION }, true);
+    public static final UniqueKey<StorePurchaseRecord> STORE_PURCHASE_ONCE = Internal.createUniqueKey(StorePurchase.STORE_PURCHASE, DSL.name("store_purchase_once"), new TableField[] { StorePurchase.STORE_PURCHASE.PLATFORM, StorePurchase.STORE_PURCHASE.STORE_TRANSACTION_ID }, true);
+    public static final UniqueKey<StorePurchaseRecord> STORE_PURCHASE_PKEY = Internal.createUniqueKey(StorePurchase.STORE_PURCHASE, DSL.name("store_purchase_pkey"), new TableField[] { StorePurchase.STORE_PURCHASE.PURCHASE_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -182,6 +212,9 @@ public class Keys {
     public static final ForeignKey<CurrencyLotRecord, RegionRecord> CURRENCY_LOT__CURRENCY_LOT_REGION_ID_FKEY = Internal.createForeignKey(CurrencyLot.CURRENCY_LOT, DSL.name("currency_lot_region_id_fkey"), new TableField[] { CurrencyLot.CURRENCY_LOT.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<CurrencyScopeEndRecord, CurrencyRecord> CURRENCY_SCOPE_END__CURRENCY_SCOPE_END_CURRENCY_ID_FKEY = Internal.createForeignKey(CurrencyScopeEnd.CURRENCY_SCOPE_END, DSL.name("currency_scope_end_currency_id_fkey"), new TableField[] { CurrencyScopeEnd.CURRENCY_SCOPE_END.CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<CurrencyScopeEndRecord, RegionRecord> CURRENCY_SCOPE_END__CURRENCY_SCOPE_END_REGION_ID_FKEY = Internal.createForeignKey(CurrencyScopeEnd.CURRENCY_SCOPE_END, DSL.name("currency_scope_end_region_id_fkey"), new TableField[] { CurrencyScopeEnd.CURRENCY_SCOPE_END.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DebtRecord, CurrencyRecord> DEBT__DEBT_CURRENCY_ID_FKEY = Internal.createForeignKey(Debt.DEBT, DSL.name("debt_currency_id_fkey"), new TableField[] { Debt.DEBT.CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DebtRecord, PlayerRecord> DEBT__DEBT_PLAYER_ID_FKEY = Internal.createForeignKey(Debt.DEBT, DSL.name("debt_player_id_fkey"), new TableField[] { Debt.DEBT.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DebtRecord, RegionRecord> DEBT__DEBT_REGION_ID_FKEY = Internal.createForeignKey(Debt.DEBT, DSL.name("debt_region_id_fkey"), new TableField[] { Debt.DEBT.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<GrantLineRecord, CurrencyRecord> GRANT_LINE__GRANT_LINE_CURRENCY_ID_FKEY = Internal.createForeignKey(GrantLine.GRANT_LINE, DSL.name("grant_line_currency_id_fkey"), new TableField[] { GrantLine.GRANT_LINE.CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<GrantLineRecord, GrantRecordRecord> GRANT_LINE__GRANT_LINE_GRANT_ID_FKEY = Internal.createForeignKey(GrantLine.GRANT_LINE, DSL.name("grant_line_grant_id_fkey"), new TableField[] { GrantLine.GRANT_LINE.GRANT_ID }, Keys.GRANT_RECORD_PKEY, new TableField[] { GrantRecord.GRANT_RECORD.GRANT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<GrantLineRecord, ItemRecord> GRANT_LINE__GRANT_LINE_ITEM_ID_FKEY = Internal.createForeignKey(GrantLine.GRANT_LINE, DSL.name("grant_line_item_id_fkey"), new TableField[] { GrantLine.GRANT_LINE.ITEM_ID }, Keys.ITEM_PKEY, new TableField[] { Item.ITEM.ITEM_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
@@ -220,6 +253,15 @@ public class Keys {
     public static final ForeignKey<PullRewardRecord, ItemRecord> PULL_REWARD__PULL_REWARD_ITEM_ID_FKEY = Internal.createForeignKey(PullReward.PULL_REWARD, DSL.name("pull_reward_item_id_fkey"), new TableField[] { PullReward.PULL_REWARD.ITEM_ID }, Keys.ITEM_PKEY, new TableField[] { Item.ITEM.ITEM_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PullRewardRecord, PullRecord> PULL_REWARD__PULL_REWARD_PULL_ID_FKEY = Internal.createForeignKey(PullReward.PULL_REWARD, DSL.name("pull_reward_pull_id_fkey"), new TableField[] { PullReward.PULL_REWARD.PULL_ID }, Keys.PULL_PKEY, new TableField[] { Pull.PULL.PULL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RateTableVersionRecord, PityPoolRecord> RATE_TABLE_VERSION__RATE_TABLE_VERSION_PITY_POOL_ID_FKEY = Internal.createForeignKey(RateTableVersion.RATE_TABLE_VERSION, DSL.name("rate_table_version_pity_pool_id_fkey"), new TableField[] { RateTableVersion.RATE_TABLE_VERSION.PITY_POOL_ID }, Keys.PITY_POOL_PKEY, new TableField[] { PityPool.PITY_POOL.PITY_POOL_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundEventRecord, RefundIncidentRecord> REFUND_EVENT__REFUND_EVENT_INCIDENT_ID_FKEY = Internal.createForeignKey(RefundEvent.REFUND_EVENT, DSL.name("refund_event_incident_id_fkey"), new TableField[] { RefundEvent.REFUND_EVENT.INCIDENT_ID }, Keys.REFUND_INCIDENT_PKEY, new TableField[] { RefundIncident.REFUND_INCIDENT.INCIDENT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundEventRecord, StorePurchaseRecord> REFUND_EVENT__REFUND_EVENT_PURCHASE_ID_FKEY = Internal.createForeignKey(RefundEvent.REFUND_EVENT, DSL.name("refund_event_purchase_id_fkey"), new TableField[] { RefundEvent.REFUND_EVENT.PURCHASE_ID }, Keys.STORE_PURCHASE_PKEY, new TableField[] { StorePurchase.STORE_PURCHASE.PURCHASE_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundIncidentRecord, PlayerRecord> REFUND_INCIDENT__REFUND_INCIDENT_PLAYER_ID_FKEY = Internal.createForeignKey(RefundIncident.REFUND_INCIDENT, DSL.name("refund_incident_player_id_fkey"), new TableField[] { RefundIncident.REFUND_INCIDENT.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundIncidentRecord, RegionRecord> REFUND_INCIDENT__REFUND_INCIDENT_REGION_ID_FKEY = Internal.createForeignKey(RefundIncident.REFUND_INCIDENT, DSL.name("refund_incident_region_id_fkey"), new TableField[] { RefundIncident.REFUND_INCIDENT.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundLogRecord, CurrencyRecord> REFUND_LOG__REFUND_LOG_CURRENCY_ID_FKEY = Internal.createForeignKey(RefundLog.REFUND_LOG, DSL.name("refund_log_currency_id_fkey"), new TableField[] { RefundLog.REFUND_LOG.CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundLogRecord, RefundEventRecord> REFUND_LOG__REFUND_LOG_EVENT_ID_FKEY = Internal.createForeignKey(RefundLog.REFUND_LOG, DSL.name("refund_log_event_id_fkey"), new TableField[] { RefundLog.REFUND_LOG.EVENT_ID }, Keys.REFUND_EVENT_PKEY, new TableField[] { RefundEvent.REFUND_EVENT.EVENT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundLogRecord, RefundIncidentRecord> REFUND_LOG__REFUND_LOG_INCIDENT_ID_FKEY = Internal.createForeignKey(RefundLog.REFUND_LOG, DSL.name("refund_log_incident_id_fkey"), new TableField[] { RefundLog.REFUND_LOG.INCIDENT_ID }, Keys.REFUND_INCIDENT_PKEY, new TableField[] { RefundIncident.REFUND_INCIDENT.INCIDENT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundLogRecord, PlayerRecord> REFUND_LOG__REFUND_LOG_PLAYER_ID_FKEY = Internal.createForeignKey(RefundLog.REFUND_LOG, DSL.name("refund_log_player_id_fkey"), new TableField[] { RefundLog.REFUND_LOG.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundLogRecord, RegionRecord> REFUND_LOG__REFUND_LOG_REGION_ID_FKEY = Internal.createForeignKey(RefundLog.REFUND_LOG, DSL.name("refund_log_region_id_fkey"), new TableField[] { RefundLog.REFUND_LOG.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ShopLimitRecord, PlayerRecord> SHOP_LIMIT__SHOP_LIMIT_PLAYER_ID_FKEY = Internal.createForeignKey(ShopLimit.SHOP_LIMIT, DSL.name("shop_limit_player_id_fkey"), new TableField[] { ShopLimit.SHOP_LIMIT.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ShopLimitRecord, RegionRecord> SHOP_LIMIT__SHOP_LIMIT_REGION_ID_FKEY = Internal.createForeignKey(ShopLimit.SHOP_LIMIT, DSL.name("shop_limit_region_id_fkey"), new TableField[] { ShopLimit.SHOP_LIMIT.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ShopOfferRecord, BannerRecord> SHOP_OFFER__SHOP_OFFER_FEATURED_BANNER_ID_FKEY = Internal.createForeignKey(ShopOffer.SHOP_OFFER, DSL.name("shop_offer_featured_banner_id_fkey"), new TableField[] { ShopOffer.SHOP_OFFER.FEATURED_BANNER_ID }, Keys.BANNER_PKEY, new TableField[] { Banner.BANNER.BANNER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
@@ -234,4 +276,11 @@ public class Keys {
     public static final ForeignKey<ShopPurchaseRecord, CurrencyRecord> SHOP_PURCHASE__SHOP_PURCHASE_PRICE_CURRENCY_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_price_currency_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.PRICE_CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ShopPurchaseRecord, RegionRecord> SHOP_PURCHASE__SHOP_PURCHASE_REGION_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_region_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ShopPurchaseRecord, ShopOfferRecord> SHOP_PURCHASE__SHOP_PURCHASE_SHOP_ID_SHOP_VERSION_OFFER_ID_FKEY = Internal.createForeignKey(ShopPurchase.SHOP_PURCHASE, DSL.name("shop_purchase_shop_id_shop_version_offer_id_fkey"), new TableField[] { ShopPurchase.SHOP_PURCHASE.SHOP_ID, ShopPurchase.SHOP_PURCHASE.SHOP_VERSION, ShopPurchase.SHOP_PURCHASE.OFFER_ID }, Keys.SHOP_OFFER_PKEY, new TableField[] { ShopOffer.SHOP_OFFER.SHOP_ID, ShopOffer.SHOP_OFFER.VERSION, ShopOffer.SHOP_OFFER.OFFER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StoreProductRecord, StoreProductsVersionRecord> STORE_PRODUCT__STORE_PRODUCT_VERSION_FKEY = Internal.createForeignKey(StoreProduct.STORE_PRODUCT, DSL.name("store_product_version_fkey"), new TableField[] { StoreProduct.STORE_PRODUCT.VERSION }, Keys.STORE_PRODUCTS_VERSION_PKEY, new TableField[] { StoreProductsVersion.STORE_PRODUCTS_VERSION.VERSION }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StoreProductGrantRecord, CurrencyRecord> STORE_PRODUCT_GRANT__STORE_PRODUCT_GRANT_CURRENCY_ID_FKEY = Internal.createForeignKey(StoreProductGrant.STORE_PRODUCT_GRANT, DSL.name("store_product_grant_currency_id_fkey"), new TableField[] { StoreProductGrant.STORE_PRODUCT_GRANT.CURRENCY_ID }, Keys.CURRENCY_PKEY, new TableField[] { Currency.CURRENCY.CURRENCY_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StoreProductGrantRecord, StoreProductRecord> STORE_PRODUCT_GRANT__STORE_PRODUCT_GRANT_VERSION_PRODUCT_ID_FKEY = Internal.createForeignKey(StoreProductGrant.STORE_PRODUCT_GRANT, DSL.name("store_product_grant_version_product_id_fkey"), new TableField[] { StoreProductGrant.STORE_PRODUCT_GRANT.VERSION, StoreProductGrant.STORE_PRODUCT_GRANT.PRODUCT_ID }, Keys.STORE_PRODUCT_PKEY, new TableField[] { StoreProduct.STORE_PRODUCT.VERSION, StoreProduct.STORE_PRODUCT.PRODUCT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StoreProductListingRecord, StoreProductRecord> STORE_PRODUCT_LISTING__STORE_PRODUCT_LISTING_VERSION_PRODUCT_ID_FKEY = Internal.createForeignKey(StoreProductListing.STORE_PRODUCT_LISTING, DSL.name("store_product_listing_version_product_id_fkey"), new TableField[] { StoreProductListing.STORE_PRODUCT_LISTING.VERSION, StoreProductListing.STORE_PRODUCT_LISTING.PRODUCT_ID }, Keys.STORE_PRODUCT_PKEY, new TableField[] { StoreProduct.STORE_PRODUCT.VERSION, StoreProduct.STORE_PRODUCT.PRODUCT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StorePurchaseRecord, PlayerRecord> STORE_PURCHASE__STORE_PURCHASE_PLAYER_ID_FKEY = Internal.createForeignKey(StorePurchase.STORE_PURCHASE, DSL.name("store_purchase_player_id_fkey"), new TableField[] { StorePurchase.STORE_PURCHASE.PLAYER_ID }, Keys.PLAYER_PKEY, new TableField[] { Player.PLAYER.PLAYER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StorePurchaseRecord, StoreProductRecord> STORE_PURCHASE__STORE_PURCHASE_PRODUCTS_VERSION_PRODUCT_ID_FKEY = Internal.createForeignKey(StorePurchase.STORE_PURCHASE, DSL.name("store_purchase_products_version_product_id_fkey"), new TableField[] { StorePurchase.STORE_PURCHASE.PRODUCTS_VERSION, StorePurchase.STORE_PURCHASE.PRODUCT_ID }, Keys.STORE_PRODUCT_PKEY, new TableField[] { StoreProduct.STORE_PRODUCT.VERSION, StoreProduct.STORE_PRODUCT.PRODUCT_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<StorePurchaseRecord, RegionRecord> STORE_PURCHASE__STORE_PURCHASE_REGION_ID_FKEY = Internal.createForeignKey(StorePurchase.STORE_PURCHASE, DSL.name("store_purchase_region_id_fkey"), new TableField[] { StorePurchase.STORE_PURCHASE.REGION_ID }, Keys.REGION_PKEY, new TableField[] { Region.REGION.REGION_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

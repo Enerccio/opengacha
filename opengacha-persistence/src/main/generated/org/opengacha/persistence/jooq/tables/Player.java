@@ -41,6 +41,7 @@ import org.opengacha.persistence.jooq.tables.Acquisition.AcquisitionPath;
 import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
 import org.opengacha.persistence.jooq.tables.Currency.CurrencyPath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
+import org.opengacha.persistence.jooq.tables.Debt.DebtPath;
 import org.opengacha.persistence.jooq.tables.GrantRecord.GrantRecordPath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
 import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
@@ -49,9 +50,12 @@ import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
+import org.opengacha.persistence.jooq.tables.RefundIncident.RefundIncidentPath;
+import org.opengacha.persistence.jooq.tables.RefundLog.RefundLogPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.ShopLimit.ShopLimitPath;
 import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
+import org.opengacha.persistence.jooq.tables.StorePurchase.StorePurchasePath;
 import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
 
 
@@ -131,6 +135,18 @@ public class Player extends TableImpl<PlayerRecord> {
      */
     public final TableField<PlayerRecord, OffsetDateTime> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
+    /**
+     * The column <code>player.disabled_at</code>. Set while the account is
+     * disabled: it cannot log in or play. account_change has who, when and why.
+     */
+    public final TableField<PlayerRecord, OffsetDateTime> DISABLED_AT = createField(DSL.name("disabled_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "Set while the account is disabled: it cannot log in or play. account_change has who, when and why.");
+
+    /**
+     * The column <code>player.flagged_at</code>. Set while the account waits
+     * for an admin to review it. No effect on the player.
+     */
+    public final TableField<PlayerRecord, OffsetDateTime> FLAGGED_AT = createField(DSL.name("flagged_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "Set while the account waits for an admin to review it. No effect on the player.");
+
     private Player(Name alias, Table<PlayerRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -200,7 +216,7 @@ public class Player extends TableImpl<PlayerRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.PLAYER_REGION_IDX);
+        return Arrays.asList(Indexes.PLAYER_FLAGGED_IDX, Indexes.PLAYER_REGION_IDX);
     }
 
     @Override
@@ -272,6 +288,18 @@ public class Player extends TableImpl<PlayerRecord> {
             _currencyLot = new CurrencyLotPath(this, null, Keys.CURRENCY_LOT__CURRENCY_LOT_PLAYER_ID_FKEY.getInverseKey());
 
         return _currencyLot;
+    }
+
+    private transient DebtPath _debt;
+
+    /**
+     * Get the implicit to-many join path to the <code>debt</code> table
+     */
+    public DebtPath debt() {
+        if (_debt == null)
+            _debt = new DebtPath(this, null, Keys.DEBT__DEBT_PLAYER_ID_FKEY.getInverseKey());
+
+        return _debt;
     }
 
     private transient GrantRecordPath _grantRecord;
@@ -360,6 +388,31 @@ public class Player extends TableImpl<PlayerRecord> {
         return _pull;
     }
 
+    private transient RefundIncidentPath _refundIncident;
+
+    /**
+     * Get the implicit to-many join path to the <code>refund_incident</code>
+     * table
+     */
+    public RefundIncidentPath refundIncident() {
+        if (_refundIncident == null)
+            _refundIncident = new RefundIncidentPath(this, null, Keys.REFUND_INCIDENT__REFUND_INCIDENT_PLAYER_ID_FKEY.getInverseKey());
+
+        return _refundIncident;
+    }
+
+    private transient RefundLogPath _refundLog;
+
+    /**
+     * Get the implicit to-many join path to the <code>refund_log</code> table
+     */
+    public RefundLogPath refundLog() {
+        if (_refundLog == null)
+            _refundLog = new RefundLogPath(this, null, Keys.REFUND_LOG__REFUND_LOG_PLAYER_ID_FKEY.getInverseKey());
+
+        return _refundLog;
+    }
+
     private transient ShopLimitPath _shopLimit;
 
     /**
@@ -385,12 +438,33 @@ public class Player extends TableImpl<PlayerRecord> {
         return _shopPurchase;
     }
 
+    private transient StorePurchasePath _storePurchase;
+
     /**
-     * Get the implicit many-to-many join path to the <code>currency</code>
+     * Get the implicit to-many join path to the <code>store_purchase</code>
      * table
      */
-    public CurrencyPath currency() {
+    public StorePurchasePath storePurchase() {
+        if (_storePurchase == null)
+            _storePurchase = new StorePurchasePath(this, null, Keys.STORE_PURCHASE__STORE_PURCHASE_PLAYER_ID_FKEY.getInverseKey());
+
+        return _storePurchase;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>currency</code>
+     * table, via the <code>balance_currency_id_fkey</code> key
+     */
+    public CurrencyPath balanceCurrencyIdFkey() {
         return balance().currency();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>currency</code>
+     * table, via the <code>debt_currency_id_fkey</code> key
+     */
+    public CurrencyPath debtCurrencyIdFkey() {
+        return debt().currency();
     }
 
     /**

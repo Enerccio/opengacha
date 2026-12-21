@@ -34,6 +34,9 @@ class DomainErrorTest {
             case DomainError.NotFound e -> "not found";
             case DomainError.Conflict e -> "conflict";
             case DomainError.InsufficientFunds e -> "funds";
+            case DomainError.InDebt e -> "debt";
+            case DomainError.AccountDisabled e -> "disabled";
+            case DomainError.Unavailable e -> "unavailable";
             case DomainError.Validation e -> "validation";
             case DomainError.Forbidden e -> "forbidden";
             case DomainError.Unauthenticated e -> "unauthenticated";

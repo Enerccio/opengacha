@@ -229,6 +229,19 @@ class GachaTest {
     }
 
     @Test
+    void aDebtBlocksPullsWhateverPaysForThem() {
+        free(TICKET, 1);
+        free(PREMIUM, 500);
+        var terms = new org.opengacha.wallet.DebtTerms(java.util.Set.of(org.opengacha.wallet.LotKind.PAID),
+                java.util.Set.of(org.opengacha.wallet.DebtBlock.PULL));
+        runner.inPlayerTransaction(player, tx -> wallet.addDebt(tx, PREMIUM, 100, terms, new SourceRef("refund:1")));
+
+        assertThat(error(() -> pull(1))).isInstanceOf(DomainError.InDebt.class);
+        paid(100);
+        assertThat(pull(1).pulls()).hasSize(1);
+    }
+
+    @Test
     void ticketsPayFirstAndFundingIsAttributedPerPull() {
         free(TICKET, 3);
         paid(1000);

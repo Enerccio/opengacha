@@ -20,6 +20,10 @@ import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
 import static org.opengacha.persistence.jooq.Tables.REGION;
 import static org.opengacha.persistence.jooq.Tables.SHOP_OFFER;
 import static org.opengacha.persistence.jooq.Tables.SHOP_VERSION;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCT;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCTS_VERSION;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCT_GRANT;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCT_LISTING;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -48,6 +52,7 @@ import org.opengacha.config.LoadedConfig;
 import org.opengacha.config.LongRunRates;
 import org.opengacha.config.PityPoolDef;
 import org.opengacha.config.ShopDef;
+import org.opengacha.config.StoreProductsDef;
 import org.opengacha.config.VersionRef;
 import org.opengacha.simulator.ExactAnalysis;
 import org.opengacha.simulator.StateBound;
@@ -110,6 +115,7 @@ public final class CatalogImport {
         run.rateTables();
         run.banners();
         run.shops();
+        run.storeProducts();
         if (!run.problems.isEmpty()) {
             throw Db.conflict("The configuration cannot be imported", run.problems);
         }
@@ -343,6 +349,59 @@ public final class CatalogImport {
                 });
                 created.add(what);
             }
+        }
+
+        /** Store products are append-only versions, like acquisition rules. */
+        void storeProducts() {
+            StoreProductsDef products = config.storeProducts();
+            if (products == null) {
+                return;
+            }
+            String what = "store products v" + products.version();
+            String hash = products.contentHash();
+            Integer latest = dsl.select(DSL.max(STORE_PRODUCTS_VERSION.VERSION)).from(STORE_PRODUCTS_VERSION).fetchOne(0, Integer.class);
+            if (latest != null && latest > products.version()) {
+                problems.add(what + " is older than v" + latest + ", which is already in force");
+                return;
+            }
+            if (latest != null && latest == products.version()) {
+                String stored = dsl.select(STORE_PRODUCTS_VERSION.CONTENT_HASH).from(STORE_PRODUCTS_VERSION)
+                        .where(STORE_PRODUCTS_VERSION.VERSION.eq(latest)).fetchOne(STORE_PRODUCTS_VERSION.CONTENT_HASH);
+                if (hash.equals(stored)) {
+                    unchanged.add(what);
+                } else {
+                    problems.add(what + " already exists with other content; give the change a new version");
+                }
+                return;
+            }
+            dsl.insertInto(STORE_PRODUCTS_VERSION)
+                    .set(STORE_PRODUCTS_VERSION.VERSION, products.version())
+                    .set(STORE_PRODUCTS_VERSION.CONTENT_HASH, hash)
+                    .set(STORE_PRODUCTS_VERSION.CREATED_AT, now)
+                    .set(STORE_PRODUCTS_VERSION.CREATED_BY, actor.id())
+                    .execute();
+            for (StoreProductsDef.Product product : products.products()) {
+                dsl.insertInto(STORE_PRODUCT)
+                        .set(STORE_PRODUCT.VERSION, products.version())
+                        .set(STORE_PRODUCT.PRODUCT_ID, product.id())
+                        .execute();
+                product.storeIds().forEach((store, storeId) -> dsl.insertInto(STORE_PRODUCT_LISTING)
+                        .set(STORE_PRODUCT_LISTING.VERSION, products.version())
+                        .set(STORE_PRODUCT_LISTING.PLATFORM, store.name())
+                        .set(STORE_PRODUCT_LISTING.STORE_PRODUCT_ID, storeId)
+                        .set(STORE_PRODUCT_LISTING.PRODUCT_ID, product.id())
+                        .execute());
+                for (StoreProductsDef.Grant grant : product.grants()) {
+                    dsl.insertInto(STORE_PRODUCT_GRANT)
+                            .set(STORE_PRODUCT_GRANT.VERSION, products.version())
+                            .set(STORE_PRODUCT_GRANT.PRODUCT_ID, product.id())
+                            .set(STORE_PRODUCT_GRANT.CURRENCY_ID, grant.currency().value())
+                            .set(STORE_PRODUCT_GRANT.KIND, grant.paid() ? "PAID" : "FREE")
+                            .set(STORE_PRODUCT_GRANT.AMOUNT, grant.amount())
+                            .execute();
+                }
+            }
+            created.add(what);
         }
 
         private void ruleGrants(AcquisitionRulesDef rules, String subject, String outcome,

@@ -10,6 +10,10 @@ import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_RULE;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.PLAYER;
 import static org.opengacha.persistence.jooq.Tables.REGION;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCT;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCTS_VERSION;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCT_GRANT;
+import static org.opengacha.persistence.jooq.Tables.STORE_PRODUCT_LISTING;
 
 import java.time.Clock;
 import java.time.LocalTime;
@@ -168,6 +172,49 @@ public final class TestData {
                 .set(ACQUISITION_RULE_GRANT.CURRENCY_ID, currency)
                 .set(ACQUISITION_RULE_GRANT.AMOUNT, amount)
                 .execute());
+    }
+
+    /** A version of the store product list, without products yet. */
+    public void storeProducts(int version) {
+        fixture.dsl()
+                .insertInto(STORE_PRODUCTS_VERSION)
+                .set(STORE_PRODUCTS_VERSION.VERSION, version)
+                .set(STORE_PRODUCTS_VERSION.CONTENT_HASH, "0".repeat(63) + version % 10)
+                .set(STORE_PRODUCTS_VERSION.CREATED_AT, now())
+                .set(STORE_PRODUCTS_VERSION.CREATED_BY, "test")
+                .execute();
+    }
+
+    /**
+     * A product sold under its own ID in every store.
+     *
+     * @param paid amount of the paid currency
+     * @param bonus free currency ID to amount
+     */
+    public void storeProduct(int version, String id, String currency, long paid, Map<String, Long> bonus) {
+        fixture.dsl().insertInto(STORE_PRODUCT).set(STORE_PRODUCT.VERSION, version).set(STORE_PRODUCT.PRODUCT_ID, id).execute();
+        for (String platform : List.of("APPLE", "GOOGLE", "WEB")) {
+            fixture.dsl()
+                    .insertInto(STORE_PRODUCT_LISTING)
+                    .set(STORE_PRODUCT_LISTING.VERSION, version)
+                    .set(STORE_PRODUCT_LISTING.PLATFORM, platform)
+                    .set(STORE_PRODUCT_LISTING.STORE_PRODUCT_ID, id)
+                    .set(STORE_PRODUCT_LISTING.PRODUCT_ID, id)
+                    .execute();
+        }
+        storeProductGrant(version, id, currency, "PAID", paid);
+        bonus.forEach((free, amount) -> storeProductGrant(version, id, free, "FREE", amount));
+    }
+
+    private void storeProductGrant(int version, String id, String currency, String kind, long amount) {
+        fixture.dsl()
+                .insertInto(STORE_PRODUCT_GRANT)
+                .set(STORE_PRODUCT_GRANT.VERSION, version)
+                .set(STORE_PRODUCT_GRANT.PRODUCT_ID, id)
+                .set(STORE_PRODUCT_GRANT.CURRENCY_ID, currency)
+                .set(STORE_PRODUCT_GRANT.KIND, kind)
+                .set(STORE_PRODUCT_GRANT.AMOUNT, amount)
+                .execute();
     }
 
     /** What a grant source may grant, and its limits (null for none). */

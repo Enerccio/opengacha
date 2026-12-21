@@ -11,3 +11,6 @@ opengacha:
       daily-reset: "05:00"
   auth:
     dev-identities: true
+  payments:
+    fake-stores: true
+    process-interval: 0      # tests run the jobs themselves

@@ -93,6 +93,8 @@ public final class ConfigLoader {
     private final Map<String, AcquisitionRulesDef> acquisitionRules = new LinkedHashMap<>();
     private final Map<String, GrantSourceDef> grantSources = new LinkedHashMap<>();
     private final Map<String, ShopDef> shops = new LinkedHashMap<>();
+    private final List<YamlNode> rawStoreProducts = new ArrayList<>();
+    private @Nullable StoreProductsDef storeProducts;
     private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
     private final Map<CurrencyId, CurrencyDef> currencies = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
@@ -116,7 +118,7 @@ public final class ConfigLoader {
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
         return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
                 loader.bannerTypes, loader.banners, loader.currencies, loader.acquisitionRules, loader.grantSources,
-                loader.shops);
+                loader.shops, loader.storeProducts);
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -154,6 +156,10 @@ public final class ConfigLoader {
         YamlNode shop = top.optional("shop");
         if (shop != null) {
             shop(shop);
+        }
+        YamlNode products = top.optional("store_products");
+        if (products != null) {
+            rawStoreProducts.add(products);
         }
         top.finish();
     }
@@ -268,6 +274,7 @@ public final class ConfigLoader {
         for (RawEntry raw : rawAcquisition) {
             acquisitionRules(raw.entry(), raw.path());
         }
+        rawStoreProducts.forEach(this::storeProducts);
     }
 
     // ---------------------------------------------------------------- acquisition rules
@@ -420,6 +427,92 @@ public final class ConfigLoader {
             }
         }
         return grants;
+    }
+
+    // ---------------------------------------------------------------- store products
+
+    private void storeProducts(YamlNode node) {
+        Fields fields = Fields.of(node, "store_products", problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        List<StoreProductsDef.Product> products = new ArrayList<>();
+        Map<String, String> listed = new java.util.HashMap<>();
+        YamlNode productsNode = fields.required("products");
+        forEachEntry(productsNode, fields.path("products"), (entry, path) -> {
+            StoreProductsDef.Product product = storeProduct(entry, path);
+            if (product == null) {
+                return;
+            }
+            product.storeIds().forEach((store, storeId) -> {
+                String other = listed.putIfAbsent(store + ":" + storeId, product.id());
+                if (other != null) {
+                    problems.add(entry.keyLocation(), path, "store ID " + storeId + " is already used by product " + other);
+                }
+            });
+            products.add(product);
+        });
+        fields.finish();
+        if (version == null || problems.size() > before) {
+            return;
+        }
+        if (products.isEmpty()) {
+            problems.add(fields.location(), fields.path("products"), "a product list needs at least one product");
+        } else if (storeProducts != null) {
+            problems.add(fields.location(), "store_products", "store products are already defined at " + storeProducts.location()
+                    + "; a bundle holds one version");
+        } else {
+            storeProducts = new StoreProductsDef(version, products, fields.location());
+        }
+    }
+
+    private StoreProductsDef.@Nullable Product storeProduct(YamlNode.Entry entry, String path) {
+        String id = parse(entry.key(), entry.keyLocation(), path, ConfigLoader::slug);
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (id == null || fields == null) {
+            return null;
+        }
+        int before = problems.size();
+        Map<StoreProductsDef.Store, String> storeIds = new LinkedHashMap<>();
+        Fields stores = Fields.of(fields.required("store_ids"), fields.path("store_ids"), problems);
+        if (stores != null) {
+            for (StoreProductsDef.Store store : StoreProductsDef.Store.values()) {
+                String key = store.name().toLowerCase(java.util.Locale.ROOT);
+                String storeId = values.parsed(stores.optional(key), stores.path(key), text -> {
+                    if (!text.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,254}")) {
+                        throw new IllegalArgumentException("a store product ID has 1-255 letters, digits, '.', '_' or '-', got '" + text + "'");
+                    }
+                    return text;
+                });
+                if (storeId != null) {
+                    storeIds.put(store, storeId);
+                }
+            }
+            stores.finish();
+            if (storeIds.isEmpty() && problems.size() == before) {
+                problems.add(stores.location(), fields.path("store_ids"), "a product needs an ID in at least one store");
+            }
+        }
+        List<StoreProductsDef.Grant> grants = new ArrayList<>();
+        forEachEntry(fields.required("grants"), fields.path("grants"), (grant, grantPath) -> {
+            Long amount = values.integer(grant.value(), grantPath, 1L, 1_000_000_000L);
+            CurrencyDef currency = currencies.values().stream()
+                    .filter(def -> def.fundingSources().contains(grant.key())).findFirst().orElse(null);
+            if (currency == null) {
+                problems.add(grant.keyLocation(), grantPath, "unknown currency; write <premium currency>_paid,"
+                        + " <premium currency>_free, or the ID of another currency");
+            } else if (amount != null) {
+                boolean paid = currency.kind() == CurrencyDef.Kind.PREMIUM && grant.key().endsWith("_paid");
+                grants.add(new StoreProductsDef.Grant(currency.id(), paid, amount));
+            }
+        });
+        fields.finish();
+        if (problems.size() == before && grants.stream().filter(StoreProductsDef.Grant::paid).count() != 1) {
+            problems.add(fields.location(), fields.path("grants"), "a product grants exactly one paid currency (<currency>_paid)");
+        }
+        return problems.size() > before ? null : new StoreProductsDef.Product(id, storeIds, grants, entry.keyLocation());
     }
 
     // ---------------------------------------------------------------- shops

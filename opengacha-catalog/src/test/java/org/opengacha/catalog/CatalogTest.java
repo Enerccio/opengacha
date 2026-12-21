@@ -206,6 +206,19 @@ class CatalogTest {
     }
 
     @Test
+    void storeProductsAreAppendOnlyVersions() {
+        Function<Integer, java.util.function.LongFunction<LoadedConfig>> products = version -> amount -> ConfigLoader.load(
+                new ConfigSource("products.yaml", "currencies: { gem: { kind: premium } }\nstore_products: { version: " + version
+                        + ", products: { gems: { store_ids: { web: gems }, grants: { gem_paid: " + amount + ", gem_free: 1 } } } }"));
+
+        assertThat(importBundle(products.apply(1).apply(60)).created()).contains("store products v1");
+        assertThat(importBundle(products.apply(1).apply(60)).unchanged()).contains("store products v1");
+        assertThat(error(() -> importBundle(products.apply(1).apply(70))).message()).contains("give the change a new version");
+        assertThat(importBundle(products.apply(2).apply(70)).created()).contains("store products v2");
+        assertThat(error(() -> importBundle(products.apply(1).apply(60))).message()).contains("older than v2");
+    }
+
+    @Test
     void changedDraftsAreReplacedAndNeedApprovalAgain() {
         importBundle(bundle());
         run(dsl -> versions.approve(dsl, CHAR_V1, BOB));

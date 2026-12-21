@@ -45,6 +45,7 @@ import org.opengacha.persistence.jooq.tables.BannerRegionChange.BannerRegionChan
 import org.opengacha.persistence.jooq.tables.Currency.CurrencyPath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd.CurrencyScopeEndPath;
+import org.opengacha.persistence.jooq.tables.Debt.DebtPath;
 import org.opengacha.persistence.jooq.tables.GrantRecord.GrantRecordPath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
 import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
@@ -53,8 +54,11 @@ import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
+import org.opengacha.persistence.jooq.tables.RefundIncident.RefundIncidentPath;
+import org.opengacha.persistence.jooq.tables.RefundLog.RefundLogPath;
 import org.opengacha.persistence.jooq.tables.ShopLimit.ShopLimitPath;
 import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
+import org.opengacha.persistence.jooq.tables.StorePurchase.StorePurchasePath;
 import org.opengacha.persistence.jooq.tables.records.RegionRecord;
 
 
@@ -284,6 +288,18 @@ public class Region extends TableImpl<RegionRecord> {
         return _currencyScopeEnd;
     }
 
+    private transient DebtPath _debt;
+
+    /**
+     * Get the implicit to-many join path to the <code>debt</code> table
+     */
+    public DebtPath debt() {
+        if (_debt == null)
+            _debt = new DebtPath(this, null, Keys.DEBT__DEBT_REGION_ID_FKEY.getInverseKey());
+
+        return _debt;
+    }
+
     private transient GrantRecordPath _grantRecord;
 
     /**
@@ -382,6 +398,31 @@ public class Region extends TableImpl<RegionRecord> {
         return _pull;
     }
 
+    private transient RefundIncidentPath _refundIncident;
+
+    /**
+     * Get the implicit to-many join path to the <code>refund_incident</code>
+     * table
+     */
+    public RefundIncidentPath refundIncident() {
+        if (_refundIncident == null)
+            _refundIncident = new RefundIncidentPath(this, null, Keys.REFUND_INCIDENT__REFUND_INCIDENT_REGION_ID_FKEY.getInverseKey());
+
+        return _refundIncident;
+    }
+
+    private transient RefundLogPath _refundLog;
+
+    /**
+     * Get the implicit to-many join path to the <code>refund_log</code> table
+     */
+    public RefundLogPath refundLog() {
+        if (_refundLog == null)
+            _refundLog = new RefundLogPath(this, null, Keys.REFUND_LOG__REFUND_LOG_REGION_ID_FKEY.getInverseKey());
+
+        return _refundLog;
+    }
+
     private transient ShopLimitPath _shopLimit;
 
     /**
@@ -405,6 +446,19 @@ public class Region extends TableImpl<RegionRecord> {
             _shopPurchase = new ShopPurchasePath(this, null, Keys.SHOP_PURCHASE__SHOP_PURCHASE_REGION_ID_FKEY.getInverseKey());
 
         return _shopPurchase;
+    }
+
+    private transient StorePurchasePath _storePurchase;
+
+    /**
+     * Get the implicit to-many join path to the <code>store_purchase</code>
+     * table
+     */
+    public StorePurchasePath storePurchase() {
+        if (_storePurchase == null)
+            _storePurchase = new StorePurchasePath(this, null, Keys.STORE_PURCHASE__STORE_PURCHASE_REGION_ID_FKEY.getInverseKey());
+
+        return _storePurchase;
     }
 
     /**

@@ -17,11 +17,12 @@ final class WalletApi {
     record WalletResponse(List<BalanceResponse> balances) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record BalanceResponse(String currency, long amount, long paid, long free, long expiringSoon, @Nullable Instant nextExpiry) {
+    record BalanceResponse(String currency, long amount, long paid, long free, long expiringSoon, @Nullable Instant nextExpiry,
+            long debt) {
 
         static BalanceResponse of(BalanceView view) {
             return new BalanceResponse(view.currency().value(), view.amount().value(), view.paid().value(),
-                    view.free().value(), view.expiringSoon().value(), view.nextExpiry());
+                    view.free().value(), view.expiringSoon().value(), view.nextExpiry(), view.debt().value());
         }
     }
 

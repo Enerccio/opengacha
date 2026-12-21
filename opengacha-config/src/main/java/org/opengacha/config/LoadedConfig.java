@@ -3,6 +3,7 @@ package org.opengacha.config;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.opengacha.common.id.BannerId;
 import org.opengacha.common.id.BannerTypeId;
 import org.opengacha.common.id.CategoryId;
@@ -28,7 +29,8 @@ public record LoadedConfig(
         Map<CurrencyId, CurrencyDef> currencies,
         Map<String, AcquisitionRulesDef> acquisitionRules,
         Map<String, GrantSourceDef> grantSources,
-        Map<String, ShopDef> shops) {
+        Map<String, ShopDef> shops,
+        @Nullable StoreProductsDef storeProducts) {
 
     public LoadedConfig {
         acquisitionRules = Map.copyOf(acquisitionRules);

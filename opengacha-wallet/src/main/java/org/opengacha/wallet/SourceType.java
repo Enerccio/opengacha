@@ -26,5 +26,7 @@ public enum SourceType {
     /** Currency converted because a grant went over a cap. */
     OVERFLOW_CONVERSION,
     /** Lots that reached their expiry. */
-    EXPIRY
+    EXPIRY,
+    /** Paying down a debt left by a refund. */
+    DEBT
 }

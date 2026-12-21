@@ -6,8 +6,8 @@ An optional operator console: the OpenGacha server plus a web UI under `/console
 
 - **Import**: load a configuration bundle (upload the YAML files, or import the example bundle) and see what was created, updated, unchanged or deprecated, or why the bundle was refused.
 - **Rate tables, Banners, Shops**: the catalog lifecycle. Whoever imported a version cannot approve it, so approval needs a second console user. Publishing a rate table shows the pity compatibility diff and asks for a confirmation when the change is worse for players. Published banners show their state per region, with the kill switch (pause and resume, with a reason).
-- **Players**: search by ID or display name. A player's page shows the wallet, ledger, items, pulls, shop purchases, pity counters and account log. Admins can grant through the audited `admin_grant` source and change the account class.
-- **Demo store** (off by default): the player side, played as any player. Create a demo player, add premium currency with simulated purchases, pull on live banners (with their odds), buy from shops and see the collection. Every action goes through the same services as the player API. Simulated purchases create real paid lots with a `demo-purchase:` reference, so never enable the demo store on a server with real players.
+- **Players**: search by ID or display name. A player's page shows the wallet, ledger, items, pulls, shop and store purchases, debts, pity counters and account log. Admins can grant through the audited `admin_grant` source, change the account class, and disable, enable or flag the account.
+- **Demo store** (off by default): the player side, played as any player. Create a demo player, buy the configured store products with simulated purchases, refund them to see the clawback policy work, pull on live banners (with their odds), buy from shops and see the collection. Every action goes through the same services as the player API. Simulated purchases are credited as real ones, marked as tests, so never enable the demo store on a server with real players.
 
 ## Configuration
 

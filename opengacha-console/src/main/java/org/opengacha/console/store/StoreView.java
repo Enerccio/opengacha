@@ -34,16 +34,12 @@ import org.opengacha.account.Account;
 import org.opengacha.account.Accounts;
 import org.opengacha.account.DevIdentityVerifier;
 import org.opengacha.account.LoginIdentity;
-import org.opengacha.admin.CatalogOverview;
 import org.opengacha.admin.PlayerDirectory;
 import org.opengacha.admin.PlayerSummary;
 import org.opengacha.catalog.BannerView;
 import org.opengacha.catalog.Banners;
 import org.opengacha.catalog.PullPricing;
-import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.ItemId;
-import org.opengacha.common.id.SourceRef;
-import org.opengacha.common.value.Money;
 import org.opengacha.config.ShopDef;
 import org.opengacha.console.ConsoleProperties;
 import org.opengacha.console.Roles;
@@ -56,6 +52,13 @@ import org.opengacha.gacha.PullResult;
 import org.opengacha.gacha.RewardGrant;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.OwnedItem;
+import org.opengacha.payments.DebtStatus;
+import org.opengacha.payments.Payments;
+import org.opengacha.payments.ProductView;
+import org.opengacha.payments.PurchaseSummary;
+import org.opengacha.payments.Refunds;
+import org.opengacha.payments.store.StoreNotification;
+import org.opengacha.payments.store.VerifiedPurchase;
 import org.opengacha.persistence.TransactionRunner;
 import org.opengacha.persistence.region.Region;
 import org.opengacha.persistence.region.RegionStore;
@@ -63,31 +66,29 @@ import org.opengacha.shop.OfferView;
 import org.opengacha.shop.Purchase;
 import org.opengacha.shop.Shops;
 import org.opengacha.wallet.BalanceView;
-import org.opengacha.wallet.Grant;
 import org.opengacha.wallet.Platform;
 import org.opengacha.wallet.Wallet;
 
 /**
  * The demo store: the player side of the backend, played as any player. Everything goes through
  * the same services as the player API: pulls, shop purchases, the wallet. Premium currency comes
- * from simulated purchases (paid lots with a demo reference) until real payments exist.
+ * from simulated store purchases, credited and refunded as real ones are, but marked as tests.
  */
 @Route("store")
 @PageTitle("Demo store")
 @RolesAllowed(Roles.ADMIN)
 public class StoreView extends VerticalLayout implements BeforeEnterObserver {
 
-    private static final List<Long> PACKS = List.of(160L, 1_600L, 16_000L);
-
     private final TransactionRunner transactions;
     private final ConsoleProperties properties;
     private final PlayerDirectory directory;
-    private final CatalogOverview catalog;
     private final RegionStore regions;
     private final Accounts accounts;
     private final Banners banners;
     private final Gacha gacha;
     private final Shops shops;
+    private final Payments payments;
+    private final Refunds refunds;
     private final Wallet wallet;
     private final Inventory inventory;
     private final Clock clock;
@@ -95,18 +96,19 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
     private final Div content = new Div();
     private PlayerSummary player;
 
-    public StoreView(TransactionRunner transactions, ConsoleProperties properties, PlayerDirectory directory, CatalogOverview catalog,
-            RegionStore regions, Accounts accounts, Banners banners, Gacha gacha, Shops shops, Wallet wallet, Inventory inventory,
-            Clock clock) {
+    public StoreView(TransactionRunner transactions, ConsoleProperties properties, PlayerDirectory directory,
+            RegionStore regions, Accounts accounts, Banners banners, Gacha gacha, Shops shops, Payments payments, Refunds refunds,
+            Wallet wallet, Inventory inventory, Clock clock) {
         this.transactions = transactions;
         this.properties = properties;
         this.directory = directory;
-        this.catalog = catalog;
         this.regions = regions;
         this.accounts = accounts;
         this.banners = banners;
         this.gacha = gacha;
         this.shops = shops;
+        this.payments = payments;
+        this.refunds = refunds;
         this.wallet = wallet;
         this.inventory = inventory;
         this.clock = clock;
@@ -193,7 +195,8 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
             Span amount = new Span(String.valueOf(balance.amount().value()));
             amount.addClassName("og-big");
             Span detail = new Span(balance.currency().value() + (balance.paid().value() > 0 ? " · paid " + balance.paid().value()
-                    + ", free " + balance.free().value() : ""));
+                    + ", free " + balance.free().value() : "")
+                    + (balance.debt().value() > 0 ? " · owes " + balance.debt().value() : ""));
             detail.addClassName("og-muted");
             card.add(amount, new Div(detail));
             cards.add(card);
@@ -204,24 +207,47 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         HorizontalLayout buy = new HorizontalLayout();
         buy.setAlignItems(FlexComponent.Alignment.BASELINE);
         buy.add(new Span("Simulated purchase:"));
-        Map<String, String> currencies = transactions.inTransaction(catalog::currencies);
-        currencies.forEach((currency, kind) -> {
-            if (kind.equals("PREMIUM")) {
-                for (long pack : PACKS) {
-                    buy.add(new Button("+" + pack + " " + currency, click -> {
-                        if (Actions.run(() -> transactions.inPlayerTransaction(player.id(), tx -> wallet.grant(tx,
-                                Grant.paid(new CurrencyId(currency), pack, new SourceRef("demo-purchase:" + UUID.randomUUID()),
-                                        Platform.WEB, Money.of(1, "USD")))), null)) {
-                            render();
-                        }
-                    }));
+        List<ProductView> products = transactions.inTransaction(dsl -> payments.products(dsl, Platform.WEB));
+        for (ProductView product : products) {
+            buy.add(new Button(product.productId(), click -> {
+                VerifiedPurchase purchase = new VerifiedPurchase("demo-" + UUID.randomUUID(), product.storeProductId(), 1,
+                        clock.instant(), null, player.id(), true);
+                if (Actions.run(() -> transactions.inPlayerTransaction(player.id(), tx -> payments.credit(tx, Platform.WEB, purchase)), null)) {
+                    render();
                 }
-            }
-        });
-        if (buy.getComponentCount() == 1) {
-            buy.add(new Span("no premium currency in the catalog"));
+            }));
         }
+        if (products.isEmpty()) {
+            buy.add(new Span("no web store products in the catalog"));
+        } else {
+            buy.add(new Button("Refund the last purchase", click -> refundLast()));
+        }
+        DebtStatus debt = transactions.inTransaction(dsl -> refunds.status(dsl, player.id()));
+        if (!debt.debts().isEmpty()) {
+            buy.add(new Span("In debt after a refund"
+                    + (debt.graceEndsAt() == null ? "" : "; cover it before " + Format.at(debt.graceEndsAt()))));
+        }
+        buy.getStyle().set("flex-wrap", "wrap");
         return new VerticalLayout(cards, buy);
+    }
+
+    /** What the store would do: report a refund, which is then processed as the clawback policy says. */
+    private void refundLast() {
+        PurchaseSummary last = transactions.inTransaction(dsl -> payments.history(dsl, player.id(), 100)).stream()
+                .filter(p -> p.sandbox() && p.refundedAt() == null).findFirst().orElse(null);
+        if (last == null) {
+            Actions.error("Nothing to refund");
+            return;
+        }
+        if (Actions.run(() -> {
+            transactions.inTransaction(dsl -> refunds.receive(dsl, last.platform(), List.of(new StoreNotification(
+                    StoreNotification.Kind.REFUND, "demo-" + UUID.randomUUID(), last.storeTransactionId(), clock.instant()))));
+            refunds.processDue(100, (event, failure) -> {
+                throw failure;
+            });
+        }, "Refunded " + last.productId())) {
+            render();
+        }
     }
 
     // ---------------------------------------------------------------- banners

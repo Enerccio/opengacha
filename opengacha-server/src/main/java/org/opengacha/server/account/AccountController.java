@@ -81,6 +81,9 @@ class AccountController {
         Region region = region(request.region());
         Account account = transactions.inTransaction(dsl -> accounts.findByIdentity(dsl, identity, region.id()))
                 .orElseThrow(() -> new DomainException(new DomainError.NotFound("Account in region", region.code())));
+        if (account.disabled()) {
+            throw new DomainException(new DomainError.AccountDisabled());
+        }
         IssuedSession issued = sessions.issue(account.id(), identity);
         return SessionResponse.of(issued, AccountResponse.of(account, region.code()));
     }

@@ -103,6 +103,11 @@ public final class Accounts {
         return dsl.selectFrom(PLAYER).where(PLAYER.PLAYER_ID.eq(id.value())).fetchOptional().map(Accounts::account);
     }
 
+    /** Whether the account is disabled; false for an unknown player. */
+    public boolean disabled(DSLContext dsl, PlayerId id) {
+        return dsl.fetchExists(PLAYER, PLAYER.PLAYER_ID.eq(id.value()), PLAYER.DISABLED_AT.isNotNull());
+    }
+
     /** The account {@code identity} owns in {@code region}. */
     public Optional<Account> findByIdentity(DSLContext dsl, LoginIdentity identity, RegionId region) {
         return dsl.select(PLAYER.fields())
@@ -180,7 +185,9 @@ public final class Accounts {
                 row.getStoreCountry(),
                 AgeStatus.valueOf(row.getAgeStatus()),
                 row.getGuardianConsent(),
-                row.getCreatedAt().toInstant());
+                row.getCreatedAt().toInstant(),
+                row.getDisabledAt() == null ? null : row.getDisabledAt().toInstant(),
+                row.getFlaggedAt() == null ? null : row.getFlaggedAt().toInstant());
     }
 
     private static DomainException conflict(LoginIdentity identity, RegionId region) {

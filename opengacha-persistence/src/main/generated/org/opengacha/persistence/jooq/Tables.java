@@ -22,6 +22,7 @@ import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
+import org.opengacha.persistence.jooq.tables.Debt;
 import org.opengacha.persistence.jooq.tables.GrantLine;
 import org.opengacha.persistence.jooq.tables.GrantRecord;
 import org.opengacha.persistence.jooq.tables.GrantSource;
@@ -39,11 +40,19 @@ import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
+import org.opengacha.persistence.jooq.tables.RefundEvent;
+import org.opengacha.persistence.jooq.tables.RefundIncident;
+import org.opengacha.persistence.jooq.tables.RefundLog;
 import org.opengacha.persistence.jooq.tables.Region;
 import org.opengacha.persistence.jooq.tables.ShopLimit;
 import org.opengacha.persistence.jooq.tables.ShopOffer;
 import org.opengacha.persistence.jooq.tables.ShopPurchase;
 import org.opengacha.persistence.jooq.tables.ShopVersion;
+import org.opengacha.persistence.jooq.tables.StoreProduct;
+import org.opengacha.persistence.jooq.tables.StoreProductGrant;
+import org.opengacha.persistence.jooq.tables.StoreProductListing;
+import org.opengacha.persistence.jooq.tables.StoreProductsVersion;
+import org.opengacha.persistence.jooq.tables.StorePurchase;
 
 
 /**
@@ -163,6 +172,13 @@ public class Tables {
     public static final CurrencyScopeEnd CURRENCY_SCOPE_END = CurrencyScopeEnd.CURRENCY_SCOPE_END;
 
     /**
+     * Refunded currency that was already spent: the negative part of a balance.
+     * balance.amount stays the sum of lots; paying a debt down is a SPEND with
+     * source DEBT. owed = 0 once covered.
+     */
+    public static final Debt DEBT = Debt.DEBT;
+
+    /**
      * Append-only. What a grant contained: currency amounts and item copies.
      */
     public static final GrantLine GRANT_LINE = GrantLine.GRANT_LINE;
@@ -269,6 +285,23 @@ public class Tables {
     public static final RateTableVersion RATE_TABLE_VERSION = RateTableVersion.RATE_TABLE_VERSION;
 
     /**
+     * Refunds and chargebacks as the stores reported them, processed in the
+     * background. Only the processing columns change.
+     */
+    public static final RefundEvent REFUND_EVENT = RefundEvent.REFUND_EVENT;
+
+    /**
+     * Refunds and chargebacks close together count as one incident (§12).
+     */
+    public static final RefundIncident REFUND_INCIDENT = RefundIncident.REFUND_INCIDENT;
+
+    /**
+     * Append-only. Every step of the clawback policy, for audits and for
+     * warning the player.
+     */
+    public static final RefundLog REFUND_LOG = RefundLog.REFUND_LOG;
+
+    /**
      * Server regions. Each region has its own economy; an account belongs to
      * exactly one.
      */
@@ -297,4 +330,31 @@ public class Tables {
      * is frozen forever; the highest published version of a shop is in force.
      */
     public static final ShopVersion SHOP_VERSION = ShopVersion.SHOP_VERSION;
+
+    /**
+     * The table <code>store_product</code>.
+     */
+    public static final StoreProduct STORE_PRODUCT = StoreProduct.STORE_PRODUCT;
+
+    /**
+     * The table <code>store_product_grant</code>.
+     */
+    public static final StoreProductGrant STORE_PRODUCT_GRANT = StoreProductGrant.STORE_PRODUCT_GRANT;
+
+    /**
+     * Append-only. A product's ID in each store that sells it.
+     */
+    public static final StoreProductListing STORE_PRODUCT_LISTING = StoreProductListing.STORE_PRODUCT_LISTING;
+
+    /**
+     * Append-only. Versions of the store product list; the highest is in force.
+     */
+    public static final StoreProductsVersion STORE_PRODUCTS_VERSION = StoreProductsVersion.STORE_PRODUCTS_VERSION;
+
+    /**
+     * Append-only. A verified store purchase, credited once. Its lots carry
+     * source_ref iap:&lt;purchase_id&gt;, bonuses
+     * iap:&lt;purchase_id&gt;:bonus.
+     */
+    public static final StorePurchase STORE_PURCHASE = StorePurchase.STORE_PURCHASE;
 }

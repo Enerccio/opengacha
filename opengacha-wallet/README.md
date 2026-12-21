@@ -21,7 +21,7 @@ transaction: a pull's cost, its rewards and its results commit together or not a
 | Table | What it holds |
 |---|---|
 | `currency` | Definitions imported from the catalog's `currencies:` section. Never deleted; kind and scope never change. |
-| `ledger` | Append-only. Every change: delta, balance after, reason (`GRANT`, `SPEND`, `EXPIRY`, `SCOPE_END`, `CONVERSION`), source type and reference. |
+| `ledger` | Append-only. Every change: delta, balance after, reason (`GRANT`, `SPEND`, `EXPIRY`, `SCOPE_END`, `CONVERSION`, `REFUND`), source type and reference. |
 | `balance` | The cached balance per player and currency, rebuildable from the ledger. Never negative. |
 | `currency_lot` | Where currency came from: `PAID`/`FREE`, grant class (`INTERNAL` for testers, streamers, staff), source, platform, unit value, expiry. Only `remaining` changes, and only downwards. |
 | `lot_consumption` | Append-only. Which lots each spend, expiry or conversion drew from. |
@@ -85,3 +85,11 @@ The config loader checks each currency (a premium currency has no scope or cap, 
 `on_overflow`, a scoped currency needs `on_scope_end`, conversion targets exist, overflow
 conversions don't loop). `BundleChecks`, run on catalog import, checks that every currency a reward
 rule grants exists and fits the banners using it, and that every `funded_by` source is real.
+
+## Refunds and debt
+
+`Wallet.refund` takes back what is left of a purchase's lots and reports what was spent; `addDebt`
+turns that into a `debt`. The balance never goes below zero: the debt is stored beside it, so lots,
+balance and ledger still add up, and the net balance is `amount - debt`. Any grant the debt's terms
+allow pays it down in the same transaction, as a `SPEND` with source `DEBT`. `requireNoDebt` refuses
+what the debt blocks. The policy behind this is in opengacha-payments.

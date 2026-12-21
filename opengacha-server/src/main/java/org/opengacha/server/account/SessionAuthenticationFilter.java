@@ -5,8 +5,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Optional;
+import java.util.function.Predicate;
+import org.opengacha.account.Session;
 import org.opengacha.account.Sessions;
+import org.opengacha.common.error.DomainError;
+import org.opengacha.common.id.PlayerId;
 import org.opengacha.server.web.RequestLogContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -19,9 +25,12 @@ final class SessionAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER = "Bearer ";
 
     private final Sessions sessions;
+    private final Predicate<PlayerId> disabled;
 
-    SessionAuthenticationFilter(Sessions sessions) {
+    /** @param disabled whether an account is disabled now; asked on every request, so it works at once */
+    SessionAuthenticationFilter(Sessions sessions, Predicate<PlayerId> disabled) {
         this.sessions = sessions;
+        this.disabled = disabled;
     }
 
     @Override
@@ -30,11 +39,22 @@ final class SessionAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
             String token = header.substring(BEARER.length()).strip();
-            sessions.resolve(token).ifPresent(session -> {
+            Optional<Session> found = sessions.resolve(token);
+            if (found.isPresent() && !openWhileDisabled(request) && disabled.test(found.get().player())) {
+                Problems.write(request, response, new DomainError.AccountDisabled(), HttpStatus.FORBIDDEN, "Account disabled");
+                return;
+            }
+            found.ifPresent(session -> {
                 SecurityContextHolder.getContext().setAuthentication(new AuthenticatedPlayer(session, token));
                 RequestLogContext.player(session.player());
             });
         }
         chain.doFilter(request, response);
+    }
+
+    /** Money already paid is always credited, and anyone can log out. */
+    private static boolean openWhileDisabled(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return (request.getMethod().equals("POST") && path.startsWith("/payments/")) || path.startsWith("/sessions");
     }
 }
