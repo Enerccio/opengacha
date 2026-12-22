@@ -10,6 +10,7 @@ import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULES_VERSION;
 import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE_GRANT;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_COST;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_PRICING;
+import static org.opengacha.persistence.jooq.Tables.CAMPAIGN;
 import static org.opengacha.persistence.jooq.Tables.CATALOG_DOCUMENT;
 import static org.opengacha.persistence.jooq.Tables.CATEGORY;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE;
@@ -44,6 +45,7 @@ import org.opengacha.config.BannerDef;
 import org.opengacha.config.BannerTypeDef;
 import org.opengacha.config.AcquisitionRulesDef;
 import org.opengacha.config.BundleChecks;
+import org.opengacha.config.CampaignDef;
 import org.opengacha.config.GrantSourceDef;
 import org.opengacha.config.CategoryDef;
 import org.opengacha.config.CurrencyDef;
@@ -62,6 +64,7 @@ import org.opengacha.simulator.StateBound;
 import org.opengacha.simulator.StateLimitException;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
+import org.opengacha.persistence.jooq.tables.records.CampaignRecord;
 import org.opengacha.persistence.jooq.tables.records.CatalogDocumentRecord;
 import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
@@ -107,21 +110,25 @@ public final class CatalogImport {
     /** @throws org.opengacha.common.error.DomainException a conflict listing everything refused */
     public ImportReport importConfig(DSLContext dsl, LoadedConfig config, Actor actor) {
         Run run = new Run(dsl, config, actor, Db.now(clock), maxExactStates);
-        BundleChecks.check(config).forEach(problem -> run.problems.add(problem.toString()));
-        run.categories();
-        run.items();
-        run.pityPools();
-        run.bannerTypes();
-        run.currencies();
-        run.pricing();
-        run.acquisitionRules();
-        run.grantSources();
-        run.rateTables();
-        run.banners();
-        run.shops();
-        run.storeProducts();
-        run.document(config.priceCatalog());
-        run.document(config.jurisdictionPolicies());
+        if (!config.onlyCampaigns()) {
+            BundleChecks.check(config).forEach(problem -> run.problems.add(problem.toString()));
+            run.categories();
+            run.items();
+            run.pityPools();
+            run.bannerTypes();
+            run.currencies();
+            run.pricing();
+            run.acquisitionRules();
+            run.grantSources();
+            run.rateTables();
+            run.banners();
+            run.shops();
+            run.storeProducts();
+            run.document(config.priceCatalog());
+            run.document(config.jurisdictionPolicies());
+            run.document(config.dropTypes());
+        }
+        config.campaigns().forEach(run::campaign);
         if (!run.problems.isEmpty()) {
             throw Db.conflict("The configuration cannot be imported", run.problems);
         }
@@ -357,7 +364,40 @@ public final class CatalogImport {
             }
         }
 
-        /** Price catalogs and policies are drafts with the same rules as shops. */
+        /** Campaigns have no versions: a draft can change, a published one never does. */
+        void campaign(CampaignDef campaign) {
+            String what = campaign.kind().label() + " " + campaign.id();
+            String hash = campaign.contentHash();
+            CampaignRecord row = dsl.selectFrom(CAMPAIGN)
+                    .where(CAMPAIGN.KIND.eq(campaign.kind().name()), CAMPAIGN.CAMPAIGN_ID.eq(campaign.id()))
+                    .fetchOne();
+            if (row != null && row.getContentHash().equals(hash)) {
+                unchanged.add(what);
+                return;
+            }
+            if (row != null && row.getApprovedBy() != null && row.getPublishedBy() != null) {
+                problems.add(what + " was published and is frozen, but the configuration changed it; give the change a new ID");
+                return;
+            }
+            (row == null ? created : updated).add(what);
+            if (row == null) {
+                row = dsl.newRecord(CAMPAIGN);
+                row.setKind(campaign.kind().name());
+                row.setCampaignId(campaign.id());
+            }
+            row.setState(VersionState.DRAFT.name());
+            row.setApprovedBy(null);
+            row.setApprovedAt(null);
+            row.setContent(campaign.canonical());
+            row.setContentHash(hash);
+            row.setSharedCode(campaign.promo() == null ? null : campaign.promo().code());
+            row.setEndsAt(Db.at(campaign.until()));
+            row.setAuthoredBy(actor.id());
+            row.setAuthoredAt(now);
+            row.store();
+        }
+
+        /** Price catalogs, policies and drop types are drafts with the same rules as shops. */
         void document(@Nullable VersionedDocument document) {
             if (document == null) {
                 return;

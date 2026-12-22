@@ -92,7 +92,7 @@ public class ImportView extends VerticalLayout {
                 example,
                 new H2("Or upload a bundle"),
                 new Paragraph("Upload every file of the bundle: the import checks them together, and anything the bundle "
-                        + "no longer has is deprecated."),
+                        + "no longer has is deprecated. Files that hold only campaigns can be uploaded by themselves."),
                 upload, files, new HorizontalLayout(importUploaded, clear), result);
     }
 

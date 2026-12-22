@@ -12,13 +12,13 @@ import org.springframework.http.MediaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Error responses written by security filters, in the RFC 9457 shape DomainExceptionHandler produces. */
-final class Problems {
+public final class Problems {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private Problems() {}
 
-    static void write(HttpServletRequest request, HttpServletResponse response, DomainError error, HttpStatus status, String title)
+    public static void write(HttpServletRequest request, HttpServletResponse response, DomainError error, HttpStatus status, String title)
             throws IOException {
         Map<String, Object> problem = new LinkedHashMap<>();
         problem.put("type", "urn:opengacha:error:" + error.code());

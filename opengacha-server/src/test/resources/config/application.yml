@@ -14,3 +14,11 @@ opengacha:
   payments:
     fake-stores: true
     process-interval: 0      # tests run the jobs themselves
+  rewards:
+    job-interval: 0
+    promo-codes:
+      key: test-only-key-for-single-use-promo-codes
+      wrong-per-player: 3
+    services:
+      quest-server:          # the token is "quest-server-test-token"
+        token-sha256: [a9b549c8b0b07c14c4b8bcd68af6b3ab9cdcde17612cd09e3d21a4d0daea6502]

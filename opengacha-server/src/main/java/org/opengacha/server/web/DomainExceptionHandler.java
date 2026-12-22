@@ -48,6 +48,7 @@ public class DomainExceptionHandler {
                 problem.setProperty("owed", debt.owed().value());
             }
             case DomainError.Restricted restricted -> problem.setProperty("rule", restricted.rule());
+            case DomainError.RateLimited limited -> problem.setProperty("retry_after_seconds", limited.retryAfter().toSeconds());
             case DomainError.AccountDisabled disabled -> {}
             case DomainError.Unavailable unavailable -> {}
             case DomainError.NotFound notFound -> problem.setProperty("entity", notFound.entity());
@@ -70,6 +71,7 @@ public class DomainExceptionHandler {
             case DomainError.InDebt e -> HttpStatus.FORBIDDEN;
             case DomainError.Restricted e -> HttpStatus.FORBIDDEN;
             case DomainError.AccountDisabled e -> HttpStatus.FORBIDDEN;
+            case DomainError.RateLimited e -> HttpStatus.TOO_MANY_REQUESTS;
             case DomainError.Unavailable e -> HttpStatus.SERVICE_UNAVAILABLE;
             case DomainError.Validation e -> HttpStatus.BAD_REQUEST;
             case DomainError.Forbidden e -> HttpStatus.FORBIDDEN;
@@ -85,6 +87,7 @@ public class DomainExceptionHandler {
             case DomainError.InDebt e -> "In debt";
             case DomainError.Restricted e -> "Not allowed here";
             case DomainError.AccountDisabled e -> "Account disabled";
+            case DomainError.RateLimited e -> "Too many attempts";
             case DomainError.Unavailable e -> "Temporarily unavailable";
             case DomainError.Validation e -> "Invalid request";
             case DomainError.Forbidden e -> "Forbidden";

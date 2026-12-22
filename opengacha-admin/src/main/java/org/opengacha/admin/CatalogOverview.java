@@ -3,6 +3,7 @@ package org.opengacha.admin;
 import static org.opengacha.persistence.jooq.Tables.BANNER;
 import static org.opengacha.persistence.jooq.Tables.CATALOG_DOCUMENT;
 import static org.opengacha.persistence.jooq.Tables.CURRENCY;
+import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
 import static org.opengacha.persistence.jooq.Tables.SHOP_VERSION;
@@ -58,6 +59,12 @@ public final class CatalogOverview {
         java.util.Map<String, String> kinds = new java.util.TreeMap<>();
         dsl.select(CURRENCY.CURRENCY_ID, CURRENCY.KIND).from(CURRENCY).forEach(r -> kinds.put(r.value1(), r.value2()));
         return kinds;
+    }
+
+    /** Grant sources in use, by ID. */
+    public List<String> grantSources(DSLContext dsl) {
+        return dsl.select(GRANT_SOURCE.SOURCE_ID).from(GRANT_SOURCE).where(GRANT_SOURCE.DEPRECATED_AT.isNull())
+                .orderBy(GRANT_SOURCE.SOURCE_ID).fetch(GRANT_SOURCE.SOURCE_ID);
     }
 
     /** Item IDs not deprecated, by ID. */

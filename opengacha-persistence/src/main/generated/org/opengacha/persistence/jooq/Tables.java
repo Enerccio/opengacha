@@ -18,6 +18,7 @@ import org.opengacha.persistence.jooq.tables.BannerRegionChange;
 import org.opengacha.persistence.jooq.tables.BannerType;
 import org.opengacha.persistence.jooq.tables.BannerTypeCost;
 import org.opengacha.persistence.jooq.tables.BannerTypePricing;
+import org.opengacha.persistence.jooq.tables.Campaign;
 import org.opengacha.persistence.jooq.tables.CatalogDocument;
 import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Currency;
@@ -35,9 +36,15 @@ import org.opengacha.persistence.jooq.tables.Item;
 import org.opengacha.persistence.jooq.tables.Ledger;
 import org.opengacha.persistence.jooq.tables.LoginIdentity;
 import org.opengacha.persistence.jooq.tables.LotConsumption;
+import org.opengacha.persistence.jooq.tables.Mail;
+import org.opengacha.persistence.jooq.tables.MailClaim;
 import org.opengacha.persistence.jooq.tables.PityCounter;
 import org.opengacha.persistence.jooq.tables.PityPool;
 import org.opengacha.persistence.jooq.tables.Player;
+import org.opengacha.persistence.jooq.tables.PromoBatch;
+import org.opengacha.persistence.jooq.tables.PromoCode;
+import org.opengacha.persistence.jooq.tables.PromoCounter;
+import org.opengacha.persistence.jooq.tables.PromoRedemption;
 import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
@@ -45,6 +52,7 @@ import org.opengacha.persistence.jooq.tables.RefundEvent;
 import org.opengacha.persistence.jooq.tables.RefundIncident;
 import org.opengacha.persistence.jooq.tables.RefundLog;
 import org.opengacha.persistence.jooq.tables.Region;
+import org.opengacha.persistence.jooq.tables.RewardDrop;
 import org.opengacha.persistence.jooq.tables.ShopLimit;
 import org.opengacha.persistence.jooq.tables.ShopOffer;
 import org.opengacha.persistence.jooq.tables.ShopPurchase;
@@ -147,6 +155,13 @@ public class Tables {
      * each pull records what it paid.
      */
     public static final BannerTypePricing BANNER_TYPE_PRICING = BannerTypePricing.BANNER_TYPE_PRICING;
+
+    /**
+     * Mail campaigns and promo campaigns (§11.7, §11.9). Stored once, however
+     * many players may claim. DRAFT is editable; a PUBLISHED one never changes,
+     * except to CANCELLED.
+     */
+    public static final Campaign CAMPAIGN = Campaign.CAMPAIGN;
 
     /**
      * Definitions stored whole: price catalogs and jurisdiction policies. DRAFT
@@ -254,6 +269,19 @@ public class Tables {
     public static final LotConsumption LOT_CONSUMPTION = LotConsumption.LOT_CONSUMPTION;
 
     /**
+     * Mail to one player: from support, a game service, an abandoned drop, or a
+     * notice (source_id notice). Attachments are granted when claimed, never
+     * before.
+     */
+    public static final Mail MAIL = Mail.MAIL;
+
+    /**
+     * Append-only. Who claimed a mail campaign; written only when a player
+     * claims. grant_id is null if it had no attachments.
+     */
+    public static final MailClaim MAIL_CLAIM = MailClaim.MAIL_CLAIM;
+
+    /**
      * A player's pity counters per pity pool (§5.3). A counter at 0 has no row.
      * Only the pull transaction changes them; pull history keeps every before
      * and after.
@@ -272,6 +300,31 @@ public class Tables {
      * (SELECT ... FOR UPDATE).
      */
     public static final Player PLAYER = Player.PLAYER;
+
+    /**
+     * Append-only. Every batch of single-use codes: who generated how many,
+     * when.
+     */
+    public static final PromoBatch PROMO_BATCH = PromoBatch.PROMO_BATCH;
+
+    /**
+     * Single-use codes, as HMAC-SHA-256 with a server key; the codes themselves
+     * are shown once, when generated.
+     */
+    public static final PromoCode PROMO_CODE = PromoCode.PROMO_CODE;
+
+    /**
+     * Redemptions so far, kept only for campaigns with a total limit: its row
+     * lock makes the limit exact.
+     */
+    public static final PromoCounter PROMO_COUNTER = PromoCounter.PROMO_COUNTER;
+
+    /**
+     * Append-only. Every redemption. What it granted is in grant_record with
+     * source_ref promo:&lt;campaign&gt;:&lt;redemption_id&gt;; code_hash is
+     * null for a shared code.
+     */
+    public static final PromoRedemption PROMO_REDEMPTION = PromoRedemption.PROMO_REDEMPTION;
 
     /**
      * Append-only. One row per roll, main or secondary (§5.4): the event, its
@@ -314,6 +367,13 @@ public class Tables {
      * exactly one.
      */
     public static final Region REGION = Region.REGION;
+
+    /**
+     * Opened chests and world drops (§11.1, §11.2). The contents are rolled and
+     * stored when it opens; the player owns them from then on. Leaving the
+     * world never deletes a row, it closes it according to on_abandon.
+     */
+    public static final RewardDrop REWARD_DROP = RewardDrop.REWARD_DROP;
 
     /**
      * How many times a player bought an offer in a limit period. Counted per

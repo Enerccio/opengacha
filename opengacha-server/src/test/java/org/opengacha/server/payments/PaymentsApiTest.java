@@ -166,7 +166,8 @@ class PaymentsApiTest {
                   offers: [{ id: ticket, grant: { currency: payapi_ticket, amount: 1 }, price: { currency: payapi_gem, amount: 50 } }]
                 """))), new Actor("alice")));
         transactions.inTransaction(dsl -> {
-            for (var kind : org.opengacha.config.VersionedDocument.Kind.values()) {
+            for (var kind : List.of(org.opengacha.config.VersionedDocument.Kind.PRICE_CATALOG,
+                    org.opengacha.config.VersionedDocument.Kind.JURISDICTION_POLICIES)) {
                 documents.approve(dsl, kind, 1, bob);
                 documents.publish(dsl, kind, 1, bob);
             }

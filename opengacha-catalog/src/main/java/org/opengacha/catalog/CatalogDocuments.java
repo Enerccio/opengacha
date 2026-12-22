@@ -9,6 +9,7 @@ import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.common.id.Actor;
+import org.opengacha.config.DropTypesDef;
 import org.opengacha.config.JurisdictionPoliciesDef;
 import org.opengacha.config.PriceCatalogDef;
 import org.opengacha.config.VersionedDocument;
@@ -16,7 +17,7 @@ import org.opengacha.config.VersionedDocument.Kind;
 import org.opengacha.persistence.jooq.tables.records.CatalogDocumentRecord;
 
 /**
- * The lifecycle of price catalogs and jurisdiction policies, as of shops and rate tables (design
+ * The lifecycle of price catalogs, jurisdiction policies and drop types, as of shops and rate tables (design
  * §9.1): DRAFT → APPROVED (by a second person) → PUBLISHED and frozen. The highest published
  * version of a kind is in force.
  */
@@ -96,6 +97,11 @@ public final class CatalogDocuments {
         return Optional.ofNullable(latest(dsl, Kind.JURISDICTION_POLICIES, null)).map(row -> (JurisdictionPoliciesDef) read(row));
     }
 
+    /** The drop types in force. */
+    public Optional<DropTypesDef> dropTypes(DSLContext dsl) {
+        return Optional.ofNullable(latest(dsl, Kind.DROP_TYPES, null)).map(row -> (DropTypesDef) read(row));
+    }
+
     private static @Nullable CatalogDocumentRecord latest(DSLContext dsl, Kind kind, @Nullable Instant at) {
         Condition condition = published(kind);
         if (at != null) {
@@ -112,6 +118,7 @@ public final class CatalogDocuments {
         VersionedDocument document = switch (Kind.valueOf(row.getKind())) {
             case PRICE_CATALOG -> PriceCatalogDef.parse(row.getVersion(), row.getContent());
             case JURISDICTION_POLICIES -> JurisdictionPoliciesDef.parse(row.getVersion(), row.getContent());
+            case DROP_TYPES -> DropTypesDef.parse(row.getVersion(), row.getContent());
         };
         if (!document.contentHash().equals(row.getContentHash())) {
             throw new IllegalStateException("Content hash mismatch for " + name(row) + ": stored " + row.getContentHash()

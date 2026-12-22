@@ -97,6 +97,7 @@ public final class BundleChecks {
         acquisition(config, problems);
         grantSources(config, problems);
         shops(config, problems);
+        dropTypes(config, problems);
         return problems;
     }
 
@@ -215,6 +216,24 @@ public final class BundleChecks {
                 }
                 if (problem != null) {
                     problems.add(new Problem(source.location(), "grant_sources." + source.id(), problem));
+                }
+            }
+        }
+    }
+
+    /** Currencies and items in drops exist. */
+    private static void dropTypes(LoadedConfig config, List<Problem> problems) {
+        if (config.dropTypes() == null) {
+            return;
+        }
+        for (DropTypesDef.DropType type : config.dropTypes().types()) {
+            for (DropTypesDef.Loot loot : type.loot()) {
+                for (RewardLineDef line : loot.rewards()) {
+                    boolean known = line.currency() != null ? config.currencies().containsKey(line.currency()) : config.items().containsKey(line.item());
+                    if (!known) {
+                        problems.add(new Problem(config.dropTypes().location(), "drop_types." + type.id(),
+                                "drops unknown " + (line.currency() != null ? "currency " + line.currency() : "item " + line.item())));
+                    }
                 }
             }
         }

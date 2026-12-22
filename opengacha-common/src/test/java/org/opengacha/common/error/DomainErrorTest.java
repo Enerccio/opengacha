@@ -17,6 +17,7 @@ class DomainErrorTest {
         assertThat(new DomainError.Validation("count", "x").code()).isEqualTo("validation_failed");
         assertThat(new DomainError.Forbidden("x").code()).isEqualTo("forbidden");
         assertThat(new DomainError.Restricted("a", "x").code()).isEqualTo("restricted_by_policy");
+        assertThat(new DomainError.RateLimited(java.time.Duration.ofSeconds(5)).code()).isEqualTo("rate_limited");
         assertThat(new DomainError.Unauthenticated("x").code()).isEqualTo("unauthenticated");
     }
 
@@ -39,6 +40,7 @@ class DomainErrorTest {
             case DomainError.Restricted e -> "restricted";
             case DomainError.AccountDisabled e -> "disabled";
             case DomainError.Unavailable e -> "unavailable";
+            case DomainError.RateLimited e -> "limited";
             case DomainError.Validation e -> "validation";
             case DomainError.Forbidden e -> "forbidden";
             case DomainError.Unauthenticated e -> "unauthenticated";

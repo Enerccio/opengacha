@@ -74,13 +74,13 @@ class InventoryApiTest {
                     .set(ITEM.CREATED_AT, now).set(ITEM.UPDATED_AT, now)
                     .onConflictDoNothing().execute();
             dsl.insertInto(GRANT_SOURCE)
-                    .set(GRANT_SOURCE.SOURCE_ID, "mail")
+                    .set(GRANT_SOURCE.SOURCE_ID, "mail:inventory-api")
                     .set(GRANT_SOURCE.REQUIRES, new String[0])
                     .set(GRANT_SOURCE.POLICY, "test")
                     .set(GRANT_SOURCE.CREATED_AT, now).set(GRANT_SOURCE.UPDATED_AT, now)
                     .onConflictDoNothing().execute();
             return dsl.insertInto(GRANT_SOURCE_RULE)
-                    .set(GRANT_SOURCE_RULE.SOURCE_ID, "mail")
+                    .set(GRANT_SOURCE_RULE.SOURCE_ID, "mail:inventory-api")
                     .set(GRANT_SOURCE_RULE.SUBJECT, "item:*")
                     .onConflictDoNothing().execute();
         });
@@ -100,7 +100,7 @@ class InventoryApiTest {
         PlayerId player = new PlayerId(Long.parseLong(account.get("account").get("player_id").asString()));
 
         transactions.inPlayerTransaction(player, tx -> grants.grant(tx,
-                GrantRequest.of("mail", "welcome", new Actor("test"), GrantLine.item("api_hero", 2))));
+                GrantRequest.of("mail:inventory-api", "welcome", new Actor("test"), GrantLine.item("api_hero", 2))));
 
         HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/me/inventory"))
                 .header("Authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());

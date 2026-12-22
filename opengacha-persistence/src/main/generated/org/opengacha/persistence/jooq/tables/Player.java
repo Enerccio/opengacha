@@ -48,11 +48,16 @@ import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
 import org.opengacha.persistence.jooq.tables.Item.ItemPath;
 import org.opengacha.persistence.jooq.tables.Ledger.LedgerPath;
 import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
+import org.opengacha.persistence.jooq.tables.Mail.MailPath;
+import org.opengacha.persistence.jooq.tables.MailClaim.MailClaimPath;
 import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
+import org.opengacha.persistence.jooq.tables.PromoCode.PromoCodePath;
+import org.opengacha.persistence.jooq.tables.PromoRedemption.PromoRedemptionPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.RefundIncident.RefundIncidentPath;
 import org.opengacha.persistence.jooq.tables.RefundLog.RefundLogPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
+import org.opengacha.persistence.jooq.tables.RewardDrop.RewardDropPath;
 import org.opengacha.persistence.jooq.tables.ShopLimit.ShopLimitPath;
 import org.opengacha.persistence.jooq.tables.ShopPurchase.ShopPurchasePath;
 import org.opengacha.persistence.jooq.tables.StorePurchase.StorePurchasePath;
@@ -370,6 +375,30 @@ public class Player extends TableImpl<PlayerRecord> {
         return _loginIdentity;
     }
 
+    private transient MailClaimPath _mailClaim;
+
+    /**
+     * Get the implicit to-many join path to the <code>mail_claim</code> table
+     */
+    public MailClaimPath mailClaim() {
+        if (_mailClaim == null)
+            _mailClaim = new MailClaimPath(this, null, Keys.MAIL_CLAIM__MAIL_CLAIM_PLAYER_ID_FKEY.getInverseKey());
+
+        return _mailClaim;
+    }
+
+    private transient MailPath _mail;
+
+    /**
+     * Get the implicit to-many join path to the <code>mail</code> table
+     */
+    public MailPath mail() {
+        if (_mail == null)
+            _mail = new MailPath(this, null, Keys.MAIL__MAIL_PLAYER_ID_FKEY.getInverseKey());
+
+        return _mail;
+    }
+
     private transient PityCounterPath _pityCounter;
 
     /**
@@ -380,6 +409,31 @@ public class Player extends TableImpl<PlayerRecord> {
             _pityCounter = new PityCounterPath(this, null, Keys.PITY_COUNTER__PITY_COUNTER_PLAYER_ID_FKEY.getInverseKey());
 
         return _pityCounter;
+    }
+
+    private transient PromoCodePath _promoCode;
+
+    /**
+     * Get the implicit to-many join path to the <code>promo_code</code> table
+     */
+    public PromoCodePath promoCode() {
+        if (_promoCode == null)
+            _promoCode = new PromoCodePath(this, null, Keys.PROMO_CODE__PROMO_CODE_PLAYER_ID_FKEY.getInverseKey());
+
+        return _promoCode;
+    }
+
+    private transient PromoRedemptionPath _promoRedemption;
+
+    /**
+     * Get the implicit to-many join path to the <code>promo_redemption</code>
+     * table
+     */
+    public PromoRedemptionPath promoRedemption() {
+        if (_promoRedemption == null)
+            _promoRedemption = new PromoRedemptionPath(this, null, Keys.PROMO_REDEMPTION__PROMO_REDEMPTION_PLAYER_ID_FKEY.getInverseKey());
+
+        return _promoRedemption;
     }
 
     private transient PullPath _pull;
@@ -417,6 +471,18 @@ public class Player extends TableImpl<PlayerRecord> {
             _refundLog = new RefundLogPath(this, null, Keys.REFUND_LOG__REFUND_LOG_PLAYER_ID_FKEY.getInverseKey());
 
         return _refundLog;
+    }
+
+    private transient RewardDropPath _rewardDrop;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward_drop</code> table
+     */
+    public RewardDropPath rewardDrop() {
+        if (_rewardDrop == null)
+            _rewardDrop = new RewardDropPath(this, null, Keys.REWARD_DROP__REWARD_DROP_PLAYER_ID_FKEY.getInverseKey());
+
+        return _rewardDrop;
     }
 
     private transient ShopLimitPath _shopLimit;

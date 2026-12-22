@@ -34,6 +34,8 @@ these sections. Definitions can refer to each other across files and documents.
 | `store_products` | the products sold for real money and what they grant (see opengacha-payments) |
 | `price_catalog` | what those products cost per platform and currency (see opengacha-pricing) |
 | `jurisdiction_policies` | what players in a jurisdiction see and may do (see opengacha-pricing) |
+| `mail_campaign`, `promo_campaign` | rewards for many players, claimed from the inbox or with a code (see opengacha-rewards, opengacha-promo) |
+| `drop_types` | chests and world drops (see opengacha-rewards) |
 
 IDs are lower-case slugs. Numbers may use `_` (`1_000_000`). Rates and shares are in parts per
 million.

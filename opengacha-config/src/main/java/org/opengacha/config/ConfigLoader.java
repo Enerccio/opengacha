@@ -98,6 +98,8 @@ public final class ConfigLoader {
     private final List<YamlNode> rawPriceCatalogs = new ArrayList<>();
     private @Nullable PriceCatalogDef priceCatalog;
     private @Nullable JurisdictionPoliciesDef jurisdictionPolicies;
+    private @Nullable DropTypesDef dropTypes;
+    private final Map<String, CampaignDef> campaigns = new LinkedHashMap<>();
     private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
     private final Map<CurrencyId, CurrencyDef> currencies = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
@@ -121,7 +123,8 @@ public final class ConfigLoader {
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
         return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
                 loader.bannerTypes, loader.banners, loader.currencies, loader.acquisitionRules, loader.grantSources,
-                loader.shops, loader.storeProducts, loader.priceCatalog, loader.jurisdictionPolicies);
+                loader.shops, loader.storeProducts, loader.priceCatalog, loader.jurisdictionPolicies,
+                loader.dropTypes, List.copyOf(loader.campaigns.values()));
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -171,6 +174,17 @@ public final class ConfigLoader {
         YamlNode policies = top.optional("jurisdiction_policies");
         if (policies != null) {
             jurisdictionPolicies(policies);
+        }
+        YamlNode drops = top.optional("drop_types");
+        if (drops != null) {
+            dropTypes(drops);
+        }
+        for (CampaignDef.Kind kind : CampaignDef.Kind.values()) {
+            String section = kind == CampaignDef.Kind.MAIL ? "mail_campaign" : "promo_campaign";
+            YamlNode campaign = top.optional(section);
+            if (campaign != null) {
+                campaign(kind, section, campaign);
+            }
         }
         top.finish();
     }
@@ -931,6 +945,231 @@ public final class ConfigLoader {
     private static String slug(String text) {
         new Tag(text); // slug rules
         return text;
+    }
+
+    // ---------------------------------------------------------------- campaigns and drops
+
+    private void campaign(CampaignDef.Kind kind, String section, YamlNode node) {
+        Fields fields = Fields.of(node, section, problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        boolean mail = kind == CampaignDef.Kind.MAIL;
+        String id = values.parsed(fields.required("id"), fields.path("id"),
+                text -> matching(text, CampaignDef.ID, "a campaign ID starts with a letter and has up to 64 lower-case letters, digits, _ and -"));
+        String source = fields.has("source") ? values.parsed(fields.optional("source"), fields.path("source"), text -> {
+            if (!GrantSourceDef.ID.matcher(text).matches() || !text.equals(kind.source()) && !text.startsWith(kind.source() + ":")) {
+                throw new IllegalArgumentException("a " + kind.label() + " uses the grant source " + kind.source() + " or "
+                        + kind.source() + ":<name>, got '" + text + "'");
+            }
+            return text;
+        }) : kind.source();
+        String rewardsKey = mail ? "attachments" : "reward";
+        List<RewardLineDef> rewards = mail && !fields.has(rewardsKey) ? List.of() : rewards(fields.required(rewardsKey), fields.path(rewardsKey));
+
+        String windowKey = mail ? "claim_window" : "valid";
+        String endKey = mail ? "until" : "to";
+        java.time.Instant from = null;
+        java.time.Instant until = null;
+        Fields window = Fields.of(fields.required(windowKey), fields.path(windowKey), problems);
+        if (window != null) {
+            from = instant(window, "from");
+            window.required(endKey);
+            until = instant(window, endKey);
+            window.finish();
+            if (from != null && until != null && !until.isAfter(from)) {
+                problems.add(window.location(), window.path(), "ends before it starts");
+            }
+        }
+        CampaignDef.Eligibility eligibility = CampaignDef.Eligibility.EVERYONE;
+        String eligibilityKey = mail ? "target" : "eligibility";
+        Fields who = Fields.of(fields.optional(eligibilityKey), fields.path(eligibilityKey), problems);
+        if (who != null) {
+            eligibility = new CampaignDef.Eligibility(
+                    List.copyOf(slugs(who.optional("regions"), who.path("regions"), ConfigLoader::slug)),
+                    instant(who, "registered_before"),
+                    List.copyOf(slugs(who.optional("account_classes"), who.path("account_classes"),
+                            text -> choice(text, List.of("PLAYER", "TESTER", "STREAMER", "STAFF")))),
+                    List.copyOf(slugs(who.optional("players"), who.path("players"), ConfigLoader::playerId)),
+                    mail ? List.of() : List.copyOf(slugs(who.optional("platforms"), who.path("platforms"),
+                            text -> choice(text, List.of("APPLE", "GOOGLE", "WEB")))));
+            who.finish();
+        }
+        CampaignDef.Mail message = mail ? message(fields) : null;
+        CampaignDef.Promo promo = mail ? null : promo(fields);
+        String reason = values.text(fields.optional("reason"), fields.path("reason"));
+        String incident = values.text(fields.optional("incident_ref"), fields.path("incident_ref"));
+        fields.finish();
+        if (problems.size() > before || id == null || source == null || until == null) {
+            return;
+        }
+        CampaignDef campaign = new CampaignDef(kind, id, source, rewards, from, until, eligibility, message, promo, reason, incident, fields.location());
+        CampaignDef other = campaigns.putIfAbsent(kind + " " + id, campaign);
+        if (other != null) {
+            problems.add(fields.location(), section, kind.label() + " " + id + " is already defined at " + other.location());
+        }
+    }
+
+    private CampaignDef.@Nullable Mail message(Fields fields) {
+        String title = values.text(fields.required("title"), fields.path("title"));
+        String body = fields.has("body") ? values.text(fields.optional("body"), fields.path("body")) : "";
+        return title == null || body == null ? null : new CampaignDef.Mail(title, body);
+    }
+
+    private CampaignDef.@Nullable Promo promo(Fields fields) {
+        boolean unique = "unique".equals(values.choice(fields.required("type"), fields.path("type"), List.of("shared", "unique")));
+        String code = null;
+        Integer codes = 0;
+        if (unique) {
+            codes = values.integer(fields.required("codes"), fields.path("codes"), 1, 10_000_000);
+        } else {
+            code = values.parsed(fields.required("code"), fields.path("code"), text -> matching(CampaignDef.normalized(text), CampaignDef.CODE,
+                    "a code has 4 to 32 letters and digits, besides dashes and spaces"));
+        }
+        Integer perPlayer = 1;
+        Long total = null;
+        Fields limits = Fields.of(fields.optional("limits"), fields.path("limits"), problems);
+        if (limits != null) {
+            if (limits.has("per_player")) {
+                perPlayer = values.integer(limits.optional("per_player"), limits.path("per_player"), 1, 1_000);
+            }
+            total = values.integer(limits.optional("total"), limits.path("total"), 1L, Long.MAX_VALUE);
+            limits.finish();
+        }
+        return codes == null || perPlayer == null ? null : new CampaignDef.Promo(code, codes, perPlayer, total);
+    }
+
+    private List<RewardLineDef> rewards(@Nullable YamlNode node, String path) {
+        List<RewardLineDef> rewards = new ArrayList<>();
+        List<YamlNode> nodes = values.list(node, path);
+        if (nodes == null) {
+            return rewards;
+        }
+        if (nodes.isEmpty()) {
+            problems.add(node.location(), path, "at least one reward is needed");
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            Fields fields = Fields.of(nodes.get(i), path + "[" + i + "]", problems);
+            if (fields == null) {
+                continue;
+            }
+            int before = problems.size();
+            CurrencyId currency = values.parsed(fields.optional("currency"), fields.path("currency"), CurrencyId::new);
+            ItemId item = values.parsed(fields.optional("item"), fields.path("item"), ItemId::new);
+            Long amount = values.integer(fields.required("amount"), fields.path("amount"), 1L, Long.MAX_VALUE);
+            fields.finish();
+            if (problems.size() == before && amount != null) {
+                RewardLineDef line = attempt(fields.location(), fields.path(), () -> new RewardLineDef(currency, item, amount));
+                if (line != null) {
+                    rewards.add(line);
+                }
+            }
+        }
+        return rewards;
+    }
+
+    private void dropTypes(YamlNode node) {
+        Fields fields = Fields.of(node, "drop_types", problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        List<DropTypesDef.DropType> types = new ArrayList<>();
+        forEachEntry(fields.required("types"), fields.path("types"), (entry, path) -> {
+            String id = parse(entry.key(), entry.keyLocation(), path, ConfigLoader::slug);
+            Fields type = Fields.of(entry.value(), path, problems);
+            if (id == null || type == null) {
+                return;
+            }
+            type.required("on_abandon");
+            var policy = setting(type, "on_abandon", DropTypesDef.OnAbandon.class, DropTypesDef.OnAbandon.PERSIST);
+            java.time.Duration after = null;
+            if (policy == DropTypesDef.OnAbandon.PERSIST) {
+                if (type.has("abandon_after")) {
+                    type.optional("abandon_after");
+                    problems.add(type.keyLocation("abandon_after"), type.path("abandon_after"), "a drop that persists is never abandoned");
+                }
+            } else {
+                after = values.parsed(type.required("abandon_after"), type.path("abandon_after"), ConfigLoader::duration);
+            }
+            Boolean playerClaim = type.has("player_claim") ? values.bool(type.optional("player_claim"), type.path("player_claim")) : Boolean.FALSE;
+            List<DropTypesDef.Loot> loot = new ArrayList<>();
+            List<YamlNode> nodes = values.list(type.optional("loot"), type.path("loot"));
+            for (int i = 0; nodes != null && i < nodes.size(); i++) {
+                Fields choice = Fields.of(nodes.get(i), type.path("loot") + "[" + i + "]", problems);
+                if (choice != null) {
+                    Integer weight = choice.has("weight") ? values.integer(choice.optional("weight"), choice.path("weight"), 1, 1_000_000) : Integer.valueOf(1);
+                    List<RewardLineDef> rewards = rewards(choice.required("rewards"), choice.path("rewards"));
+                    choice.finish();
+                    if (weight != null) {
+                        loot.add(new DropTypesDef.Loot(weight, rewards));
+                    }
+                }
+            }
+            if (loot.stream().mapToLong(DropTypesDef.Loot::weight).sum() > Integer.MAX_VALUE) {
+                problems.add(entry.keyLocation(), path, "the weights add up to more than " + Integer.MAX_VALUE);
+            }
+            CampaignDef.Mail mail = null;
+            if (policy == DropTypesDef.OnAbandon.MAIL) {
+                Fields text = Fields.of(type.required("mail"), type.path("mail"), problems);
+                if (text != null) {
+                    mail = message(text);
+                    text.finish();
+                }
+            }
+            type.finish();
+            types.add(new DropTypesDef.DropType(id, policy, after, Boolean.TRUE.equals(playerClaim), loot, mail));
+        });
+        fields.finish();
+        if (version == null || problems.size() > before) {
+            return;
+        }
+        if (dropTypes != null) {
+            problems.add(fields.location(), "drop_types", "drop types are already defined at " + dropTypes.location() + "; a bundle holds one version");
+        } else {
+            dropTypes = new DropTypesDef(version, types, fields.location());
+        }
+    }
+
+    private static java.time.Duration duration(String text) {
+        Matcher matcher = Pattern.compile("([1-9][0-9]{0,5})([smhd])").matcher(text);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("expected a duration such as 30s, 10m, 12h or 7d, got '" + text + "'");
+        }
+        long amount = Long.parseLong(matcher.group(1));
+        return switch (matcher.group(2)) {
+            case "s" -> java.time.Duration.ofSeconds(amount);
+            case "m" -> java.time.Duration.ofMinutes(amount);
+            case "h" -> java.time.Duration.ofHours(amount);
+            default -> java.time.Duration.ofDays(amount);
+        };
+    }
+
+    private static String matching(String text, Pattern pattern, String expected) {
+        if (!pattern.matcher(text).matches()) {
+            throw new IllegalArgumentException(expected + "; got '" + text + "'");
+        }
+        return text;
+    }
+
+    private static String choice(String text, List<String> choices) {
+        if (!choices.contains(text)) {
+            throw new IllegalArgumentException("must be one of " + String.join(", ", choices) + ", got '" + text + "'");
+        }
+        return text;
+    }
+
+    private static org.opengacha.common.id.PlayerId playerId(String text) {
+        if (!text.matches("[0-9]{1,18}|[0-9]{19}")) {
+            throw new IllegalArgumentException("expected a player ID, got '" + text + "'");
+        }
+        try {
+            return new org.opengacha.common.id.PlayerId(Long.parseLong(text));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("expected a player ID, got '" + text + "'");
+        }
     }
 
     // ---------------------------------------------------------------- grant sources

@@ -37,6 +37,7 @@ import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.GrantRecord.GrantRecordPath;
 import org.opengacha.persistence.jooq.tables.GrantSourceChange.GrantSourceChangePath;
 import org.opengacha.persistence.jooq.tables.GrantSourceRule.GrantSourceRulePath;
+import org.opengacha.persistence.jooq.tables.RewardDrop.RewardDropPath;
 import org.opengacha.persistence.jooq.tables.records.GrantSourceRecord;
 
 
@@ -200,6 +201,18 @@ public class GrantSource extends TableImpl<GrantSourceRecord> {
             _grantSourceRule = new GrantSourceRulePath(this, null, Keys.GRANT_SOURCE_RULE__GRANT_SOURCE_RULE_SOURCE_ID_FKEY.getInverseKey());
 
         return _grantSourceRule;
+    }
+
+    private transient RewardDropPath _rewardDrop;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward_drop</code> table
+     */
+    public RewardDropPath rewardDrop() {
+        if (_rewardDrop == null)
+            _rewardDrop = new RewardDropPath(this, null, Keys.REWARD_DROP__REWARD_DROP_SOURCE_ID_FKEY.getInverseKey());
+
+        return _rewardDrop;
     }
 
     @Override

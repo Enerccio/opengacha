@@ -43,6 +43,7 @@ class DocumentGrid extends LifecycleGrid {
     private void refresh() {
         List<VersionSummary> versions = transactions.inTransaction(dsl -> overview.documents(dsl, kind.name()));
         setItems(versions);
+        recalculateColumnWidths();
     }
 
     private HorizontalLayout actions(VersionSummary row) {

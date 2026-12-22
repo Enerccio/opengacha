@@ -15,12 +15,15 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import org.opengacha.console.ConsoleProperties;
 import org.opengacha.console.catalog.BannersView;
+import org.opengacha.console.catalog.DropsView;
 import org.opengacha.console.catalog.ImportView;
 import org.opengacha.console.catalog.PoliciesView;
 import org.opengacha.console.catalog.PricesView;
 import org.opengacha.console.catalog.RateTablesView;
 import org.opengacha.console.catalog.ShopsView;
 import org.opengacha.console.players.PlayersView;
+import org.opengacha.console.rewards.MailCampaignsView;
+import org.opengacha.console.rewards.PromoCodesView;
 import org.opengacha.console.store.StoreView;
 
 /** The frame of every console view: the navigation drawer and the signed-in user. */
@@ -48,8 +51,11 @@ public class MainLayout extends AppLayout {
         catalog.addItem(new SideNavItem("Shops", ShopsView.class, VaadinIcon.SHOP.create()));
         catalog.addItem(new SideNavItem("Prices", PricesView.class, VaadinIcon.MONEY.create()));
         catalog.addItem(new SideNavItem("Jurisdictions", PoliciesView.class, VaadinIcon.GLOBE.create()));
+        catalog.addItem(new SideNavItem("Drops", DropsView.class, VaadinIcon.PACKAGE.create()));
         SideNav operations = new SideNav("Live operations");
         operations.addItem(new SideNavItem("Players", PlayersView.class, VaadinIcon.USERS.create()));
+        operations.addItem(new SideNavItem("Mail campaigns", MailCampaignsView.class, VaadinIcon.ENVELOPE.create()));
+        operations.addItem(new SideNavItem("Promo codes", PromoCodesView.class, VaadinIcon.TICKET.create()));
         addToDrawer(catalog, operations);
         if (properties.demoStoreEnabled()) {
             SideNav demo = new SideNav("Demo");

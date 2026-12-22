@@ -81,7 +81,7 @@ class PlayerPoliciesTest {
         runner.inTransaction(dsl -> {
             importer.importConfig(dsl, PriceBookTest.CONFIG, ALICE);
             importer.importConfig(dsl, ConfigLoader.load(new ConfigSource("p.yaml", POLICIES)), ALICE);
-            for (Kind kind : Kind.values()) {
+            for (Kind kind : List.of(Kind.PRICE_CATALOG, Kind.JURISDICTION_POLICIES)) {
                 int version = kind == Kind.PRICE_CATALOG ? 7 : 1;
                 documents.approve(dsl, kind, version, BOB);
                 documents.publish(dsl, kind, version, BOB);

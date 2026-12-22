@@ -48,7 +48,16 @@ begin
     execute format('grant select, insert on store_purchase to %I', app_role);
     execute format('grant select, insert on refund_log to %I', app_role);
 
+    execute format('grant select, insert on mail_claim to %I', app_role);
+    execute format('grant select, insert on promo_batch to %I', app_role);
+    execute format('grant select, insert on promo_redemption to %I', app_role);
+
     -- mutable, never deleted
+    execute format('grant select, insert, update on campaign to %I', app_role);
+    execute format('grant select, insert, update on mail to %I', app_role);
+    execute format('grant select, insert, update on promo_code to %I', app_role);
+    execute format('grant select, insert, update on promo_counter to %I', app_role);
+    execute format('grant select, insert, update on reward_drop to %I', app_role);
     execute format('grant select, insert, update on region to %I', app_role);
     execute format('grant select, insert, update on player to %I', app_role);
     execute format('grant select, insert, update on category to %I', app_role);

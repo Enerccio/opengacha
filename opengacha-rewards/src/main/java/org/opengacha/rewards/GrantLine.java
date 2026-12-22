@@ -1,8 +1,10 @@
 package org.opengacha.rewards;
 
+import java.util.List;
 import java.util.Objects;
 import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.ItemId;
+import org.opengacha.config.RewardLineDef;
 
 /** One thing a grant gives: an amount of a currency, or copies of an item. */
 public sealed interface GrantLine {
@@ -26,6 +28,20 @@ public sealed interface GrantLine {
                 throw new IllegalArgumentException("An item line gives 1 to " + MAX_COPIES + " copies");
             }
         }
+    }
+
+    static List<GrantLine> of(List<RewardLineDef> lines) {
+        return lines.stream().<GrantLine>map(line -> line.currency() != null
+                ? new Currency(line.currency(), line.amount())
+                : new Item(Objects.requireNonNull(line.item()), Math.toIntExact(line.amount()))).toList();
+    }
+
+    /** The form campaigns, mail and drops store. */
+    static List<RewardLineDef> definitions(List<GrantLine> lines) {
+        return lines.stream().map(line -> switch (line) {
+            case Currency c -> new RewardLineDef(c.currency(), null, c.amount());
+            case Item i -> new RewardLineDef(null, i.item(), i.copies());
+        }).toList();
     }
 
     static GrantLine currency(String currency, long amount) {

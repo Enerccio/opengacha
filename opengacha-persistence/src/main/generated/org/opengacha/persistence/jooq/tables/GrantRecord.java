@@ -39,8 +39,11 @@ import org.opengacha.persistence.jooq.Indexes;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
 import org.opengacha.persistence.jooq.tables.GrantSource.GrantSourcePath;
+import org.opengacha.persistence.jooq.tables.Mail.MailPath;
+import org.opengacha.persistence.jooq.tables.MailClaim.MailClaimPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
+import org.opengacha.persistence.jooq.tables.RewardDrop.RewardDropPath;
 import org.opengacha.persistence.jooq.tables.records.GrantRecordRecord;
 
 
@@ -255,6 +258,42 @@ public class GrantRecord extends TableImpl<GrantRecordRecord> {
             _grantLine = new GrantLinePath(this, null, Keys.GRANT_LINE__GRANT_LINE_GRANT_ID_FKEY.getInverseKey());
 
         return _grantLine;
+    }
+
+    private transient MailClaimPath _mailClaim;
+
+    /**
+     * Get the implicit to-many join path to the <code>mail_claim</code> table
+     */
+    public MailClaimPath mailClaim() {
+        if (_mailClaim == null)
+            _mailClaim = new MailClaimPath(this, null, Keys.MAIL_CLAIM__MAIL_CLAIM_GRANT_ID_FKEY.getInverseKey());
+
+        return _mailClaim;
+    }
+
+    private transient MailPath _mail;
+
+    /**
+     * Get the implicit to-many join path to the <code>mail</code> table
+     */
+    public MailPath mail() {
+        if (_mail == null)
+            _mail = new MailPath(this, null, Keys.MAIL__MAIL_GRANT_ID_FKEY.getInverseKey());
+
+        return _mail;
+    }
+
+    private transient RewardDropPath _rewardDrop;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward_drop</code> table
+     */
+    public RewardDropPath rewardDrop() {
+        if (_rewardDrop == null)
+            _rewardDrop = new RewardDropPath(this, null, Keys.REWARD_DROP__REWARD_DROP_GRANT_ID_FKEY.getInverseKey());
+
+        return _rewardDrop;
     }
 
     @Override

@@ -50,6 +50,11 @@ import org.opengacha.pricing.PurchaseValues;
 import org.opengacha.persistence.region.RegionStore;
 import org.opengacha.rewards.GrantLine;
 import org.opengacha.rewards.GrantRequest;
+import org.opengacha.rewards.DropView;
+import org.opengacha.rewards.Drops;
+import org.opengacha.rewards.MailRequest;
+import org.opengacha.rewards.MailView;
+import org.opengacha.rewards.Mailbox;
 import org.opengacha.rewards.Grants;
 import org.opengacha.shop.PurchaseSummary;
 import org.opengacha.shop.Shops;
@@ -76,13 +81,16 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private final PlayerPolicies policies;
     private final PurchaseValues values;
     private final Grants grants;
+    private final Mailbox mailbox;
+    private final Drops drops;
     private final CatalogOverview catalog;
     private final AuthenticationContext authentication;
     private final RegionStore regions;
     private PlayerId player;
 
     public PlayerView(TransactionRunner transactions, Accounts accounts, AccountAdministration administration, Wallet wallet,
-            Inventory inventory, Gacha gacha, Shops shops, Payments payments, PlayerPolicies policies, PurchaseValues values, Grants grants, CatalogOverview catalog,
+            Inventory inventory, Gacha gacha, Shops shops, Payments payments, PlayerPolicies policies, PurchaseValues values, Grants grants,
+            Mailbox mailbox, Drops drops, CatalogOverview catalog,
             AuthenticationContext authentication, RegionStore regions) {
         this.regions = regions;
         this.transactions = transactions;
@@ -96,6 +104,8 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         this.policies = policies;
         this.values = values;
         this.grants = grants;
+        this.mailbox = mailbox;
+        this.drops = drops;
         this.catalog = catalog;
         this.authentication = authentication;
     }
@@ -133,6 +143,8 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         tabs.add("Pulls", pulls());
         tabs.add("Purchases", purchases());
         tabs.add("Store purchases", storePurchases());
+        tabs.add("Mail", mail());
+        tabs.add("Drops", drops());
         tabs.add("Pity", pity());
         tabs.add("Account log", accountLog());
         tabs.add("Jurisdiction", jurisdiction(a));
@@ -210,6 +222,66 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         grid.addColumn(PurchaseSummary::offerId).setHeader("Offer").setAutoWidth(true);
         grid.addColumn(p -> p.amount() + " " + (p.item() != null ? p.item() : p.currency())).setHeader("Got").setAutoWidth(true);
         grid.addColumn(p -> p.priceAmount() + " " + p.priceCurrency()).setHeader("Paid").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("28rem");
+        return grid;
+    }
+
+    private Component mail() {
+        List<MailView> rows = transactions.inTransaction(dsl -> mailbox.inbox(dsl, player));
+        Grid<MailView> grid = new Grid<>(MailView.class, false);
+        grid.addColumn(m -> Format.at(m.sentAt())).setHeader("Sent").setAutoWidth(true);
+        grid.addColumn(MailView::title).setHeader("Title").setAutoWidth(true);
+        grid.addColumn(m -> Format.rewards(m.attachments())).setHeader("Attached").setAutoWidth(true);
+        grid.addColumn(m -> Format.at(m.expiresAt())).setHeader("Expires").setAutoWidth(true);
+        grid.addColumn(m -> Format.at(m.claimedAt())).setHeader("Claimed").setAutoWidth(true);
+        grid.setItems(rows);
+        grid.setHeight("20rem");
+        VerticalLayout layout = new VerticalLayout(grid);
+        layout.setPadding(false);
+        if (authentication.hasRole(Roles.ADMIN)) {
+            layout.add(mailForm());
+        }
+        return layout;
+    }
+
+    /** Mail to this player, from the grant source {@code mail}, whose policy limits what may be attached. */
+    private Component mailForm() {
+        TextField title = new TextField("Title");
+        TextField body = new TextField("Text");
+        body.setWidth("20rem");
+        ComboBox<String> currency = new ComboBox<>("Attach currency");
+        currency.setItems(transactions.inTransaction(catalog::currencies).keySet());
+        currency.setClearButtonVisible(true);
+        com.vaadin.flow.component.textfield.IntegerField amount = new com.vaadin.flow.component.textfield.IntegerField("Amount");
+        amount.setMin(1);
+        TextField reason = new TextField("Reason");
+        java.util.UUID ref = java.util.UUID.randomUUID(); // one form, one mail, however often it is clicked
+        Button send = new Button("Send mail", click -> {
+            if (currency.getValue() != null && (amount.getValue() == null || amount.getValue() < 1)) {
+                Actions.error("Say how much " + currency.getValue() + " to attach");
+                return;
+            }
+            List<GrantLine> lines = currency.getValue() == null ? List.of()
+                    : List.of(GrantLine.currency(currency.getValue(), amount.getValue()));
+            change(tx -> mailbox.send(tx, new MailRequest(new GrantRequest("mail", new org.opengacha.common.id.SourceRef("console:" + ref), lines,
+                    Actions.actor(authentication), null, blankToNull(reason.getValue()), null), title.getValue(), body.getValue(), null)) != null);
+        });
+        HorizontalLayout form = new HorizontalLayout(title, body, currency, amount, reason, send);
+        form.setAlignItems(com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.BASELINE);
+        form.setWrap(true);
+        return form;
+    }
+
+    private Component drops() {
+        List<DropView> rows = transactions.inTransaction(dsl -> drops.history(dsl, player, HISTORY));
+        Grid<DropView> grid = new Grid<>(DropView.class, false);
+        grid.addColumn(d -> Format.at(d.openedAt())).setHeader("Opened").setAutoWidth(true);
+        grid.addColumn(DropView::type).setHeader("Type").setAutoWidth(true);
+        grid.addColumn(d -> Format.rewards(d.contents())).setHeader("Contents").setAutoWidth(true);
+        grid.addColumn(d -> d.state().name()).setHeader("State").setAutoWidth(true);
+        grid.addColumn(d -> d.onAbandon().name()).setHeader("If left behind").setAutoWidth(true);
+        grid.addColumn(d -> Format.at(d.closedAt())).setHeader("Closed").setAutoWidth(true);
         grid.setItems(rows);
         grid.setHeight("28rem");
         return grid;

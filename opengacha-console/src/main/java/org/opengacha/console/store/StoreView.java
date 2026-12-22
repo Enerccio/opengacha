@@ -60,7 +60,18 @@ import org.opengacha.payments.Refunds;
 import org.opengacha.payments.store.StoreNotification;
 import org.opengacha.payments.store.VerifiedPurchase;
 import org.opengacha.config.StoreProductsDef.Store;
+import org.opengacha.config.DropTypesDef;
+import org.opengacha.admin.CatalogOverview;
+import org.opengacha.catalog.CatalogDocuments;
+import org.opengacha.common.id.Actor;
+import org.opengacha.common.id.SourceRef;
+import org.opengacha.persistence.PlayerWork;
 import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.promo.PromoCodes;
+import org.opengacha.rewards.DropView;
+import org.opengacha.rewards.Drops;
+import org.opengacha.rewards.MailView;
+import org.opengacha.rewards.Mailbox;
 import org.opengacha.pricing.MoneyContext;
 import org.opengacha.pricing.PlayerPolicies;
 import org.opengacha.pricing.PlayerTerms;
@@ -94,16 +105,23 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
     private final Payments payments;
     private final Refunds refunds;
     private final PlayerPolicies policies;
+    private final Mailbox mailbox;
+    private final PromoCodes promoCodes;
+    private final Drops drops;
+    private final CatalogDocuments documents;
+    private final CatalogOverview catalog;
     private final Wallet wallet;
     private final Inventory inventory;
     private final Clock clock;
     private final ComboBox<PlayerSummary> playerPicker = new ComboBox<>("Play as");
     private final Div content = new Div();
     private PlayerSummary player;
+    private int selectedTab;
 
     public StoreView(TransactionRunner transactions, ConsoleProperties properties, PlayerDirectory directory,
             RegionStore regions, Accounts accounts, Banners banners, Gacha gacha, Shops shops, Payments payments, Refunds refunds,
-            PlayerPolicies policies, Wallet wallet, Inventory inventory, Clock clock) {
+            PlayerPolicies policies, Mailbox mailbox, PromoCodes promoCodes, Drops drops, CatalogDocuments documents,
+            CatalogOverview catalog, Wallet wallet, Inventory inventory, Clock clock) {
         this.transactions = transactions;
         this.properties = properties;
         this.directory = directory;
@@ -115,6 +133,11 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         this.payments = payments;
         this.refunds = refunds;
         this.policies = policies;
+        this.mailbox = mailbox;
+        this.promoCodes = promoCodes;
+        this.drops = drops;
+        this.documents = documents;
+        this.catalog = catalog;
         this.wallet = wallet;
         this.inventory = inventory;
         this.clock = clock;
@@ -185,7 +208,11 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         tabs.setWidthFull();
         tabs.add("Banners", bannerCards());
         tabs.add("Shops", shopOffers());
+        tabs.add("Mail and codes", mail());
+        tabs.add("Chests", chests());
         tabs.add("Collection", collection());
+        tabs.setSelectedIndex(selectedTab); // an action renders everything again
+        tabs.addSelectedChangeListener(change -> selectedTab = tabs.getSelectedIndex());
         content.add(tabs);
     }
 
@@ -455,6 +482,75 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         buy.setEnabled(offer.available());
         controls.add(quantity, buy);
         return controls;
+    }
+
+    // ---------------------------------------------------------------- mail, codes and chests
+
+    private Component mail() {
+        TextField code = new TextField("Promo code");
+        Button redeem = new Button("Redeem", click -> {
+            var redeemed = Actions.call(() -> transactions.inPlayerTransaction(player.id(), tx -> promoCodes.redeem(tx, code.getValue(), "WEB")), null);
+            if (redeemed != null) {
+                Actions.call(() -> null, "Got " + Format.rewards(redeemed.rewards()));
+                render();
+            }
+        });
+        HorizontalLayout form = new HorizontalLayout(code, redeem);
+        form.setAlignItems(FlexComponent.Alignment.BASELINE);
+        Div cards = new Div();
+        cards.addClassName("og-cards");
+        for (MailView mail : transactions.inTransaction(dsl -> mailbox.inbox(dsl, player.id()))) {
+            Div card = new Div();
+            card.addClassName("og-card");
+            Span detail = new Span(Format.rewards(mail.attachments()) + (mail.expiresAt() == null ? "" : " · until " + Format.at(mail.expiresAt())));
+            detail.addClassName("og-muted");
+            Button claim = new Button(mail.claimedAt() != null ? "Claimed" : mail.attachments().isEmpty() ? "Dismiss" : "Claim", click -> {
+                if (Actions.run(() -> transactions.inPlayerTransaction(player.id(), tx -> mailbox.claim(tx, mail.id())), null)) {
+                    render();
+                }
+            });
+            claim.setEnabled(mail.claimedAt() == null);
+            card.add(new H3(mail.title()), new Div(new Span(mail.body())), new Div(detail), claim);
+            cards.add(card);
+        }
+        return new VerticalLayout(form, cards);
+    }
+
+    /** Plays the game server: opens chests with loot of their own, as the first service allowed to grant. */
+    private Component chests() {
+        String service = transactions.inTransaction(catalog::grantSources).stream().filter(id -> id.startsWith("service:")).findFirst().orElse(null);
+        var types = transactions.inTransaction(documents::dropTypes);
+        if (service == null || types.isEmpty()) {
+            return new Paragraph("Publish the drop types first; opening them also needs a grant source for a service.");
+        }
+        HorizontalLayout buttons = new HorizontalLayout();
+        for (DropTypesDef.DropType type : types.get().types()) {
+            if (!type.loot().isEmpty()) {
+                buttons.add(new Button("Open " + type.id(), click -> drop(tx -> drops.open(tx, service, new SourceRef("demo-" + UUID.randomUUID()),
+                        type.id(), List.of(), new Actor(service)))));
+            }
+        }
+        Div cards = new Div();
+        cards.addClassName("og-cards");
+        for (DropView drop : transactions.inTransaction(dsl -> drops.history(dsl, player.id(), 20))) {
+            Div card = new Div();
+            card.addClassName("og-card");
+            Span state = new Span(drop.state() + " · if left behind: " + drop.onAbandon());
+            state.addClassName("og-muted");
+            card.add(new H3(drop.type()), new Div(new Span(Format.rewards(drop.contents()))), new Div(state));
+            if (drop.state() == DropView.State.OPEN) {
+                card.add(new HorizontalLayout(new Button("Pick up", click -> drop(tx -> drops.claim(tx, drop.id(), service))),
+                        new Button("Leave behind", click -> drop(tx -> drops.abandon(tx, drop.id(), service)))));
+            }
+            cards.add(card);
+        }
+        return new VerticalLayout(buttons, cards);
+    }
+
+    private void drop(PlayerWork<DropView> work) {
+        if (Actions.run(() -> transactions.inPlayerTransaction(player.id(), work), null)) {
+            render();
+        }
     }
 
     // ---------------------------------------------------------------- collection

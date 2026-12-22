@@ -32,9 +32,23 @@ public record LoadedConfig(
         Map<String, ShopDef> shops,
         @Nullable StoreProductsDef storeProducts,
         @Nullable PriceCatalogDef priceCatalog,
-        @Nullable JurisdictionPoliciesDef jurisdictionPolicies) {
+        @Nullable JurisdictionPoliciesDef jurisdictionPolicies,
+        @Nullable DropTypesDef dropTypes,
+        java.util.List<CampaignDef> campaigns) {
+
+    /**
+     * Whether it holds campaigns and nothing else. Campaigns come and go while the rest of the
+     * configuration stays, so they can be imported on their own.
+     */
+    public boolean onlyCampaigns() {
+        return !campaigns.isEmpty() && categories.isEmpty() && items.isEmpty() && pools.isEmpty() && pityPools.isEmpty()
+                && rateTables.isEmpty() && rewardRules.isEmpty() && bannerTypes.isEmpty() && banners.isEmpty() && currencies.isEmpty()
+                && acquisitionRules.isEmpty() && grantSources.isEmpty() && shops.isEmpty() && storeProducts == null
+                && priceCatalog == null && jurisdictionPolicies == null && dropTypes == null;
+    }
 
     public LoadedConfig {
+        campaigns = java.util.List.copyOf(campaigns);
         acquisitionRules = Map.copyOf(acquisitionRules);
         grantSources = Map.copyOf(grantSources);
         shops = Map.copyOf(shops);

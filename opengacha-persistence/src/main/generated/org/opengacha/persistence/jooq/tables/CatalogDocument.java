@@ -157,7 +157,7 @@ public class CatalogDocument extends TableImpl<CatalogDocumentRecord> {
             Internal.createCheck(this, DSL.name("catalog_document_approved"), "(((state = 'DRAFT'::text) = ((approved_by IS NULL) AND (approved_at IS NULL))))", true),
             Internal.createCheck(this, DSL.name("catalog_document_content"), "((content IS JSON OBJECT))", true),
             Internal.createCheck(this, DSL.name("catalog_document_hash_format"), "((content_hash ~ '^[0-9a-f]{64}$'::text))", true),
-            Internal.createCheck(this, DSL.name("catalog_document_kind"), "((kind = ANY (ARRAY['PRICE_CATALOG'::text, 'JURISDICTION_POLICIES'::text])))", true),
+            Internal.createCheck(this, DSL.name("catalog_document_kind"), "((kind = ANY (ARRAY['PRICE_CATALOG'::text, 'JURISDICTION_POLICIES'::text, 'DROP_TYPES'::text])))", true),
             Internal.createCheck(this, DSL.name("catalog_document_published"), "(((state = 'PUBLISHED'::text) = ((published_by IS NOT NULL) AND (published_at IS NOT NULL))))", true),
             Internal.createCheck(this, DSL.name("catalog_document_second_person"), "(((approved_by IS NULL) OR (approved_by <> authored_by)))", true),
             Internal.createCheck(this, DSL.name("catalog_document_state"), "((state = ANY (ARRAY['DRAFT'::text, 'APPROVED'::text, 'PUBLISHED'::text])))", true),

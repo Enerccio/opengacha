@@ -46,6 +46,14 @@ public final class Format {
                 new ListItem("Pulls with paid currency: " + (terms.paidRandomRewards() ? "allowed" : terms.optedOut() ? "switched off by the player" : "not allowed")));
     }
 
+    /** What a reward gives, such as {@code 300 premium, 1 × char_aria}. */
+    public static String rewards(java.util.List<org.opengacha.rewards.GrantLine> lines) {
+        return String.join(", ", lines.stream().map(line -> switch (line) {
+            case org.opengacha.rewards.GrantLine.Currency c -> c.amount() + " " + c.currency();
+            case org.opengacha.rewards.GrantLine.Item i -> i.copies() + " × " + i.item();
+        }).toList());
+    }
+
     public static String orEmpty(@Nullable Object value) {
         return value == null ? "" : value.toString();
     }

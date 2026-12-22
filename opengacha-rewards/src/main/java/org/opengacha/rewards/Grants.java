@@ -1,9 +1,11 @@
 package org.opengacha.rewards;
 
+import static org.opengacha.persistence.jooq.Tables.CURRENCY;
 import static org.opengacha.persistence.jooq.Tables.GRANT_LINE;
 import static org.opengacha.persistence.jooq.Tables.GRANT_RECORD;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_RULE;
+import static org.opengacha.persistence.jooq.Tables.ITEM;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -127,7 +129,26 @@ public final class Grants {
         return new GrantOutcome(grantId, false, granted, acquired);
     }
 
-    private void checkPolicy(DSLContext dsl, PlayerId player, GrantRequest request) {
+    /**
+     * Checks lines that will be granted later, when a player claims them: the source may grant them,
+     * within its limits per grant and with approval if they need it, and they exist. Limits per day
+     * depend on the player and are checked when they are granted.
+     */
+    public void check(DSLContext dsl, GrantRequest request) {
+        for (GrantLine line : request.lines()) {
+            boolean known = switch (line) {
+                case GrantLine.Currency c -> dsl.fetchExists(CURRENCY, CURRENCY.CURRENCY_ID.eq(c.currency().value()), CURRENCY.DEPRECATED_AT.isNull());
+                case GrantLine.Item i -> dsl.fetchExists(ITEM, ITEM.ITEM_ID.eq(i.item().value()), ITEM.DEPRECATED_AT.isNull());
+            };
+            if (!known) {
+                throw new DomainException(new DomainError.Conflict("Unknown " + describe(line)));
+            }
+        }
+        checkPolicy(dsl, null, request);
+    }
+
+    /** @param player whose daily limits count; null to leave them out */
+    private void checkPolicy(DSLContext dsl, @Nullable PlayerId player, GrantRequest request) {
         String source = request.source();
         @Nullable GrantSourceRecord row = dsl.selectFrom(GRANT_SOURCE).where(GRANT_SOURCE.SOURCE_ID.eq(source)).fetchOne();
         if (row == null) {
@@ -172,7 +193,7 @@ public final class Grants {
                         + " needs a second person's approval");
             }
             Long perDay = rule.getMaxPerDay();
-            if (perDay != null) {
+            if (perDay != null && player != null) {
                 if (today == null) {
                     today = linesSince(dsl, player, source);
                 }

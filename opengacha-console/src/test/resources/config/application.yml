@@ -18,6 +18,9 @@ opengacha:
   gacha:
     disclosure-funding:
       premium_paid: 160
+  rewards:
+    promo-codes:
+      key: test-only-key-for-single-use-promo-codes
   console:
     demo-store: true
     # Two people, because whoever imports a version cannot approve it. Local development only.

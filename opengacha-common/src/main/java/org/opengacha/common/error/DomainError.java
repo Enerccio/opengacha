@@ -85,6 +85,19 @@ public sealed interface DomainError {
         }
     }
 
+    /** Too many attempts; wait before trying again. */
+    record RateLimited(java.time.Duration retryAfter) implements DomainError {
+        @Override
+        public String code() {
+            return "rate_limited";
+        }
+
+        @Override
+        public String message() {
+            return "Too many attempts; try again in " + retryAfter.toSeconds() + " seconds";
+        }
+    }
+
     /** A service this depends on, such as a platform store, cannot be reached now. Retry later. */
     record Unavailable(String message) implements DomainError {
         @Override

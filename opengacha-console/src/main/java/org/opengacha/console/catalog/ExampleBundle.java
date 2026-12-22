@@ -13,7 +13,7 @@ final class ExampleBundle {
 
     static final List<String> EXAMPLES = List.of("catalog.yaml", "currencies.yaml", "acquisition.yaml", "limited_char.yaml",
             "limited_duo.yaml", "limited_spark.yaml", "limited_weapon.yaml", "rewards.yaml", "standard.yaml", "banners.yaml",
-            "shop.yaml", "store_products.yaml", "price_catalog.yaml", "jurisdiction_policies.yaml");
+            "shop.yaml", "store_products.yaml", "price_catalog.yaml", "jurisdiction_policies.yaml", "campaigns.yaml");
 
     private ExampleBundle() {}
 

@@ -10,7 +10,8 @@ public interface VersionedDocument {
     /** What the document defines; there is one version sequence per kind. */
     enum Kind {
         PRICE_CATALOG("price catalog"),
-        JURISDICTION_POLICIES("jurisdiction policies");
+        JURISDICTION_POLICIES("jurisdiction policies"),
+        DROP_TYPES("drop types");
 
         private final String label;
 

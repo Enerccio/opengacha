@@ -17,6 +17,7 @@ import org.opengacha.common.id.RegionId;
 import org.opengacha.persistence.TransactionRunner;
 import org.opengacha.persistence.region.Region;
 import org.opengacha.persistence.region.RegionStore;
+import org.opengacha.rewards.Drops;
 import org.opengacha.server.account.AccountApi.AccountResponse;
 import org.opengacha.server.account.AccountApi.CreateAccountRequest;
 import org.opengacha.server.account.AccountApi.DirectoryEntry;
@@ -24,6 +25,8 @@ import org.opengacha.server.account.AccountApi.DirectoryResponse;
 import org.opengacha.server.account.AccountApi.LoginRequest;
 import org.opengacha.server.account.AccountApi.SessionResponse;
 import org.opengacha.server.account.AccountApi.UpdateAccountRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,19 +52,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class AccountController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AccountController.class);
+
     private final TransactionRunner transactions;
     private final Accounts accounts;
     private final Sessions sessions;
     private final IdentityVerifiers verifiers;
     private final RegionStore regions;
+    private final Drops drops;
 
     AccountController(TransactionRunner transactions, Accounts accounts, Sessions sessions, IdentityVerifiers verifiers,
-            RegionStore regions) {
+            RegionStore regions, Drops drops) {
         this.transactions = transactions;
         this.accounts = accounts;
         this.sessions = sessions;
         this.verifiers = verifiers;
         this.regions = regions;
+        this.drops = drops;
     }
 
     @PostMapping("/accounts")
@@ -84,8 +91,18 @@ class AccountController {
         if (account.disabled()) {
             throw new DomainException(new DomainError.AccountDisabled());
         }
+        recoverDrops(account);
         IssuedSession issued = sessions.issue(account.id(), identity);
         return SessionResponse.of(issued, AccountResponse.of(account, region.code()));
+    }
+
+    /** Delivers what a crash or a lost connection left behind. It must never keep a player from logging in. */
+    private void recoverDrops(Account account) {
+        try {
+            transactions.inPlayerTransaction(account.id(), drops::recover);
+        } catch (RuntimeException e) {
+            LOG.warn("Drops of player {} could not be recovered at login; the sweeper will try again", account.id(), e);
+        }
     }
 
     @PostMapping("/accounts/directory")
