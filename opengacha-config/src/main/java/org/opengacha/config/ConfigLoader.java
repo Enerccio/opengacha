@@ -270,7 +270,7 @@ public final class ConfigLoader {
     private void resolve() {
         for (ItemDef item : items.values()) {
             if (!categories.containsKey(item.category())) {
-                problems.add(item.location(), "items." + item.id(), "unknown category " + item.category());
+                problems.add(item.location(), "items." + item.id() + ".category", "unknown category " + item.category());
             }
         }
         for (RawPool raw : rawPools) {
@@ -286,7 +286,7 @@ public final class ConfigLoader {
             PityPoolDef pool = pityPools.get(type.pityPool());
             String path = "banner_types." + type.id();
             if (pool == null) {
-                problems.add(type.location(), path, "unknown pity pool " + type.pityPool());
+                problems.add(type.location(), path + ".pity_pool", "unknown pity pool " + type.pityPool());
             } else if (!pool.tags().containsAll(type.tags())) {
                 problems.add(type.location(), path, "tags " + sortedTags(type.tags()) + " must be a subset of pity pool "
                         + pool.id() + "'s tags " + sortedTags(pool.tags()));

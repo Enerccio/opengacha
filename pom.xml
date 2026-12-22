@@ -47,6 +47,7 @@
         <!-- Assembly -->
         <module>opengacha-server</module>
         <module>opengacha-console</module>
+        <module>opengacha-designer</module>
     </modules>
 
     <properties>

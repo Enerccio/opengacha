@@ -64,6 +64,7 @@ A modular monolith: one deployable server built from independent Maven modules. 
 | `opengacha-admin` | Publishing, approvals, player lookup, compensation |
 | `opengacha-server` | Spring Boot application: wiring, HTTP API, configuration |
 | `opengacha-console` | Optional web console (Vaadin) on top of the server, with a demo store |
+| `opengacha-designer` | Optional local web app for editing the configuration files, with checks, simulation and an odds preview |
 | `opengacha-testing` | Shared test fixtures |
 
 **Stack:** Java 25, Spring Boot 4 (only in the server module), PostgreSQL 18, jOOQ, Flyway, Valkey (Redis-compatible, for rate limiting and cache only), virtual threads, Testcontainers.
@@ -126,7 +127,7 @@ Then run the server with the `dev` profile:
 ./mvnw -pl opengacha-server -am spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-To see it working, run the optional web console instead, with development users and a demo store: see [opengacha-console/README.md](opengacha-console/README.md).
+To see it working, run the optional web console instead, with development users and a demo store: see [opengacha-console/README.md](opengacha-console/README.md). To edit configuration with forms instead of a text editor, see [opengacha-designer/README.md](opengacha-designer/README.md).
 
 Regions are configured under `opengacha.regions` (at least one is required; the `dev` profile defines one).
 

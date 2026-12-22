@@ -2,9 +2,12 @@ package org.opengacha.config;
 
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.opengacha.config.yaml.Location;
 import org.opengacha.config.yaml.YamlNode;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -37,7 +40,7 @@ final class YamlParser {
         try {
             for (Node node : yaml.composeAll(new StringReader(source.text()))) {
                 if (node != null) {
-                    documents.add(convert(node, source.name(), problems));
+                    documents.add(convert(node, source.name(), problems, Collections.newSetFromMap(new IdentityHashMap<>())));
                 }
             }
         } catch (MarkedYAMLException e) {
@@ -51,13 +54,18 @@ final class YamlParser {
         return documents;
     }
 
-    private static YamlNode convert(Node node, String file, Problems problems) {
+    /** @param open the nodes {@code node} is inside of: an alias can make a node contain itself */
+    private static YamlNode convert(Node node, String file, Problems problems, Set<Node> open) {
         Location location = location(file, node.getStartMark());
-        return switch (node) {
+        if (!open.add(node)) {
+            problems.add(location, "", "a value can't contain itself through an alias");
+            return new YamlNode.ScalarNode(location, null);
+        }
+        YamlNode converted = switch (node) {
             case ScalarNode scalar -> new YamlNode.ScalarNode(location,
                     Tag.NULL.equals(scalar.getTag()) ? null : scalar.getValue());
             case SequenceNode sequence -> new YamlNode.ListNode(location,
-                    sequence.getValue().stream().map(item -> convert(item, file, problems)).toList());
+                    sequence.getValue().stream().map(item -> convert(item, file, problems, open)).toList());
             case MappingNode mapping -> {
                 Map<String, YamlNode.Entry> entries = new LinkedHashMap<>();
                 for (NodeTuple tuple : mapping.getValue()) {
@@ -73,12 +81,14 @@ final class YamlParser {
                         continue;
                     }
                     entries.put(key.getValue(), new YamlNode.Entry(key.getValue(), keyLocation,
-                            convert(tuple.getValueNode(), file, problems)));
+                            convert(tuple.getValueNode(), file, problems, open)));
                 }
                 yield new YamlNode.MapNode(location, entries);
             }
             default -> throw new IllegalStateException("Unexpected YAML node: " + node.getNodeId());
         };
+        open.remove(node);
+        return converted;
     }
 
     private static Location location(String file, Mark mark) {
