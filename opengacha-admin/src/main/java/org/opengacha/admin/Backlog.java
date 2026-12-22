@@ -2,6 +2,7 @@ package org.opengacha.admin;
 
 import static org.opengacha.persistence.jooq.Tables.CURRENCY_LOT;
 import static org.opengacha.persistence.jooq.Tables.GRANT_PROPOSAL;
+import static org.opengacha.persistence.jooq.Tables.RATE_CHANGE;
 import static org.opengacha.persistence.jooq.Tables.REFUND_EVENT;
 import static org.opengacha.persistence.jooq.Tables.REWARD_DROP;
 
@@ -24,6 +25,7 @@ public final class Backlog {
         overdue.put("abandoned_drops", dsl.fetchCount(REWARD_DROP, REWARD_DROP.STATE.eq("OPEN"), REWARD_DROP.ABANDON_AT.le(at)));
         overdue.put("grant_proposals", dsl.fetchCount(GRANT_PROPOSAL, GRANT_PROPOSAL.STATE.eq("PROPOSED"),
                 GRANT_PROPOSAL.PROPOSED_AT.le(at.minusDays(1)))); // nobody decided within a day
+        overdue.put("rate_changes", dsl.fetchCount(RATE_CHANGE, RATE_CHANGE.STATE.eq("PROPOSED"), RATE_CHANGE.PROPOSED_AT.le(at.minusDays(1))));
         return overdue;
     }
 }

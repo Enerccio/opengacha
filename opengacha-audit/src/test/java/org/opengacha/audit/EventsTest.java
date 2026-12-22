@@ -67,7 +67,7 @@ class EventsTest {
         this.clock = clock;
         clock.set(START);
         player = data.player();
-        publisher = new EventPublisher(runner, clock, Duration.ofMinutes(3));
+        publisher = new EventPublisher(runner, clock);
         publisher.deliver(sink, 10); // registers it
     }
 

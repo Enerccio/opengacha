@@ -1,5 +1,6 @@
 package org.opengacha.server.events;
 
+import java.time.Duration;
 import java.util.List;
 import org.opengacha.audit.Event;
 import org.opengacha.audit.EventSink;
@@ -16,6 +17,11 @@ final class LogSink implements EventSink {
     @Override
     public String name() {
         return "log";
+    }
+
+    @Override
+    public Duration timeout() {
+        return Duration.ofSeconds(10);
     }
 
     @Override

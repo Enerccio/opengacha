@@ -26,6 +26,7 @@ import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.PromoBatch;
 import org.opengacha.persistence.jooq.tables.PromoRedemption;
 import org.opengacha.persistence.jooq.tables.Pull;
+import org.opengacha.persistence.jooq.tables.RateChange;
 import org.opengacha.persistence.jooq.tables.RefundEvent;
 import org.opengacha.persistence.jooq.tables.RefundIncident;
 import org.opengacha.persistence.jooq.tables.RefundLog;
@@ -77,6 +78,7 @@ public class Indexes {
     public static final Index PULL_BATCH_IDX = Internal.createIndex(DSL.name("pull_batch_idx"), Pull.PULL, new OrderField[] { Pull.PULL.BATCH_ID }, false);
     public static final Index PULL_CREATED_IDX = Internal.createIndex(DSL.name("pull_created_idx"), Pull.PULL, new OrderField[] { Pull.PULL.CREATED_AT }, false);
     public static final Index PULL_PLAYER_IDX = Internal.createIndex(DSL.name("pull_player_idx"), Pull.PULL, new OrderField[] { Pull.PULL.PLAYER_ID, Pull.PULL.CREATED_AT.desc() }, false);
+    public static final Index RATE_CHANGE_OPEN_IDX = Internal.createIndex(DSL.name("rate_change_open_idx"), RateChange.RATE_CHANGE, new OrderField[] { RateChange.RATE_CHANGE.PROPOSED_AT }, false);
     public static final Index REFUND_EVENT_DUE_IDX = Internal.createIndex(DSL.name("refund_event_due_idx"), RefundEvent.REFUND_EVENT, new OrderField[] { RefundEvent.REFUND_EVENT.NEXT_ATTEMPT_AT }, false);
     public static final Index REFUND_EVENT_REVERSED_ONCE_IDX = Internal.createIndex(DSL.name("refund_event_reversed_once_idx"), RefundEvent.REFUND_EVENT, new OrderField[] { RefundEvent.REFUND_EVENT.PURCHASE_ID }, true);
     public static final Index REFUND_EVENT_TRANSACTION_IDX = Internal.createIndex(DSL.name("refund_event_transaction_idx"), RefundEvent.REFUND_EVENT, new OrderField[] { RefundEvent.REFUND_EVENT.PLATFORM, RefundEvent.REFUND_EVENT.STORE_TRANSACTION_ID }, false);

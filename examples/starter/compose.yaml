@@ -1,0 +1,40 @@
+# The server with its console, Postgres and Valkey, for trying it out:
+#   docker compose -f examples/starter/compose.yaml up --build
+name: opengacha-starter
+
+services:
+  opengacha:
+    build:
+      context: ../..
+      args: { MODULE: opengacha-console }
+    image: opengacha-console:local
+    environment:
+      OPENGACHA_DB_HOST: postgres
+      OPENGACHA_DB_PASSWORD: starter
+      OPENGACHA_VALKEY_HOST: valkey
+    volumes:
+      - ./application.yml:/app/config/application.yml:ro
+    ports:
+      - "127.0.0.1:${OPENGACHA_PORT:-8080}:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_started }
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: opengacha
+      POSTGRES_USER: opengacha
+      POSTGRES_PASSWORD: starter
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U opengacha"]
+      interval: 2s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:9
+
+volumes:
+  data:

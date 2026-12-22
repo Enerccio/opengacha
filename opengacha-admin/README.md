@@ -3,6 +3,7 @@
 What operators need on top of the domain modules: the catalog overview, finding players, grants with limits and a second person, and checks on the running game.
 
 - **`AdminGrants`** makes grants (`admin_grant`) and sends mail (`mail`). An admin acts alone within the limits of their role and the grant source's `approval_above`. For more they propose it, and a second admin's approval carries it out. What the source would never allow is refused at once. Attachments count towards the limit when the mail is sent.
+- **`RateChanges`** gives a published banner another rate table version, now or later. One admin asks and a second one approves; rates that are worse for players also need a confirmation.
 - **`RateMonitor`** compares pulls with the published odds. Each pull is compared with the odds it had, given the player's pity, so a new banner does not look wrong just because nobody has reached pity yet. The result is in standard deviations.
 - **`Backlog`** counts work the background jobs should have done by now.
 
@@ -37,6 +38,8 @@ A role without limits has none beyond the grant source's policy. A role with lim
 | `POST /admin/catalog/{kind}/approve\|reject\|publish {id, version, confirmation?}` | The lifecycle; banners have no `version`, documents no `id` |
 | `GET /admin/banners/{id}/regions` | A published banner in each region |
 | `POST /admin/banners/{id}/pause\|resume\|reschedule {region, reason, starts_at?, ends_at?}` | The kill switch, and the schedule |
+| `POST /admin/banners/{id}/rates {region, rate_table, version, reason, effective_from?}` | Asks for other rates on a published banner |
+| `GET /admin/rate-changes?all=`, `POST /admin/rate-changes/{id}/approve\|reject {confirmation?, reason?}` | The second person's part; `CATALOG` is enough |
 | `GET /admin/campaigns/{mail\|promo_code}` | Campaigns and how often they were used |
 | `POST /admin/campaigns/{kind}/{id}/approve\|reject\|publish\|cancel {reason?}` | The lifecycle |
 | `POST /admin/campaigns/promo_code/{id}/codes {count}` | Single-use codes, shown once |
@@ -53,13 +56,13 @@ A role without limits has none beyond the grant source's policy. A role with lim
 
 ## Monitoring
 
-Metrics are at `/actuator/metrics`, which needs an admin token. For Prometheus, add `micrometer-registry-prometheus` and expose its endpoint.
+Metrics are at `/actuator/metrics` and, for Prometheus, `/actuator/prometheus`. Both need an admin token.
 
 | Metric | Tags | Watch for |
 |---|---|---|
 | `opengacha.events` | `type` | everything that happens, such as `drop_collected` or `refund_flagged` per hour |
 | `opengacha.events.waiting`, `.waiting.age` | `sink` | growing: a receiver is down |
-| `opengacha.overdue` | `work`: `expired_lots`, `refunds`, `abandoned_drops`, `grant_proposals` | growing: a job is stuck or runs nowhere |
+| `opengacha.overdue` | `work`: `expired_lots`, `refunds`, `abandoned_drops`, `grant_proposals`, `rate_changes` | growing: a job is stuck or runs nowhere |
 | `opengacha.rates.deviation` | `rate_table`, `rarity` | beyond ±6: the odds and the pulls disagree |
 | `opengacha.reconciliation.mismatches` | | anything but 0 |
 

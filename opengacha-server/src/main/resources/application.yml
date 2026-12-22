@@ -20,6 +20,10 @@ spring:
       maximum-pool-size: ${OPENGACHA_DB_POOL_SIZE:20}
       # Money paths use explicit transactions; never rely on autocommit
       auto-commit: false
+      # Under overload, answer 503 soon instead of letting requests pile up
+      connection-timeout: ${OPENGACHA_DB_POOL_TIMEOUT:5000}
+      # A server that vanishes in the middle of a transaction must not keep a player locked
+      connection-init-sql: "set lock_timeout = '10s'; set idle_in_transaction_session_timeout = '60s'"
 
   flyway:
     # In production, set this to false and run migrations as a separate step with the owner role
@@ -53,12 +57,15 @@ spring:
 server:
   port: ${OPENGACHA_PORT:8080}
   shutdown: graceful
+  # Behind a reverse proxy: "native" takes the caller's address from X-Forwarded-For, if the proxy has a
+  # private address. Never set it when clients can reach this server directly, or they can fake their address.
+  forward-headers-strategy: ${OPENGACHA_FORWARD_HEADERS:none}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       probes:
@@ -138,3 +145,8 @@ logging:
 #     interval: 1m
 #     rate-interval: 10m
 #     reconciliation-interval: 1d
+#   limits:
+#     player-requests-per-minute: 600   # per player, over all servers; 0 for no limit
+#     address-requests-per-minute: 0    # account creations and logins per IP address; 0 for no limit
+#     body-size: 1MB
+#     import-size: 16MB                 # for /admin/catalog/import

@@ -17,6 +17,7 @@ import org.opengacha.common.id.Actor;
 import org.opengacha.common.id.PlayerId;
 import org.opengacha.common.id.RegionId;
 import org.opengacha.common.value.Amount;
+import org.opengacha.persistence.jooq.tables.records.EventRecord;
 import org.opengacha.persistence.PlayerTransaction;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -100,16 +101,25 @@ public final class Events {
     }
 
     public void record(DSLContext dsl) {
-        dsl.insertInto(EVENT)
-                .set(EVENT.TYPE, type)
-                .set(EVENT.PLAYER_ID, player == null ? null : player.value())
-                .set(EVENT.REGION_ID, region == null ? null : (short) region.value())
-                .set(EVENT.ACTOR, actor == null ? null : actor.id())
-                .set(EVENT.AUDIT, audit)
-                .set(EVENT.REF, ref)
-                .set(EVENT.DATA, JSON.writeValueAsString(data))
-                .set(EVENT.OCCURRED_AT, OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
-                .execute();
+        row(dsl).insert();
+    }
+
+    /** Records several at once, in this order. */
+    public static void record(DSLContext dsl, List<Events> events) {
+        dsl.batchInsert(events.stream().map(event -> event.row(dsl)).toList()).execute();
+    }
+
+    private EventRecord row(DSLContext dsl) {
+        EventRecord row = dsl.newRecord(EVENT);
+        row.setType(type);
+        row.setPlayerId(player == null ? null : player.value());
+        row.setRegionId(region == null ? null : (short) region.value());
+        row.setActor(actor == null ? null : actor.id());
+        row.setAudit(audit);
+        row.setRef(ref);
+        row.setData(JSON.writeValueAsString(data));
+        row.setOccurredAt(OffsetDateTime.ofInstant(at, ZoneOffset.UTC));
+        return row;
     }
 
     private static Object plain(Object value) {

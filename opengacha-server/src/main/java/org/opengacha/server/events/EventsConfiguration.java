@@ -31,7 +31,7 @@ class EventsConfiguration {
 
     @Bean
     EventPublisher eventPublisher(TransactionRunner runner, Clock clock) {
-        return new EventPublisher(runner, clock, WebhookSink.MAX_TIMEOUT.multipliedBy(3)); // connecting and answering both have a timeout
+        return new EventPublisher(runner, clock);
     }
 
     @Bean

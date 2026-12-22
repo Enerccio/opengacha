@@ -81,6 +81,7 @@ begin
 
     execute format('grant select, insert, update on event_sink to %I', app_role);
     execute format('grant select, insert, update on grant_proposal to %I', app_role);
+    execute format('grant select, insert, update on rate_change to %I', app_role);
 
     -- delivered events can be deleted; a trigger keeps audit events
     execute format('grant select, insert, update, delete on event to %I', app_role);

@@ -2,26 +2,33 @@ package org.opengacha.console.catalog;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.datetimepicker.DateTimePicker;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import jakarta.annotation.security.PermitAll;
 import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.opengacha.admin.CatalogOverview;
+import org.opengacha.admin.RateChanges;
 import org.opengacha.admin.VersionSummary;
 import org.opengacha.catalog.BannerView;
 import org.opengacha.catalog.Banners;
 import org.opengacha.catalog.VersionState;
 import org.opengacha.common.id.BannerId;
+import org.opengacha.config.VersionRef;
 import org.opengacha.console.Roles;
 import org.opengacha.console.ui.Actions;
 import org.opengacha.console.ui.Format;
@@ -44,16 +51,18 @@ public class BannersView extends VerticalLayout {
     private final Banners banners;
     private final RegionStore regions;
     private final Clock clock;
+    private final RateChanges rateChanges;
     private final AuthenticationContext authentication;
     private final LifecycleGrid grid = new LifecycleGrid(false);
 
     public BannersView(TransactionRunner transactions, CatalogOverview overview, Banners banners, RegionStore regions, Clock clock,
-            AuthenticationContext authentication) {
+            RateChanges rateChanges, AuthenticationContext authentication) {
         this.transactions = transactions;
         this.overview = overview;
         this.banners = banners;
         this.regions = regions;
         this.clock = clock;
+        this.rateChanges = rateChanges;
         this.authentication = authentication;
         if (authentication.hasRole(Roles.ADMIN)) {
             grid.addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
@@ -119,10 +128,38 @@ public class BannersView extends VerticalLayout {
                             banners.resume(dsl, id, r.region().id(), Actions.actor(authentication), reason)))
                     : new Button("Pause", click -> reason("Pause " + id + " in " + r.region().code(), (dsl, reason) ->
                             banners.pause(dsl, id, r.region().id(), Actions.actor(authentication), reason)))).setHeader("Kill switch");
+            grid.addComponentColumn(r -> new Button("Change rates…", click -> changeRates(id, r))).setHeader("Change").setAutoWidth(true);
         }
         grid.setItems(rows);
         grid.setAllRowsVisible(true);
         return grid;
+    }
+
+    /** Asks a second admin for another version of the rate table; it can start later. */
+    private void changeRates(BannerId id, RegionRow row) {
+        ComboBox<VersionRef> table = new ComboBox<>("Rate table");
+        table.setItems(transactions.inTransaction(overview::rateTables).stream().filter(v -> v.state().equals(VersionState.PUBLISHED.name()))
+                .map(v -> new VersionRef(v.id(), v.version())).filter(ref -> !ref.equals(row.view().rates().ref())).toList());
+        table.setWidthFull();
+        DateTimePicker from = new DateTimePicker("Starts at (UTC)");
+        from.setHelperText("Empty: as soon as it is approved");
+        TextField reason = new TextField("Reason");
+        reason.setWidthFull();
+        Dialog dialog = new Dialog(new Paragraph("In use now: " + row.view().rates().ref() + ". A second admin decides under Approvals."),
+                table, from, reason);
+        dialog.setHeaderTitle("Change the rates of " + id + " in " + row.region().code());
+        dialog.getFooter().add(new Button("Cancel", click -> dialog.close()), new Button("Propose", click -> {
+            if (table.getValue() == null || reason.isEmpty()) {
+                Actions.error("Choose a rate table and give a reason");
+                return;
+            }
+            if (Actions.run(() -> transactions.inTransaction(dsl -> rateChanges.propose(dsl, id, row.region().id(), table.getValue(),
+                    from.getValue() == null ? null : from.getValue().toInstant(ZoneOffset.UTC), reason.getValue(), Actions.actor(authentication))),
+                    "Proposed. A second admin finds it under Approvals")) {
+                dialog.close();
+            }
+        }));
+        dialog.open();
     }
 
     private void reason(String title, java.util.function.BiConsumer<org.jooq.DSLContext, String> action) {

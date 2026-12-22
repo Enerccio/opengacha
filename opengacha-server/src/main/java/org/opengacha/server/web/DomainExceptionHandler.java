@@ -1,8 +1,14 @@
 package org.opengacha.server.web;
 
 import java.net.URI;
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
+import java.util.Set;
+import org.jooq.exception.DataAccessException;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -27,6 +33,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class DomainExceptionHandler {
 
+    private static final Logger LOG = LoggerFactory.getLogger(DomainExceptionHandler.class);
+    /** serialization failure, deadlock, lock timeout, too many connections */
+    private static final Set<String> BUSY = Set.of("40001", "40P01", "55P03", "53300");
     private static final HttpStatusCode UNPROCESSABLE = HttpStatusCode.valueOf(422);
 
     @ExceptionHandler(DomainException.class)
@@ -61,6 +70,21 @@ public class DomainExceptionHandler {
             problem.setProperty("requestId", requestId);
         }
         return problem;
+    }
+
+    /**
+     * The database was too busy: no free connection, or a lock that took too long. Nothing was
+     * changed, so the client may try again. Everything else is an error of ours.
+     */
+    @ExceptionHandler(DataAccessException.class)
+    public ProblemDetail handle(DataAccessException exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLTransientConnectionException || cause instanceof SQLException sql && BUSY.contains(String.valueOf(sql.getSQLState()))) {
+                LOG.warn("The database is too busy: {}", cause.getMessage());
+                return handle(new DomainException(new DomainError.Unavailable("The server is busy; try again in a moment")));
+            }
+        }
+        throw exception;
     }
 
     private static HttpStatusCode status(DomainError error) {

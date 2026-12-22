@@ -1,6 +1,7 @@
 package org.opengacha.console;
 
 import java.util.Map;
+import org.opengacha.server.Migrate;
 import org.opengacha.server.OpenGachaApplication;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -20,6 +21,9 @@ public class OpenGachaConsoleApplication {
             "vaadin.launch-browser", "false");
 
     public static void main(String[] args) {
+        if (Migrate.requested(args)) {
+            return;
+        }
         SpringApplication application = new SpringApplication(OpenGachaConsoleApplication.class);
         application.setDefaultProperties(DEFAULTS);
         application.run(args);

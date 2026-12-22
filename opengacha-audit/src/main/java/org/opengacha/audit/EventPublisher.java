@@ -38,13 +38,10 @@ public final class EventPublisher {
 
     private final TransactionRunner runner;
     private final Clock clock;
-    private final Duration lease;
 
-    /** @param lease how long one delivery may take before another server takes over; longer than any sink's timeout */
-    public EventPublisher(TransactionRunner runner, Clock clock, Duration lease) {
+    public EventPublisher(TransactionRunner runner, Clock clock) {
         this.runner = Objects.requireNonNull(runner, "runner");
         this.clock = Objects.requireNonNull(clock, "clock");
-        this.lease = Objects.requireNonNull(lease, "lease");
     }
 
     /**
@@ -77,6 +74,7 @@ public final class EventPublisher {
      */
     public int deliver(EventSink sink, int max) {
         UUID id = UUID.randomUUID();
+        Duration lease = sink.timeout().multipliedBy(3).dividedBy(2);
         Long position = runner.inTransaction(dsl -> {
             dsl.insertInto(EVENT_SINK) // a new sink starts with what happens from now on
                     .columns(EVENT_SINK.SINK, EVENT_SINK.POSITION, EVENT_SINK.FAILURES, EVENT_SINK.UPDATED_AT)

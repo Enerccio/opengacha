@@ -37,6 +37,7 @@ import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.BannerRateBinding.BannerRateBindingPath;
 import org.opengacha.persistence.jooq.tables.PityPool.PityPoolPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
+import org.opengacha.persistence.jooq.tables.RateChange.RateChangePath;
 import org.opengacha.persistence.jooq.tables.records.RateTableVersionRecord;
 
 
@@ -248,6 +249,18 @@ public class RateTableVersion extends TableImpl<RateTableVersionRecord> {
             _pull = new PullPath(this, null, Keys.PULL__PULL_RATE_TABLE_ID_RATE_TABLE_VERSION_FKEY.getInverseKey());
 
         return _pull;
+    }
+
+    private transient RateChangePath _rateChange;
+
+    /**
+     * Get the implicit to-many join path to the <code>rate_change</code> table
+     */
+    public RateChangePath rateChange() {
+        if (_rateChange == null)
+            _rateChange = new RateChangePath(this, null, Keys.RATE_CHANGE__RATE_CHANGE_TABLE.getInverseKey());
+
+        return _rateChange;
     }
 
     @Override

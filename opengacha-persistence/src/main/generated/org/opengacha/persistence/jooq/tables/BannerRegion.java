@@ -35,6 +35,7 @@ import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.Banner.BannerPath;
+import org.opengacha.persistence.jooq.tables.RateChange.RateChangePath;
 import org.opengacha.persistence.jooq.tables.Region.RegionPath;
 import org.opengacha.persistence.jooq.tables.records.BannerRegionRecord;
 
@@ -206,6 +207,18 @@ public class BannerRegion extends TableImpl<BannerRegionRecord> {
             _region = new RegionPath(this, Keys.BANNER_REGION__BANNER_REGION_REGION_ID_FKEY, null);
 
         return _region;
+    }
+
+    private transient RateChangePath _rateChange;
+
+    /**
+     * Get the implicit to-many join path to the <code>rate_change</code> table
+     */
+    public RateChangePath rateChange() {
+        if (_rateChange == null)
+            _rateChange = new RateChangePath(this, null, Keys.RATE_CHANGE__RATE_CHANGE_BANNER.getInverseKey());
+
+        return _rateChange;
     }
 
     @Override

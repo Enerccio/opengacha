@@ -1,0 +1,54 @@
+name: Security
+
+# Known vulnerabilities in what we ship: weekly, and when the dependencies or the image change
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["**/pom.xml", "Dockerfile", ".github/workflows/security.yml"]
+
+permissions:
+  contents: read
+
+env:
+  # pinned by digest: a tag can be moved
+  SCANNER: ghcr.io/google/osv-scanner@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612   # v2.8.1
+
+jobs:
+  scan:
+    name: Scan the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # SHA-256 repository: see ci.yml
+      - name: Check out
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout --quiet FETCH_HEAD
+
+      # with the console, which has every dependency the server has
+      - name: Build the image
+        run: docker build --pull --build-arg MODULE=opengacha-console -t opengacha:scan .
+
+      - name: Scan
+        run: |
+          mkdir scan && docker save opengacha:scan -o scan/image.tar
+          docker run --rm --user "$(id -u)" -v "$PWD/scan:/scan" "$SCANNER" \
+            scan image --archive /scan/image.tar --all-packages --format json --output-file /scan/result.json || true
+          # an empty or partial result must not look like a clean one
+          jq -e '[.results[].packages[].package | select(.ecosystem == "Maven")] | length > 100' scan/result.json > /dev/null
+
+      - name: Report
+        run: |
+          list() { jq -r "[.results[].packages[] | select(.vulnerabilities) | select(.package.ecosystem $1 \"Maven\")
+            | \"- \(.package.name) \(.package.version): \([.vulnerabilities[].id] | join(\", \"))\"] | unique[]" scan/result.json; }
+          { echo "### Java libraries"; list "=="; echo "### Base image (rebuilding picks up fixes)"; list "!="; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(list "==")" ]; then
+            echo "::error::Java libraries with known vulnerabilities:"
+            list "=="
+            exit 1
+          fi

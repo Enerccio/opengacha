@@ -12,6 +12,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class OpenGachaApplication {
 
     public static void main(String[] args) {
+        if (Migrate.requested(args)) {
+            return;
+        }
         SpringApplication.run(OpenGachaApplication.class, args);
     }
 }

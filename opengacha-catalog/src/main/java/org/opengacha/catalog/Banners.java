@@ -224,23 +224,47 @@ public final class Banners {
 
     /**
      * Binds a published banner in one region to another published rate table version, from
-     * {@code effectiveFrom} on (now or later; never retroactive). Needs a reason and a second
+     * {@code effectiveFrom} on (never retroactive; null for now). Needs a reason and a second
      * person. The change is compared with the binding it replaces: if it is unfavourable to
      * players it also needs a {@code confirmation}. Reverting is binding the old version again.
      *
      * @return the new binding's ID
      */
-    public long rebind(DSLContext dsl, BannerId id, RegionId region, VersionRef table, Instant effectiveFrom,
+    public long rebind(DSLContext dsl, BannerId id, RegionId region, VersionRef table, @Nullable Instant effectiveFrom,
             Actor requestedBy, Actor approvedBy, String reason, @Nullable String confirmation) {
         String why = Db.requireReason(reason, "a rate change");
         BannerRecord banner = banner(dsl, id);
-        region(dsl, id, region);
         if (requestedBy.equals(approvedBy)) {
             throw Db.forbidden("a rate change needs a second person: " + requestedBy + " cannot approve their own request");
         }
-        Instant now = clock.instant();
-        if (effectiveFrom.isBefore(now)) {
-            throw invalid("effective_from", "a binding cannot take effect in the past (" + effectiveFrom + ")");
+        Instant from = effectiveFrom == null ? clock.instant() : effectiveFrom;
+        PityDiff diff = compare(dsl, banner, id, region, table, effectiveFrom, from);
+        if (diff != null && diff.requiresConfirmation() && (confirmation == null || confirmation.isBlank())) {
+            throw Db.conflict("binding banner " + id + " to " + table + " is unfavourable to players and needs a confirmation",
+                    diff.unfavourable().stream().map(PityChange::toString).toList());
+        }
+        long bindingId = insertBinding(dsl, id, tags(dsl, banner), region, table, Db.at(from), why,
+                requestedBy.id(), approvedBy.id(), diff, confirmation, new HashMap<>());
+        Events.of(clock, "banner_rates_bound").audit(requestedBy).region(region).ref(id).with("binding_id", bindingId).with("rate_table", table)
+                .with("effective_from", from).with("approved_by", approvedBy).with("reason", why).record(dsl);
+        return bindingId;
+    }
+
+    /**
+     * What would get worse for players if the banner were bound to {@code table}; empty if nothing.
+     * Fails like {@link #rebind} if the change is not possible.
+     */
+    public List<String> unfavourable(DSLContext dsl, BannerId id, RegionId region, VersionRef table, @Nullable Instant effectiveFrom) {
+        PityDiff diff = compare(dsl, banner(dsl, id), id, region, table, effectiveFrom, effectiveFrom == null ? clock.instant() : effectiveFrom);
+        return diff == null || !diff.requiresConfirmation() ? List.of() : diff.unfavourable().stream().map(PityChange::toString).toList();
+    }
+
+    /** Checks that the banner can use the table, and compares it with the one it replaces, if any. */
+    private @Nullable PityDiff compare(DSLContext dsl, BannerRecord banner, BannerId id, RegionId region, VersionRef table,
+            @Nullable Instant requested, Instant from) {
+        region(dsl, id, region);
+        if (requested != null && requested.isBefore(clock.instant())) {
+            throw invalid("effective_from", "a binding cannot take effect in the past (" + requested + ")");
         }
         PityPoolId pool = typePool(dsl, banner);
         PublishedTable next = versions.published(dsl, table);
@@ -248,22 +272,9 @@ public final class Banners {
             throw Db.conflict("rate table " + table + " uses pity pool " + next.table().table().pityPool()
                     + ", but banner " + id + " uses " + pool);
         }
-        BannerRateBindingRecord current = binding(dsl, id, region, effectiveFrom);
-        PityDiff diff = null;
-        if (current != null) {
-            VersionRef currentRef = new VersionRef(current.getRateTableId(), current.getRateTableVersion());
-            diff = PityDiff.compare(versions.published(dsl, currentRef).table().table(), next.table().table());
-            if (diff.requiresConfirmation() && (confirmation == null || confirmation.isBlank())) {
-                throw Db.conflict("binding banner " + id + " to " + table + " instead of " + currentRef
-                        + " is unfavourable to players and needs a confirmation",
-                        diff.unfavourable().stream().map(PityChange::toString).toList());
-            }
-        }
-        long bindingId = insertBinding(dsl, id, tags(dsl, banner), region, table, Db.at(effectiveFrom), why,
-                requestedBy.id(), approvedBy.id(), diff, confirmation, new HashMap<>());
-        Events.of(clock, "banner_rates_bound").audit(requestedBy).region(region).ref(id).with("binding_id", bindingId).with("rate_table", table)
-                .with("effective_from", effectiveFrom).with("approved_by", approvedBy).with("reason", why).record(dsl);
-        return bindingId;
+        BannerRateBindingRecord current = binding(dsl, id, region, from);
+        return current == null ? null : PityDiff.compare(versions.published(dsl,
+                new VersionRef(current.getRateTableId(), current.getRateTableVersion())).table().table(), next.table().table());
     }
 
     /** The banner as region {@code region} sees it at {@code at}; empty if not published there, or no rates yet. */

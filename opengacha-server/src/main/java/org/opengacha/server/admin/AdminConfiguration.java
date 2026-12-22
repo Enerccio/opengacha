@@ -4,6 +4,8 @@ import java.time.Clock;
 import org.opengacha.admin.AdminGrants;
 import org.opengacha.admin.CatalogOverview;
 import org.opengacha.admin.PlayerDirectory;
+import org.opengacha.admin.RateChanges;
+import org.opengacha.catalog.Banners;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.random.RandomSource;
 import org.opengacha.persistence.TransactionRunner;
@@ -45,6 +47,11 @@ class AdminConfiguration {
     }
 
     @Bean
+    RateChanges rateChanges(Clock clock, RandomSource random, Banners banners) {
+        return new RateChanges(clock, random, banners);
+    }
+
+    @Bean
     @Order(11)
     SecurityFilterChain adminFilterChain(HttpSecurity http, AdminProperties properties) throws Exception {
         return http.securityMatcher("/admin/**", "/actuator/**")
@@ -58,7 +65,7 @@ class AdminConfiguration {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET).authenticated()
                         .requestMatchers(HttpMethod.POST, "/admin/players/**").hasAnyRole(AdminRole.orAdmin(AdminRole.SUPPORT))
-                        .requestMatchers(HttpMethod.POST, "/admin/catalog/**", "/admin/banners/**", "/admin/campaigns/**")
+                        .requestMatchers(HttpMethod.POST, "/admin/catalog/**", "/admin/banners/**", "/admin/rate-changes/**", "/admin/campaigns/**")
                         .hasAnyRole(AdminRole.orAdmin(AdminRole.CATALOG))
                         // whoever proposed something may take it back; the controller checks that
                         .requestMatchers(HttpMethod.POST, "/admin/proposals/*/reject").hasAnyRole(AdminRole.orAdmin(AdminRole.SUPPORT))

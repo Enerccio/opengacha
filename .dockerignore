@@ -1,0 +1,9 @@
+# Only what the build needs
+*
+!.mvn
+!mvnw
+!pom.xml
+!opengacha-*
+**/target
+**/node_modules
+**/.DS_Store

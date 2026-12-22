@@ -50,6 +50,7 @@ import org.opengacha.persistence.jooq.tables.PromoCounter;
 import org.opengacha.persistence.jooq.tables.PromoRedemption;
 import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
+import org.opengacha.persistence.jooq.tables.RateChange;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.RefundEvent;
 import org.opengacha.persistence.jooq.tables.RefundIncident;
@@ -360,6 +361,12 @@ public class Tables {
      * that granted it. Ledger entries carry source_ref pull:&lt;pull_id&gt;.
      */
     public static final PullReward PULL_REWARD = PullReward.PULL_REWARD;
+
+    /**
+     * Requests to bind a published banner to another rate table version.
+     * Approving one creates the binding.
+     */
+    public static final RateChange RATE_CHANGE = RateChange.RATE_CHANGE;
 
     /**
      * Rate table versions. DRAFT is editable, APPROVED waits for publish,

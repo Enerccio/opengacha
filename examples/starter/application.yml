@@ -1,0 +1,18 @@
+# For trying it out on your own computer only: anyone can log in as anyone, and the passwords and
+# tokens are public. docs/operations.md says what a real server needs.
+opengacha:
+  regions:
+    - { id: 1, code: europe, timezone: Europe/Berlin }
+  auth:
+    dev-identities: true
+  gacha:
+    disclosure-funding: { gem_paid: 160 }
+  console:
+    demo-store: true
+    users:
+      - { name: alice, password: "{noop}starter-alice" }
+      - { name: bob, password: "{noop}starter-bob" }
+  admin:
+    users:
+      alice: { token-sha256: [9c7332ef78226cec2879ac50ced83bf62d8dcb70bc6b236c5200498f5b11024a], roles: [ADMIN] }   # starter-alice-token
+      bob: { token-sha256: [95589feda8d7e57aa3be7a3b96e8f2ae01e0df4b1101632da9fcb559b322fcf3], roles: [ADMIN] }     # starter-bob-token

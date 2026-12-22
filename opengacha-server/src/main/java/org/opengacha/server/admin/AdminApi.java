@@ -12,6 +12,7 @@ import org.opengacha.account.Account;
 import org.opengacha.account.AccountChange;
 import org.opengacha.admin.PlayerSummary;
 import org.opengacha.admin.Proposal;
+import org.opengacha.admin.RateChange;
 import org.opengacha.admin.VersionSummary;
 import org.opengacha.audit.EventLog;
 import org.opengacha.catalog.ImportReport;
@@ -125,6 +126,27 @@ final class AdminApi {
 
     record BannerAction(@Nullable String region, @Nullable String reason, @JsonProperty("starts_at") @Nullable Instant startsAt,
             @JsonProperty("ends_at") @Nullable Instant endsAt) {}
+
+    /** @param effectiveFrom when the new rates start; as soon as it is approved if omitted */
+    record RateChangeRequest(@Nullable String region, @JsonProperty("rate_table") @Nullable String table, @Nullable Integer version,
+            @JsonProperty("effective_from") @Nullable Instant effectiveFrom, @Nullable String reason) {}
+
+    /** @param confirmation why rates that are worse for players are accepted; only when approving such a change */
+    record RateChangeDecision(@Nullable String confirmation, @Nullable String reason) {}
+
+    record RateChangesResponse(@JsonProperty("rate_changes") List<RateChangeInfo> changes) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record RateChangeInfo(@JsonProperty("rate_change_id") UUID id, String banner, String region, @JsonProperty("rate_table") String table, int version,
+            @JsonProperty("effective_from") @Nullable Instant effectiveFrom, String reason, String state, List<String> unfavourable,
+            @JsonProperty("proposed_by") String proposedBy, @JsonProperty("proposed_at") Instant proposedAt,
+            @JsonProperty("decided_by") @Nullable String decidedBy, @JsonProperty("decided_at") @Nullable Instant decidedAt,
+            @JsonProperty("decision_reason") @Nullable String decisionReason) {
+        static RateChangeInfo of(RateChange c) {
+            return new RateChangeInfo(c.id(), c.banner().value(), c.region(), c.table().id(), c.table().version(), c.effectiveFrom(), c.reason(),
+                    lower(c.state()), c.unfavourable(), c.proposedBy(), c.proposedAt(), c.decidedBy(), c.decidedAt(), c.decisionReason());
+        }
+    }
 
     record CampaignsResponse(List<CampaignInfo> campaigns) {}
 

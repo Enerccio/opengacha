@@ -4,6 +4,7 @@ import org.opengacha.account.Accounts;
 import org.opengacha.account.Sessions;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.server.web.RequestRates;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -24,7 +25,7 @@ class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, Sessions sessions, Accounts accounts,
-            TransactionRunner transactions) throws Exception {
+            TransactionRunner transactions, RequestRates rates) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
                 .httpBasic(basic -> basic.disable())
@@ -38,7 +39,8 @@ class SecurityConfiguration {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new SessionAuthenticationFilter(sessions, player ->
-                        transactions.inTransaction(dsl -> accounts.disabled(dsl, player))), AnonymousAuthenticationFilter.class)
+                        transactions.inTransaction(dsl -> accounts.disabled(dsl, player)), rates), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new AddressRateFilter(rates), SessionAuthenticationFilter.class)
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) ->
                         Problems.write(request, response,
                                 new DomainError.Unauthenticated("A valid session token is required: Authorization: Bearer <token>"),

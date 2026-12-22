@@ -8,9 +8,11 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.admin.CatalogOverview;
+import org.opengacha.admin.RateChanges;
 import org.opengacha.admin.VersionSummary;
 import org.opengacha.catalog.Banners;
 import org.opengacha.catalog.CatalogDocuments;
@@ -44,6 +46,10 @@ import org.opengacha.server.admin.AdminApi.CodesRequest;
 import org.opengacha.server.admin.AdminApi.CodesResponse;
 import org.opengacha.server.admin.AdminApi.ImportRequest;
 import org.opengacha.server.admin.AdminApi.ImportResponse;
+import org.opengacha.server.admin.AdminApi.RateChangeDecision;
+import org.opengacha.server.admin.AdminApi.RateChangeInfo;
+import org.opengacha.server.admin.AdminApi.RateChangeRequest;
+import org.opengacha.server.admin.AdminApi.RateChangesResponse;
 import org.opengacha.server.admin.AdminApi.Reason;
 import org.opengacha.server.admin.AdminApi.Version;
 import org.opengacha.server.admin.AdminApi.VersionAction;
@@ -53,6 +59,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The catalog's and the campaigns' lifecycle: import, approve, reject, publish, pause, cancel. */
@@ -64,6 +71,8 @@ class AdminCatalogController {
     enum Kind { RATE_TABLE, BANNER, SHOP, PRICE_CATALOG, JURISDICTION_POLICIES, DROP_TYPES }
 
     enum Action { APPROVE, REJECT, PUBLISH }
+
+    enum Decision { APPROVE, REJECT }
 
     enum BannerChange { PAUSE, RESUME, RESCHEDULE }
 
@@ -80,10 +89,12 @@ class AdminCatalogController {
     private final Mailbox mailbox;
     private final PromoCodes codes;
     private final RegionStore regions;
+    private final RateChanges rateChanges;
     private final Clock clock;
 
     AdminCatalogController(TransactionRunner transactions, CatalogOverview overview, CatalogImport importer, RateTableVersions tables, Banners banners,
-            ShopVersions shops, CatalogDocuments documents, Campaigns campaigns, Mailbox mailbox, PromoCodes codes, RegionStore regions, Clock clock) {
+            ShopVersions shops, CatalogDocuments documents, Campaigns campaigns, Mailbox mailbox, PromoCodes codes, RegionStore regions,
+            RateChanges rateChanges, Clock clock) {
         this.transactions = transactions;
         this.overview = overview;
         this.importer = importer;
@@ -95,6 +106,7 @@ class AdminCatalogController {
         this.mailbox = mailbox;
         this.codes = codes;
         this.regions = regions;
+        this.rateChanges = rateChanges;
         this.clock = clock;
     }
 
@@ -192,8 +204,7 @@ class AdminCatalogController {
         BannerId banner = banner(id);
         String reason = required(request.reason(), "reason");
         return transactions.inTransaction(dsl -> {
-            Region region = regions.findAll(dsl).stream().filter(r -> r.code().equals(request.region())).findFirst()
-                    .orElseThrow(() -> new DomainException(new DomainError.NotFound("Region", String.valueOf(request.region()))));
+            Region region = region(dsl, request.region());
             switch (what) {
                 case PAUSE -> banners.pause(dsl, banner, region.id(), actor, reason);
                 case RESUME -> banners.resume(dsl, banner, region.id(), actor, reason);
@@ -201,6 +212,39 @@ class AdminCatalogController {
             }
             return regions(dsl, banner);
         });
+    }
+
+    /** Asks for other rates on a published banner. A second person approves it, and it takes effect. */
+    @PostMapping("/banners/{id}/rates")
+    RateChangeInfo changeRates(@PathVariable String id, @RequestBody RateChangeRequest request) {
+        Actor actor = AuthenticatedAdmin.current().actor();
+        VersionRef table = ref(required(request.table(), "rate_table"), required(request.version(), "version"));
+        String reason = required(request.reason(), "reason");
+        return RateChangeInfo.of(transactions.inTransaction(dsl -> rateChanges.propose(dsl, banner(id), region(dsl, request.region()).id(), table,
+                request.effectiveFrom(), reason, actor)));
+    }
+
+    /** The changes waiting for a decision, oldest first; with {@code all=true} every one, newest first. */
+    @GetMapping("/rate-changes")
+    RateChangesResponse rateChanges(@RequestParam(defaultValue = "false") boolean all, @RequestParam(defaultValue = "100") int limit) {
+        int max = AdminPlayersController.limit(limit);
+        return new RateChangesResponse(transactions.inTransaction(dsl -> all ? rateChanges.all(dsl, max) : rateChanges.open(dsl)).stream()
+                .map(RateChangeInfo::of).toList());
+    }
+
+    @PostMapping("/rate-changes/{id}/{decision}")
+    RateChangeInfo decide(@PathVariable UUID id, @PathVariable String decision, @RequestBody(required = false) @Nullable RateChangeDecision request) {
+        Decision what = constant(Decision.class, decision, "decision");
+        Actor actor = AuthenticatedAdmin.current().actor();
+        return RateChangeInfo.of(transactions.inTransaction(dsl -> switch (what) {
+            case APPROVE -> rateChanges.approve(dsl, id, actor, request == null ? null : request.confirmation());
+            case REJECT -> rateChanges.reject(dsl, id, actor, request == null ? null : request.reason());
+        }));
+    }
+
+    private Region region(DSLContext dsl, @Nullable String code) {
+        return regions.findAll(dsl).stream().filter(r -> r.code().equals(code)).findFirst()
+                .orElseThrow(() -> new DomainException(new DomainError.NotFound("Region", String.valueOf(code))));
     }
 
     private BannerRegions regions(DSLContext dsl, BannerId banner) {

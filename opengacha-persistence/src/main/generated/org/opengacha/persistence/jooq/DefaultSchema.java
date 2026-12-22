@@ -58,6 +58,7 @@ import org.opengacha.persistence.jooq.tables.PromoCounter;
 import org.opengacha.persistence.jooq.tables.PromoRedemption;
 import org.opengacha.persistence.jooq.tables.Pull;
 import org.opengacha.persistence.jooq.tables.PullReward;
+import org.opengacha.persistence.jooq.tables.RateChange;
 import org.opengacha.persistence.jooq.tables.RateTableVersion;
 import org.opengacha.persistence.jooq.tables.RefundEvent;
 import org.opengacha.persistence.jooq.tables.RefundIncident;
@@ -377,6 +378,12 @@ public class DefaultSchema extends SchemaImpl {
     public final PullReward PULL_REWARD = PullReward.PULL_REWARD;
 
     /**
+     * Requests to bind a published banner to another rate table version.
+     * Approving one creates the binding.
+     */
+    public final RateChange RATE_CHANGE = RateChange.RATE_CHANGE;
+
+    /**
      * Rate table versions. DRAFT is editable, APPROVED waits for publish,
      * PUBLISHED is frozen forever (§9.1).
      */
@@ -532,6 +539,7 @@ public class DefaultSchema extends SchemaImpl {
             PromoRedemption.PROMO_REDEMPTION,
             Pull.PULL,
             PullReward.PULL_REWARD,
+            RateChange.RATE_CHANGE,
             RateTableVersion.RATE_TABLE_VERSION,
             RefundEvent.REFUND_EVENT,
             RefundIncident.REFUND_INCIDENT,

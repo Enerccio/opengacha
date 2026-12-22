@@ -97,6 +97,8 @@ class OperationsTest {
     private Gacha gacha;
     private RateTableVersions versions;
     private AdminGrants admin;
+    private Banners banners;
+    private RateChanges changes;
     private PlayerId player;
 
     @BeforeEach
@@ -111,10 +113,11 @@ class OperationsTest {
         Grants grants = new Grants(clock, wallet, inventory);
         Accounts accounts = new Accounts(clock, random);
         versions = new RateTableVersions(clock);
-        Banners banners = new Banners(clock, versions, List.of(Funding.of("gem_paid", 1)));
+        banners = new Banners(clock, versions, List.of(Funding.of("gem_paid", 1)));
         gacha = new Gacha(clock, new SeededRandom(2027), random, banners, wallet, inventory,
                 new PlayerPolicies(clock, accounts, new CatalogDocuments(clock), new ShopVersions(clock)));
         admin = new AdminGrants(runner, clock, random, grants, new Mailbox(clock, random, accounts, new Campaigns(clock, grants), grants));
+        changes = new RateChanges(clock, random, banners);
         player = data.player();
         runner.inTransaction(dsl -> new CatalogImport(clock).importConfig(dsl, ConfigLoader.load(new ConfigSource("t.yaml", CONFIG)), ALICE));
         runner.inTransaction(dsl -> {
@@ -229,6 +232,43 @@ class OperationsTest {
 
         List<RateMonitor.Line> none = runner.inTransaction(dsl -> new RateMonitor(versions).check(dsl, START.plusSeconds(1)));
         assertThat(none).isEmpty();
+    }
+
+    @Test
+    void aPublishedBannerGetsOtherRatesFromASecondPerson() {
+        BannerId fest = new BannerId("fest");
+        String table = CONFIG.substring(CONFIG.indexOf("rate_table:"), CONFIG.indexOf("---\nbanner:"));
+        String worse = CONFIG + "---\n" + table.replace("version: 1", "version: 2").replace("base: 100_000", "base: 50_000");
+        runner.inTransaction(dsl -> new CatalogImport(clock).importConfig(dsl, ConfigLoader.load(new ConfigSource("t.yaml", worse)), ALICE));
+        VersionRef v2 = new VersionRef("table", 2);
+        assertThat(error(() -> runner.inTransaction(dsl -> changes.propose(dsl, fest, player.region(), v2, null, "nerf", ALICE))).message())
+                .as("not published").contains("table v2");
+        runner.inTransaction(dsl -> {
+            versions.approve(dsl, v2, BOB);
+            versions.publish(dsl, v2, BOB, "announced");
+            return null;
+        });
+        assertThat(error(() -> runner.inTransaction(dsl -> changes.propose(dsl, fest, player.region(), v2, START.minusSeconds(1), "nerf", ALICE))))
+                .isInstanceOf(DomainError.Validation.class);
+        RateChange proposed = runner.inTransaction(dsl -> changes.propose(dsl, fest, player.region(), v2, null, "nerf", ALICE));
+        assertThat(proposed.unfavourable()).isNotEmpty();
+        assertThat(error(() -> runner.inTransaction(dsl -> changes.approve(dsl, proposed.id(), ALICE, "ok")))).isInstanceOf(DomainError.Forbidden.class);
+        assertThat(error(() -> runner.inTransaction(dsl -> changes.approve(dsl, proposed.id(), BOB, null))).message()).contains("needs a confirmation");
+        List<RateChange> open = runner.inTransaction(changes::open);
+        assertThat(open).as("still open").extracting(RateChange::id).containsExactly(proposed.id());
+
+        clock.set(START.plusSeconds(60));
+        RateChange approved = runner.inTransaction(dsl -> changes.approve(dsl, proposed.id(), BOB, "announced"));
+        assertThat(approved.state()).isEqualTo(Proposal.State.APPROVED);
+        VersionRef bound = runner.inTransaction(dsl -> banners.view(dsl, fest, player.region(), clock.instant()).orElseThrow().rates().ref());
+        assertThat(bound).isEqualTo(v2);
+        assertThat(events("rate_change_changed")).hasSize(2).allMatch(Event::audit);
+
+        VersionRef v1 = new VersionRef("table", 1);
+        RateChange back = runner.inTransaction(dsl -> changes.propose(dsl, fest, player.region(), v1, null, "sorry", ALICE));
+        assertThat(back.unfavourable()).isEmpty();
+        runner.inTransaction(dsl -> changes.reject(dsl, back.id(), ALICE, "not yet"));
+        assertThat(error(() -> runner.inTransaction(dsl -> changes.approve(dsl, back.id(), BOB, null))).message()).contains("already rejected by alice");
     }
 
     @Test

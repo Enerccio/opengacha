@@ -54,6 +54,7 @@ import org.opengacha.engine.run.PullSetup;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.ItemAcquired;
 import org.opengacha.persistence.PlayerTransaction;
+import org.opengacha.persistence.jooq.tables.records.PullRewardRecord;
 import org.opengacha.pricing.MoneyContext;
 import org.opengacha.pricing.MoneyEstimate;
 import org.opengacha.pricing.PlayerPolicies;
@@ -157,11 +158,15 @@ public final class Gacha {
         OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
         Set<PityPoolId> pools = new LinkedHashSet<>();
         List<PullResult> pulls = new ArrayList<>();
+        Rows rows = new Rows(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (int i = 0; i < result.pulls().size(); i++) {
             PullRecord record = result.pulls().get(i);
             record.flatten().forEach(r -> pools.add(r.event().pityPool()));
-            pulls.add(save(tx, banner, terms, batchId, i, null, record, paymentPerPull.get(i), at));
+            pulls.add(save(tx, banner, terms, batchId, i, null, record, paymentPerPull.get(i), at, rows));
         }
+        dsl.batchInsert(rows.pulls()).execute(); // parents come before their children
+        dsl.batchInsert(rows.rewards()).execute();
+        Events.record(dsl, rows.events());
         for (PityPoolId pool : pools) {
             savePity(dsl, player, pool, result.states().get(pool), at);
         }
@@ -236,8 +241,11 @@ public final class Gacha {
         return plan;
     }
 
+    /** What a batch writes at its end, in one go each: nothing reads it before. */
+    private record Rows(List<org.opengacha.persistence.jooq.tables.records.PullRecord> pulls, List<PullRewardRecord> rewards, List<Events> events) {}
+
     private PullResult save(PlayerTransaction tx, BannerView banner, PlayerTerms terms, UUID batchId, int index, @Nullable UUID parent,
-            PullRecord record, Payment payment, OffsetDateTime at) {
+            PullRecord record, Payment payment, OffsetDateTime at, Rows rows) {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
         var event = record.event();
@@ -245,9 +253,7 @@ public final class Gacha {
         UUID pullId = UuidV7.next(clock, ids);
         SourceRef ref = new SourceRef("pull:" + pullId);
 
-        ItemAcquired acquisition = inventory.acquirable(dsl, roll.item())
-                ? inventory.acquire(tx, roll.item(), SourceType.PULL, ref)
-                : null;
+        ItemAcquired acquisition = inventory.acquireIfKept(tx, roll.item(), SourceType.PULL, ref, rows.events()::add);
         boolean main = event.kind() == RollKind.MAIN;
         long paid = 0;
         long free = 0;
@@ -259,73 +265,76 @@ public final class Gacha {
             }
         }
         MoneyEstimate estimate = main ? terms.estimate(payment.currency(), payment.perPull().value()).orElse(null) : null;
-        dsl.insertInto(PULL)
-                .set(PULL.PULL_ID, pullId)
-                .set(PULL.BATCH_ID, batchId)
-                .set(PULL.PARENT_PULL_ID, parent)
-                .set(PULL.INDEX_IN_BATCH, index)
-                .set(PULL.PLAYER_ID, player.value())
-                .set(PULL.REGION_ID, (short) player.region().value())
-                .set(PULL.BANNER_ID, banner.banner().value())
-                .set(PULL.BINDING_ID, banner.bindingId())
-                .set(PULL.ROLL_KIND, event.kind().name())
-                .set(PULL.DEPTH, event.depth())
-                .set(PULL.RATE_TABLE_ID, event.table().value())
-                .set(PULL.RATE_TABLE_VERSION, event.tableVersion())
-                .set(PULL.RATE_TABLE_HASH, banner.rates().hash())
-                .set(PULL.PITY_POOL_ID, event.pityPool().value())
-                .set(PULL.ITEM_ID, roll.item().value())
-                .set(PULL.CATEGORY_ID, roll.category().value())
-                .set(PULL.RARITY, (short) roll.rarity())
-                .set(PULL.FEATURED, roll.featured())
-                .set(PULL.BRANCH_PATH, roll.branchPath().toArray(String[]::new))
-                .set(PULL.PITY_TRIGGERED, roll.pityTriggered().name())
-                .set(PULL.GUARANTEES_USED, roll.guaranteesUsed().stream().map(CounterKey::value).toArray(String[]::new))
-                .set(PULL.PITY_BEFORE, format(record.pityBefore()))
-                .set(PULL.PITY_AFTER, format(record.pityAfter()))
-                .set(PULL.COST_CURRENCY_ID, main ? payment.currency().value() : null)
-                .set(PULL.COST_AMOUNT, main ? payment.perPull().value() : null)
-                .set(PULL.FUNDED_PAID, main ? paid : 0L)
-                .set(PULL.FUNDED_FREE, main ? free : 0L)
-                .set(PULL.FUNDING, event.fundedBy().stream().map(f -> f.source() + "=" + f.amount()).collect(Collectors.joining(",")))
-                .set(PULL.ESTIMATE_MINOR, estimate == null ? null : estimate.money().minorUnits())
-                .set(PULL.ESTIMATE_CURRENCY, estimate == null ? null : estimate.money().currency().getCurrencyCode())
-                .set(PULL.ESTIMATE_METHOD, estimate == null ? null : estimate.method().name())
-                .set(PULL.PRICE_CATALOG_VERSION, estimate == null ? null : estimate.priceCatalogVersion())
-                .set(PULL.ESTIMATE_SHOWN, estimate == null ? null : terms.showsEstimates())
-                .set(PULL.ACQUISITION_ID, acquisition == null ? null : acquisition.acquisitionId())
-                .set(PULL.CREATED_AT, at)
-                .execute();
+        var row = dsl.newRecord(PULL);
+        row.set(PULL.PULL_ID, pullId);
+        row.set(PULL.BATCH_ID, batchId);
+        row.set(PULL.PARENT_PULL_ID, parent);
+        row.set(PULL.INDEX_IN_BATCH, index);
+        row.set(PULL.PLAYER_ID, player.value());
+        row.set(PULL.REGION_ID, (short) player.region().value());
+        row.set(PULL.BANNER_ID, banner.banner().value());
+        row.set(PULL.BINDING_ID, banner.bindingId());
+        row.set(PULL.ROLL_KIND, event.kind().name());
+        row.set(PULL.DEPTH, event.depth());
+        row.set(PULL.RATE_TABLE_ID, event.table().value());
+        row.set(PULL.RATE_TABLE_VERSION, event.tableVersion());
+        row.set(PULL.RATE_TABLE_HASH, banner.rates().hash());
+        row.set(PULL.PITY_POOL_ID, event.pityPool().value());
+        row.set(PULL.ITEM_ID, roll.item().value());
+        row.set(PULL.CATEGORY_ID, roll.category().value());
+        row.set(PULL.RARITY, (short) roll.rarity());
+        row.set(PULL.FEATURED, roll.featured());
+        row.set(PULL.BRANCH_PATH, roll.branchPath().toArray(String[]::new));
+        row.set(PULL.PITY_TRIGGERED, roll.pityTriggered().name());
+        row.set(PULL.GUARANTEES_USED, roll.guaranteesUsed().stream().map(CounterKey::value).toArray(String[]::new));
+        row.set(PULL.PITY_BEFORE, format(record.pityBefore()));
+        row.set(PULL.PITY_AFTER, format(record.pityAfter()));
+        row.set(PULL.COST_CURRENCY_ID, main ? payment.currency().value() : null);
+        row.set(PULL.COST_AMOUNT, main ? payment.perPull().value() : null);
+        row.set(PULL.FUNDED_PAID, main ? paid : 0L);
+        row.set(PULL.FUNDED_FREE, main ? free : 0L);
+        row.set(PULL.FUNDING, event.fundedBy().stream().map(f -> f.source() + "=" + f.amount()).collect(Collectors.joining(",")));
+        row.set(PULL.ESTIMATE_MINOR, estimate == null ? null : estimate.money().minorUnits());
+        row.set(PULL.ESTIMATE_CURRENCY, estimate == null ? null : estimate.money().currency().getCurrencyCode());
+        row.set(PULL.ESTIMATE_METHOD, estimate == null ? null : estimate.method().name());
+        row.set(PULL.PRICE_CATALOG_VERSION, estimate == null ? null : estimate.priceCatalogVersion());
+        row.set(PULL.ESTIMATE_SHOWN, estimate == null ? null : terms.showsEstimates());
+        row.set(PULL.ACQUISITION_ID, acquisition == null ? null : acquisition.acquisitionId());
+        row.set(PULL.CREATED_AT, at);
+        rows.pulls().add(row);
 
-        List<RewardGrant> rewards = rewards(tx, pullId, record.grants(), ref);
+        List<RewardGrant> rewards = rewards(tx, pullId, record.grants(), ref, rows);
         List<PullResult> secondary = new ArrayList<>();
         for (PullRecord child : record.secondary()) {
-            secondary.add(save(tx, banner, terms, batchId, index, pullId, child, payment, at));
+            secondary.add(save(tx, banner, terms, batchId, index, pullId, child, payment, at, rows));
         }
         return new PullResult(pullId, parent, event.kind(), event.depth(), roll.item(), roll.category(), roll.rarity(),
                 roll.featured(), roll.pityTriggered(), acquisition, rewards, secondary);
     }
 
     /** Grants the roll's rule rewards: currency as FREE PULL_REWARD lots, items through acquisition. */
-    private List<RewardGrant> rewards(PlayerTransaction tx, UUID pullId, List<Grant> grants, SourceRef ref) {
+    private List<RewardGrant> rewards(PlayerTransaction tx, UUID pullId, List<Grant> grants, SourceRef ref, Rows rows) {
         List<RewardGrant> rewards = new ArrayList<>();
         Map<CurrencyId, Long> currencies = new LinkedHashMap<>();
         int line = 0;
         for (Grant grant : grants) {
             String rule = grant.source().ruleSet() + " v" + grant.source().version() + " " + grant.source().group()
                     + "#" + grant.source().rule();
-            var insert = tx.dsl().insertInto(PULL_REWARD)
-                    .set(PULL_REWARD.PULL_ID, pullId)
-                    .set(PULL_REWARD.LINE_NO, ++line)
-                    .set(PULL_REWARD.RULE_REF, rule);
+            PullRewardRecord row = tx.dsl().newRecord(PULL_REWARD);
+            row.setPullId(pullId);
+            row.setLineNo(++line);
+            row.setRuleRef(rule);
+            rows.rewards().add(row);
             switch (grant) {
                 case Grant.CurrencyGrant c -> {
-                    insert.set(PULL_REWARD.CURRENCY_ID, c.currency().value()).set(PULL_REWARD.AMOUNT, c.amount().value()).execute();
+                    row.setCurrencyId(c.currency().value());
+                    row.setAmount(c.amount().value());
                     currencies.merge(c.currency(), c.amount().value(), Math::addExact);
                     rewards.add(new RewardGrant(rule, c.currency(), null, c.amount().value()));
                 }
                 case Grant.ItemGrant i -> {
-                    insert.set(PULL_REWARD.ITEM_ID, i.item().value()).set(PULL_REWARD.AMOUNT, (long) i.count()).execute();
+                    row.setItemId(i.item().value());
+                    row.setAmount((long) i.count());
                     for (int copy = 0; copy < i.count(); copy++) {
                         inventory.acquire(tx, i.item(), SourceType.PULL_REWARD, ref);
                     }

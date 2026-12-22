@@ -62,6 +62,11 @@ final class WebhookSink implements EventSink {
     }
 
     @Override
+    public Duration timeout() {
+        return timeout.multipliedBy(2); // connecting and answering
+    }
+
+    @Override
     public boolean accepts(String type) {
         return types.isEmpty() || types.contains(type);
     }

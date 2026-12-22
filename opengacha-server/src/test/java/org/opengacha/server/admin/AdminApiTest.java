@@ -116,6 +116,16 @@ class AdminApiTest {
         assertThat(status("POST", "/admin/banners/admin_banner/pause", ALICE, "{\"region\": \"atlantis\", \"reason\": \"x\"}")).isEqualTo(404);
         assertThat(status("GET", "/admin/catalog/nonsense", VIC, null)).isEqualTo(400);
 
+        // other rates for the published banner, again by two people
+        String rates = "{\"region\": \"europe\", \"rate_table\": \"admin_table\", \"version\": 1, \"reason\": \"back to v1\"}";
+        assertThat(status("POST", "/admin/banners/admin_banner/rates", SAM, rates)).isEqualTo(403);
+        assertThat(status("POST", "/admin/banners/admin_banner/rates", ALICE, rates.replace(": 1", ": 9"))).as("no such version").isIn(404, 409);
+        String change = ok("POST", "/admin/banners/admin_banner/rates", ALICE, rates).get("rate_change_id").asString();
+        assertThat(ok("GET", "/admin/rate-changes", VIC, null).toString()).contains(change);
+        assertThat(status("POST", "/admin/rate-changes/" + change + "/approve", ALICE, null)).as("her own").isEqualTo(403);
+        assertThat(ok("POST", "/admin/rate-changes/" + change + "/approve", BOB, null).get("state").asString()).isEqualTo("approved");
+        assertThat(status("POST", "/admin/rate-changes/" + change + "/reject", BOB, null)).as("decided").isEqualTo(409);
+
         // campaigns
         ok("POST", "/admin/campaigns/promo_code/admin-promo/approve", BOB, null);
         ok("POST", "/admin/campaigns/promo_code/admin-promo/publish", BOB, null);

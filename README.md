@@ -2,15 +2,15 @@
 
 An open-source, self-hostable, game-agnostic **gacha and game economy backend**.
 
-> **Status: early development.** The foundation and the roll engine are in place: shared value types, database transactions with per-player locking, idempotency, migrations, region configuration, error responses, test support, CI, a pure roll engine with pity, guarantees, rate-ups, splits, targeted picks and exact odds, pull reward rules with secondary rolls, a simulator for exact long-run rates and Monte Carlo, rate table and banner configuration in YAML with validation, content hashing, a pity compatibility diff and a generated odds disclosure, and a catalog that stores it with approval, publish-and-freeze versioning, per-region schedules, a kill switch and rate bindings with disclosure history, player accounts with pluggable login providers, sessions and an audited account log, a wallet with an append-only ledger, paid/free currency lots, a configured spend order, caps, expiry and reconciliation, an inventory with versioned new/duplicate/maxed acquisition rules and a single audited grant path with per-source policies, and the gacha service: the all-or-nothing pull transaction with tickets-first payment, pity, reward rules, secondary rolls, pull history, idempotent retries and a player API for banners, odds, pulls and pity, and exchange shops with versioned offers, featured-item picks, per-player limits that reset at the region's daily reset, and availability tied to time windows or live banners. An optional web console covers catalog import and approval, player lookup and grants, and a demo store for trying the player side. Store purchases are verified (Apple, Google, or your own web shop) and credited once, and refunds and chargebacks follow a configurable clawback policy with debts, grace periods and repeat rules. In-game prices carry real-money estimates from a versioned price catalog, and jurisdiction policies decide what is shown and what minors, or players who opted out, may pay for. Rewards also come from mail campaigns, promo codes, other game services through an internal API, and chests and world drops that are never lost by accident. Every change records an event that is delivered to webhooks or the log, operators have an HTTP API with roles, limits and a second person's approval, and metrics compare pulls with their published odds and balances with the ledger. Hardening for production comes next. Nothing is production-ready yet.
+> **Status: 0.1.0 is being prepared.** Everything under [Features](#features) is built and tested, including with several servers and one of them killed at work. Nobody runs a game on it yet, so test it with your own configuration and load first. See the [changelog](CHANGELOG.md).
 
-## What it will be
+## What it is
 
 Most gacha games rebuild the same backend: rolls with pity, rate-up banners, currencies, duplicate conversion, exchange shops, refunds, odds disclosure. The existing open-source options are generic game backends with no gacha logic, small roll libraries, or reimplementations of specific commercial games.
 
-OpenGacha aims to be a complete, server-authoritative backend in which the gacha mechanics are **configuration, not code**.
+OpenGacha is a complete, server-authoritative backend in which the gacha mechanics are **configuration, not code**.
 
-### Planned features
+### Features
 
 **Gacha engine**
 - Rarity tiers with soft and hard pity: linear or table-defined curves, and integer probabilities (no floating point).
@@ -69,6 +69,22 @@ A modular monolith: one deployable server built from independent Maven modules. 
 **Stack:** Java 25, Spring Boot 4 (only in the server module), PostgreSQL 18, jOOQ, Flyway, Valkey (Redis-compatible, for rate limiting and cache only), virtual threads, Testcontainers.
 
 ## Getting started
+
+### Try it
+
+With Docker, this starts the server with its web console, Postgres and Valkey:
+
+```bash
+docker compose -f examples/starter/compose.yaml up --build --detach --wait
+```
+
+This imports a small game, publishes it and makes a ten-pull (needs `curl` and `jq`):
+
+```bash
+examples/starter/play.sh
+```
+
+See [examples/starter](examples/starter/README.md) for the game and its configuration, and [docs/operations.md](docs/operations.md) for running a real server.
 
 ### Requirements
 

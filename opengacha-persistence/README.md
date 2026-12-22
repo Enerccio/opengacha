@@ -48,7 +48,7 @@ Two roles keep the application from changing the schema or rewriting history:
 
 | Role | Used by | Can do |
 |---|---|---|
-| Owner (e.g. `opengacha`) | Flyway migrations | Everything in the schema |
+| Owner (e.g. `opengacha`) | Flyway migrations: at startup, or with `java -jar <server>.jar migrate` | Everything in the schema |
 | Application (e.g. `opengacha_app`) | The running server | Only what `R__grants.sql` grants: no DDL, no `UPDATE`/`DELETE` on append-only tables |
 
 `R__grants.sql` takes the application role's name from the Flyway placeholder `approle`. If that role doesn't exist, the grants are skipped.

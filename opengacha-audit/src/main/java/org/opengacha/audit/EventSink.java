@@ -1,5 +1,6 @@
 package org.opengacha.audit;
 
+import java.time.Duration;
 import java.util.List;
 
 /** Something that receives events, such as an analytics pipeline. */
@@ -11,6 +12,14 @@ public interface EventSink {
     /** Whether it wants this type of event. The others are skipped, not kept for later. */
     default boolean accepts(String type) {
         return true;
+    }
+
+    /**
+     * The longest a delivery takes. After half as long again, another server assumes that this one
+     * died and delivers the same events.
+     */
+    default Duration timeout() {
+        return Duration.ofMinutes(2);
     }
 
     /**

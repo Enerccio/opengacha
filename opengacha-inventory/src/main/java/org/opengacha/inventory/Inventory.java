@@ -12,11 +12,13 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import org.jooq.DSLContext;
-import org.jooq.Record1;
-import org.jooq.Record2;
 import org.jooq.impl.DSL;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.audit.Events;
@@ -27,7 +29,6 @@ import org.opengacha.common.id.ItemId;
 import org.opengacha.common.id.PlayerId;
 import org.opengacha.common.id.SourceRef;
 import org.opengacha.persistence.PlayerTransaction;
-import org.opengacha.persistence.jooq.tables.records.AcquisitionRuleRecord;
 import org.opengacha.wallet.Grant;
 import org.opengacha.wallet.GrantResult;
 import org.opengacha.wallet.SourceType;
@@ -45,6 +46,17 @@ public final class Inventory {
 
     private final Clock clock;
     private final Wallet wallet;
+    /** Rules never change once a version has been imported, so each is read once. */
+    private final Map<RulesVersion, Rules> rules = new ConcurrentHashMap<>();
+
+    private record RulesVersion(String id, int version) {}
+
+    /** What one version says, by subject. */
+    private record Rules(Map<String, Rule> bySubject) {}
+
+    private record Rule(@Nullable Integer maxCopies, Map<String, List<CurrencyGrant>> grantsByOutcome) {}
+
+    private record CurrencyGrant(CurrencyId currency, long amount) {}
 
     public Inventory(Clock clock, Wallet wallet) {
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -64,41 +76,55 @@ public final class Inventory {
      * @param sourceRef the cause, such as the pull ID
      */
     public ItemAcquired acquire(PlayerTransaction tx, ItemId item, SourceType sourceType, SourceRef sourceRef) {
-        DSLContext dsl = tx.dsl();
-        PlayerId player = tx.playerId();
-        @Nullable Record2<Short, String> itemRow = dsl.select(ITEM.RARITY, CATEGORY.ACQUISITION)
-                .from(ITEM).join(CATEGORY).on(CATEGORY.CATEGORY_ID.eq(ITEM.CATEGORY_ID))
-                .where(ITEM.ITEM_ID.eq(item.value()))
-                .fetchOne();
-        if (itemRow == null) {
-            throw new DomainException(new DomainError.NotFound("item", item.value()));
-        }
-        String rulesId = itemRow.value2();
-        if (rulesId == null) {
+        ItemAcquired acquired = acquireIfKept(tx, item, sourceType, sourceRef, event -> event.record(tx.dsl()));
+        if (acquired == null) {
             throw new DomainException(new DomainError.Conflict("Item " + item + " is in a category without acquisition rules"));
         }
-        Integer version = dsl.select(DSL.max(ACQUISITION_RULES_VERSION.VERSION))
-                .from(ACQUISITION_RULES_VERSION)
-                .where(ACQUISITION_RULES_VERSION.RULES_ID.eq(rulesId))
-                .fetchOne(0, Integer.class);
+        return acquired;
+    }
+
+    /**
+     * Like {@link #acquire}, but an item whose category has no acquisition rules, such as an empty
+     * "nothing" result, is not acquired at all.
+     *
+     * @param events receives the event, for the caller to record in the same transaction; a ten-pull
+     *     records them together
+     * @return null if such items do not go into inventories
+     */
+    public @Nullable ItemAcquired acquireIfKept(PlayerTransaction tx, ItemId item, SourceType sourceType, SourceRef sourceRef,
+            Consumer<Events> events) {
+        DSLContext dsl = tx.dsl();
+        PlayerId player = tx.playerId();
+        var row = dsl.select(ITEM.RARITY, CATEGORY.ACQUISITION,
+                        DSL.field(DSL.select(DSL.max(ACQUISITION_RULES_VERSION.VERSION)).from(ACQUISITION_RULES_VERSION)
+                                .where(ACQUISITION_RULES_VERSION.RULES_ID.eq(CATEGORY.ACQUISITION))),
+                        INVENTORY_ITEM.COPIES)
+                .from(ITEM).join(CATEGORY).on(CATEGORY.CATEGORY_ID.eq(ITEM.CATEGORY_ID))
+                .leftJoin(INVENTORY_ITEM).on(INVENTORY_ITEM.ITEM_ID.eq(ITEM.ITEM_ID), INVENTORY_ITEM.PLAYER_ID.eq(player.value()))
+                .where(ITEM.ITEM_ID.eq(item.value()))
+                .fetchOne();
+        if (row == null) {
+            throw new DomainException(new DomainError.NotFound("item", item.value()));
+        }
+        String rulesId = row.value2();
+        if (rulesId == null) {
+            return null;
+        }
+        Integer version = row.value3();
         if (version == null) {
             throw new DomainException(new DomainError.Conflict("Acquisition rules " + rulesId + " have not been imported"));
         }
-        @Nullable AcquisitionRuleRecord rule = rule(dsl, rulesId, version, "item:" + item);
-        if (rule == null) {
-            rule = rule(dsl, rulesId, version, "rarity:" + itemRow.value1());
-        }
+        Map<String, Rule> subjects = rules.computeIfAbsent(new RulesVersion(rulesId, version), key -> read(dsl, key)).bySubject();
+        Rule rule = subjects.getOrDefault("item:" + item, subjects.get("rarity:" + row.value1()));
         if (rule == null) {
             throw new DomainException(new DomainError.Conflict(
                     "Acquisition rules " + rulesId + " v" + version + " have no rule for " + item));
         }
 
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-        @Nullable Record1<Integer> owned = dsl.select(INVENTORY_ITEM.COPIES).from(INVENTORY_ITEM)
-                .where(INVENTORY_ITEM.PLAYER_ID.eq(player.value()), INVENTORY_ITEM.ITEM_ID.eq(item.value()))
-                .fetchOne();
-        int before = owned == null ? 0 : owned.value1();
-        Integer max = rule.getMaxCopies();
+        Integer owned = row.value4();
+        int before = owned == null ? 0 : owned;
+        Integer max = rule.maxCopies();
         AcquisitionOutcome outcome = before == 0 ? AcquisitionOutcome.NEW
                 : max != null && before >= max ? AcquisitionOutcome.MAXED_CONVERTED
                 : AcquisitionOutcome.DUPLICATE;
@@ -138,40 +164,28 @@ public final class Inventory {
         List<GrantResult> grants = new ArrayList<>();
         if (outcome != AcquisitionOutcome.NEW) {
             SourceRef ref = new SourceRef("acquisition:" + acquisitionId);
-            for (var grant : dsl.select(ACQUISITION_RULE_GRANT.CURRENCY_ID, ACQUISITION_RULE_GRANT.AMOUNT)
-                    .from(ACQUISITION_RULE_GRANT)
-                    .where(ACQUISITION_RULE_GRANT.RULES_ID.eq(rulesId),
-                            ACQUISITION_RULE_GRANT.VERSION.eq(version),
-                            ACQUISITION_RULE_GRANT.SUBJECT.eq(rule.getSubject()),
-                            ACQUISITION_RULE_GRANT.OUTCOME.eq(outcome.name()))
-                    .orderBy(ACQUISITION_RULE_GRANT.CURRENCY_ID)
-                    .fetch()) {
-                grants.add(wallet.grant(tx, Grant.free(new CurrencyId(grant.value1()), grant.value2(), SourceType.ACQUISITION, ref)));
+            for (CurrencyGrant grant : rule.grantsByOutcome().getOrDefault(outcome.name(), List.of())) {
+                grants.add(wallet.grant(tx, Grant.free(grant.currency(), grant.amount(), SourceType.ACQUISITION, ref)));
             }
         }
-        Events.of(clock, "item_acquired").player(tx).ref(acquisitionId).with("item", item).with("outcome", outcome).with("copies", after)
-                .with("source_type", sourceType).with("source_ref", sourceRef).record(dsl);
+        events.accept(Events.of(clock, "item_acquired").player(tx).ref(acquisitionId).with("item", item).with("outcome", outcome).with("copies", after)
+                .with("source_type", sourceType).with("source_ref", sourceRef));
         return new ItemAcquired(acquisitionId, item, outcome, before, after, rulesId, version, grants);
     }
 
-    private static @Nullable AcquisitionRuleRecord rule(DSLContext dsl, String rulesId, int version, String subject) {
-        return dsl.selectFrom(ACQUISITION_RULE)
-                .where(ACQUISITION_RULE.RULES_ID.eq(rulesId),
-                        ACQUISITION_RULE.VERSION.eq(version),
-                        ACQUISITION_RULE.SUBJECT.eq(subject))
-                .fetchOne();
-    }
-
-    /**
-     * Whether items of this item's category go into inventories at all. A category without
-     * acquisition rules, such as an empty "nothing" result, is never acquired.
-     */
-    public boolean acquirable(DSLContext dsl, ItemId item) {
-        String rules = dsl.select(CATEGORY.ACQUISITION)
-                .from(ITEM).join(CATEGORY).on(CATEGORY.CATEGORY_ID.eq(ITEM.CATEGORY_ID))
-                .where(ITEM.ITEM_ID.eq(item.value()))
-                .fetchOne(CATEGORY.ACQUISITION);
-        return rules != null;
+    private static Rules read(DSLContext dsl, RulesVersion key) {
+        Map<String, Map<String, List<CurrencyGrant>>> grants = new HashMap<>();
+        dsl.selectFrom(ACQUISITION_RULE_GRANT)
+                .where(ACQUISITION_RULE_GRANT.RULES_ID.eq(key.id()), ACQUISITION_RULE_GRANT.VERSION.eq(key.version()))
+                .orderBy(ACQUISITION_RULE_GRANT.CURRENCY_ID)
+                .forEach(row -> grants.computeIfAbsent(row.getSubject(), subject -> new HashMap<>())
+                        .computeIfAbsent(row.getOutcome(), outcome -> new ArrayList<>())
+                        .add(new CurrencyGrant(new CurrencyId(row.getCurrencyId()), row.getAmount())));
+        Map<String, Rule> rules = new HashMap<>();
+        dsl.selectFrom(ACQUISITION_RULE)
+                .where(ACQUISITION_RULE.RULES_ID.eq(key.id()), ACQUISITION_RULE.VERSION.eq(key.version()))
+                .forEach(row -> rules.put(row.getSubject(), new Rule(row.getMaxCopies(), grants.getOrDefault(row.getSubject(), Map.of()))));
+        return new Rules(rules);
     }
 
     /** How many copies of the item the player has; 0 if none. */

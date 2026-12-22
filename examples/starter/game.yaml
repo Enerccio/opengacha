@@ -1,0 +1,112 @@
+# A small complete game: one limited banner with pity and a 50/50, one shop, a welcome mail.
+# Import it, let a second person approve and publish it, and players can pull (see README.md).
+
+currencies:
+  gem:   { kind: premium }                       # bought or granted; paid and free are tracked separately
+  star:  { kind: standard }                      # what duplicates turn into
+  spark: { kind: token, cap: 200, on_overflow: { action: convert, to: star, ratio: "1:5" } }
+
+categories:
+  hero: { acquisition: { ref: heroes } }
+
+items:
+  hero_dawn:  { category: hero, rarity: 5 }      # the featured one
+  hero_ash:   { category: hero, rarity: 5 }
+  hero_brook: { category: hero, rarity: 5 }
+  hero_cliff: { category: hero, rarity: 4 }
+  hero_dune:  { category: hero, rarity: 4 }
+  hero_elm:   { category: hero, rarity: 3 }
+  hero_fern:  { category: hero, rarity: 3 }
+  hero_gale:  { category: hero, rarity: 3 }
+
+pools:
+  standard_5: { items: [hero_ash, hero_brook] }
+  all_4:      { items: [hero_cliff, hero_dune] }
+  all_3:      { items: [hero_elm, hero_fern, hero_gale] }
+
+acquisition_rules:
+  heroes:
+    version: 1
+    by_rarity:
+      5: { max_copies: 7, on_duplicate: { grant: { currency: star, amount: 10 } }, on_maxed: { grant: { currency: star, amount: 25 } } }
+      4: { max_copies: 7, on_duplicate: { grant: { currency: star, amount: 2 } },  on_maxed: { grant: { currency: star, amount: 5 } } }
+      3: { max_copies: 1, on_maxed: { grant: { currency: star, amount: 1 } } }
+
+grant_sources:
+  admin_grant: { allowed: [gem, star, "item:*"], requires: [reason], approval_above: { gem: 10000 } }
+  mail:        { allowed: [gem, star], approval_above: { gem: 1000 } }
+
+pity_pools:
+  limited: { counters: [since_5, since_4, lost_5050] }   # carries over to every banner that uses it
+
+banner_types:
+  limited: { pity_pool: limited, cost: [{ currency: gem, amount: 160 }], pull_counts: [1, 10] }
+
+---
+reward_rules:
+  id: every_pull
+  version: 1
+  groups:
+    - id: spark
+      match: all
+      rules: [{ when: { funded_by: { any_of: [gem_paid, gem_free] } }, grant: { currency: spark, amount: 1 } }]
+
+---
+rate_table:
+  id: limited
+  version: 1
+  pity_pool: limited
+  weight_scale: 1_000_000
+  tiers:
+    - rarity: 5
+      base: 6_000                                # 0.6 %, rising from pull 74, certain at 90
+      pity: { counter: since_5, hard: 90, curve: { type: linear, start: 74, step: 60_000 } }
+      resets: [since_5, since_4]
+    - rarity: 4
+      base: 51_000                               # 5.1 %, certain at 10
+      pity: { counter: since_4, hard: 10 }
+      resets: [since_4]
+    - rarity: 3
+      base: remainder
+  distribution:
+    5:
+      strategy: rate_up
+      featured_share: 500_000                    # 50/50; after a loss the next one is the featured hero
+      guarantee: { counter: lost_5050, after_losses: 1 }
+      featured: [hero_dawn]
+      off_rate: { ref: standard_5 }
+    4: { strategy: uniform, pool: { ref: all_4 } }
+    3: { strategy: uniform, pool: { ref: all_3 } }
+  reward_rules: { id: every_pull, version: 1 }
+
+---
+banner:
+  id: dawn
+  base:
+    banner_type: limited
+    rate_table: { id: limited, version: 1 }
+    schedule: { start: "2026-01-01T00:00:00Z", end: "2099-01-01T00:00:00Z" }
+
+---
+shop:
+  id: exchange
+  version: 1
+  offers:
+    - id: featured_hero
+      items_from: { banner: dawn, rarity: 5 }
+      price: { currency: spark, amount: 200 }
+      limit: { per_player: 1 }
+      available: { while_banner_live: dawn }
+    - id: gems
+      grant: { currency: gem, amount: 160 }
+      price: { currency: star, amount: 50 }
+      limit: { per_player: 5, reset: daily }
+
+---
+mail_campaign:
+  id: welcome
+  title: "Welcome"
+  body: "Here is your first ten-pull."
+  reason: "Welcome gift"
+  attachments: [{ currency: gem, amount: 1600 }]
+  claim_window: { until: "2099-01-01T00:00:00Z" }
