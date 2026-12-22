@@ -56,6 +56,7 @@ import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Mail.MailPath;
 import org.opengacha.persistence.jooq.tables.MailClaim.MailClaimPath;
 import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
+import org.opengacha.persistence.jooq.tables.PityTarget.PityTargetPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.PromoRedemption.PromoRedemptionPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
@@ -427,6 +428,18 @@ public class Region extends TableImpl<RegionRecord> {
             _pityCounter = new PityCounterPath(this, null, Keys.PITY_COUNTER__PITY_COUNTER_REGION_ID_FKEY.getInverseKey());
 
         return _pityCounter;
+    }
+
+    private transient PityTargetPath _pityTarget;
+
+    /**
+     * Get the implicit to-many join path to the <code>pity_target</code> table
+     */
+    public PityTargetPath pityTarget() {
+        if (_pityTarget == null)
+            _pityTarget = new PityTargetPath(this, null, Keys.PITY_TARGET__PITY_TARGET_REGION_ID_FKEY.getInverseKey());
+
+        return _pityTarget;
     }
 
     private transient PlayerPath _player;

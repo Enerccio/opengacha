@@ -41,7 +41,7 @@ public class ShopsView extends VerticalLayout {
         this.overview = overview;
         this.versions = versions;
         this.authentication = authentication;
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             grid.addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         grid.setItemDetailsRenderer(new ComponentRenderer<>(this::offers));

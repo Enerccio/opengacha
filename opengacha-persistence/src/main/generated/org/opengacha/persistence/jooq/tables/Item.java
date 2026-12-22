@@ -40,6 +40,7 @@ import org.opengacha.persistence.jooq.tables.Acquisition.AcquisitionPath;
 import org.opengacha.persistence.jooq.tables.Category.CategoryPath;
 import org.opengacha.persistence.jooq.tables.GrantLine.GrantLinePath;
 import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
+import org.opengacha.persistence.jooq.tables.PityTarget.PityTargetPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
 import org.opengacha.persistence.jooq.tables.PullReward.PullRewardPath;
@@ -236,16 +237,29 @@ public class Item extends TableImpl<ItemRecord> {
         return _inventoryItem;
     }
 
-    private transient PullPath _pull;
+    private transient PityTargetPath _pityTarget;
 
     /**
-     * Get the implicit to-many join path to the <code>pull</code> table
+     * Get the implicit to-many join path to the <code>pity_target</code> table
      */
-    public PullPath pull() {
-        if (_pull == null)
-            _pull = new PullPath(this, null, Keys.PULL__PULL_ITEM_ID_FKEY.getInverseKey());
+    public PityTargetPath pityTarget() {
+        if (_pityTarget == null)
+            _pityTarget = new PityTargetPath(this, null, Keys.PITY_TARGET__PITY_TARGET_ITEM_ID_FKEY.getInverseKey());
 
-        return _pull;
+        return _pityTarget;
+    }
+
+    private transient PullPath _pullItemIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table, via
+     * the <code>pull_item_id_fkey</code> key
+     */
+    public PullPath pullItemIdFkey() {
+        if (_pullItemIdFkey == null)
+            _pullItemIdFkey = new PullPath(this, null, Keys.PULL__PULL_ITEM_ID_FKEY.getInverseKey());
+
+        return _pullItemIdFkey;
     }
 
     private transient PullRewardPath _pullReward;
@@ -258,6 +272,19 @@ public class Item extends TableImpl<ItemRecord> {
             _pullReward = new PullRewardPath(this, null, Keys.PULL_REWARD__PULL_REWARD_ITEM_ID_FKEY.getInverseKey());
 
         return _pullReward;
+    }
+
+    private transient PullPath _pullTargetItemIdFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>pull</code> table, via
+     * the <code>pull_target_item_id_fkey</code> key
+     */
+    public PullPath pullTargetItemIdFkey() {
+        if (_pullTargetItemIdFkey == null)
+            _pullTargetItemIdFkey = new PullPath(this, null, Keys.PULL__PULL_TARGET_ITEM_ID_FKEY.getInverseKey());
+
+        return _pullTargetItemIdFkey;
     }
 
     private transient ShopOfferPath _shopOffer;

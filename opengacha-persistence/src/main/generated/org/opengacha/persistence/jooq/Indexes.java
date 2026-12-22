@@ -32,6 +32,7 @@ import org.opengacha.persistence.jooq.tables.RefundIncident;
 import org.opengacha.persistence.jooq.tables.RefundLog;
 import org.opengacha.persistence.jooq.tables.RewardDrop;
 import org.opengacha.persistence.jooq.tables.ShopPurchase;
+import org.opengacha.persistence.jooq.tables.StaffChange;
 import org.opengacha.persistence.jooq.tables.StoreProductGrant;
 import org.opengacha.persistence.jooq.tables.StorePurchase;
 
@@ -88,6 +89,7 @@ public class Indexes {
     public static final Index REWARD_DROP_DUE_IDX = Internal.createIndex(DSL.name("reward_drop_due_idx"), RewardDrop.REWARD_DROP, new OrderField[] { RewardDrop.REWARD_DROP.ABANDON_AT }, false);
     public static final Index REWARD_DROP_OPEN_IDX = Internal.createIndex(DSL.name("reward_drop_open_idx"), RewardDrop.REWARD_DROP, new OrderField[] { RewardDrop.REWARD_DROP.PLAYER_ID }, false);
     public static final Index SHOP_PURCHASE_PLAYER_IDX = Internal.createIndex(DSL.name("shop_purchase_player_idx"), ShopPurchase.SHOP_PURCHASE, new OrderField[] { ShopPurchase.SHOP_PURCHASE.PLAYER_ID, ShopPurchase.SHOP_PURCHASE.CREATED_AT.desc() }, false);
+    public static final Index STAFF_CHANGE_OPEN_IDX = Internal.createIndex(DSL.name("staff_change_open_idx"), StaffChange.STAFF_CHANGE, new OrderField[] { StaffChange.STAFF_CHANGE.PROPOSED_AT }, false);
     public static final Index STORE_PRODUCT_ONE_PAID_IDX = Internal.createIndex(DSL.name("store_product_one_paid_idx"), StoreProductGrant.STORE_PRODUCT_GRANT, new OrderField[] { StoreProductGrant.STORE_PRODUCT_GRANT.VERSION, StoreProductGrant.STORE_PRODUCT_GRANT.PRODUCT_ID }, true);
     public static final Index STORE_PURCHASE_PLAYER_IDX = Internal.createIndex(DSL.name("store_purchase_player_idx"), StorePurchase.STORE_PURCHASE, new OrderField[] { StorePurchase.STORE_PURCHASE.PLAYER_ID, StorePurchase.STORE_PURCHASE.CREDITED_AT.desc() }, false);
 }

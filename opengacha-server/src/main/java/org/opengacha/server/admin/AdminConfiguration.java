@@ -12,6 +12,9 @@ import org.opengacha.persistence.TransactionRunner;
 import org.opengacha.rewards.Grants;
 import org.opengacha.rewards.Mailbox;
 import org.opengacha.server.account.Problems;
+import org.opengacha.server.staff.StaffLogins;
+import org.opengacha.server.staff.StaffSessions;
+import org.opengacha.server.staff.StaffTokenFilter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +28,7 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 
 /**
  * The admin API's beans, and security for {@code /admin/**} and the actuator: admins with tokens
- * of their own. Player sessions and service tokens mean nothing here.
+ * of their own, or signed in through one of the staff logins. Player sessions and service tokens mean nothing here.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AdminProperties.class)
@@ -53,7 +56,7 @@ class AdminConfiguration {
 
     @Bean
     @Order(11)
-    SecurityFilterChain adminFilterChain(HttpSecurity http, AdminProperties properties) throws Exception {
+    SecurityFilterChain adminFilterChain(HttpSecurity http, AdminProperties properties, StaffLogins logins, StaffSessions sessions) throws Exception {
         return http.securityMatcher("/admin/**", "/actuator/**")
                 .csrf(csrf -> csrf.disable())
                 .httpBasic(basic -> basic.disable())
@@ -63,6 +66,9 @@ class AdminConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/admin/sessions", "/admin/password").permitAll() // these check a password
+                        .requestMatchers(HttpMethod.POST, "/admin/sessions/end").authenticated()
+                        .requestMatchers("/admin/staff/**", "/admin/staff-changes/**").hasRole(AdminRole.ADMIN.name())
                         .requestMatchers(HttpMethod.GET).authenticated()
                         .requestMatchers(HttpMethod.POST, "/admin/players/**").hasAnyRole(AdminRole.orAdmin(AdminRole.SUPPORT))
                         .requestMatchers(HttpMethod.POST, "/admin/catalog/**", "/admin/banners/**", "/admin/rate-changes/**", "/admin/campaigns/**")
@@ -72,6 +78,8 @@ class AdminConfiguration {
                         .requestMatchers(HttpMethod.POST, "/admin/proposals/**").hasRole(AdminRole.ADMIN.name())
                         .anyRequest().denyAll())
                 .addFilterBefore(properties.tokens().filter(name -> new AuthenticatedAdmin(name, properties.roles(name))),
+                        AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new StaffTokenFilter(logins, sessions, member -> new AuthenticatedAdmin(member.name(), member.roles())),
                         AnonymousAuthenticationFilter.class)
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, exception) -> Problems.write(request, response,

@@ -84,7 +84,7 @@ This imports a small game, publishes it and makes a ten-pull (needs `curl` and `
 examples/starter/play.sh
 ```
 
-See [examples/starter](examples/starter/README.md) for the game and its configuration, and [docs/operations.md](docs/operations.md) for running a real server.
+See [examples/starter](examples/starter/README.md) for the game and its configuration, [docs/operations.md](docs/operations.md) for running a real server, and [docs/staff-login.md](docs/staff-login.md) for how admins sign in.
 
 ### Requirements
 

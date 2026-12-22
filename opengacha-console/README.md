@@ -12,6 +12,7 @@ An optional operator console: the OpenGacha server plus a web UI under `/console
 - **Mail campaigns, Promo codes**: approve, publish and cancel campaigns, see how many were claimed, and generate single-use codes (shown once).
 - **Approvals**: grants and mail an admin proposed because they are more than one person may give alone, and other rates for a published banner.
 - **Events**: what happened, filtered by type, player or operator, and how far the receivers of events are.
+- **Staff** (when database users are on): create users, change roles, reset passwords, with a second admin's approval, and disable users at once.
 - **Players**: search by ID or display name. A player's page shows the wallet, ledger, items, pulls, shop and store purchases, debts, pity counters and account log. It also lists their mail and drops. Admins can send the player mail or propose it to a second admin, grant through the audited `admin_grant` source, change the account class, jurisdiction and age status, and disable, enable or flag the account.
 - **Demo store** (off by default): the player side, played as any player. Create a demo player, buy the configured store products with simulated purchases, refund them to see the clawback policy work, pull on live banners (with their odds), buy from shops, claim mail, redeem codes, open chests and see the collection. Every action goes through the same services as the player API. Simulated purchases are credited as real ones, marked as tests, so never enable the demo store on a server with real players.
 
@@ -24,10 +25,10 @@ opengacha:
     users:                     # console sign-in; passwords use Spring Security's {id} encoding
       - name: alice
         password: "{bcrypt}$2a$10$..."
-        roles: [ADMIN]         # ADMIN (default) or VIEWER (read only)
+        roles: [ADMIN]         # ADMIN (default), CATALOG, SUPPORT or VIEWER, as in the admin API
 ```
 
-With no users configured, nobody can sign in and a warning is logged. The console's security applies only to `/console/**`; the player API keeps its own token authentication.
+Admins can also sign in as database users, with a token of your own service, or through Entra ID, Active Directory or CAS: see [docs/staff-login.md](../docs/staff-login.md). With no users and no such login, nobody can sign in and a warning is logged. The console's security applies only to `/console/**`; the player API keeps its own token authentication.
 
 To run it as a program of its own, build it with `-Pproduction` or as a container image: see [docs/operations.md](../docs/operations.md).
 

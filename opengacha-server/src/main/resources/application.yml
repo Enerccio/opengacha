@@ -141,6 +141,14 @@ logging:
 #       alice: { token-sha256: [<sha-256 of the token>], roles: [ADMIN] }   # VIEWER | SUPPORT | CATALOG | ADMIN
 #     limits:
 #       support: { premium: 1000 }
+#   staff:                       # more ways for admins to sign in, each off unless enabled (see docs/staff-login.md)
+#     session: 8h
+#     url: https://admin.example.com      # the console as browsers see it; needed for Entra and CAS
+#     database: { enabled: false, setup-code: 3d }
+#     token-service: { enabled: false, url: "https://auth.example.com/check", secret: "${OPENGACHA_TOKEN_SERVICE_SECRET}" }
+#     entra: { enabled: false, tenant: <guid>, client-id: <guid>, client-secret: "${OPENGACHA_ENTRA_SECRET}", roles: { admin: [OpenGacha.Admin] } }
+#     active-directory: { enabled: false, domain: corp.example.com, url: "ldaps://dc1.corp.example.com", roles: { admin: [Game Admins] } }
+#     cas: { enabled: false, server: "https://sso.example.com/cas", roles: { admin: [game-admins] } }
 #   monitoring:                  # 0 switches a check off on this server
 #     interval: 1m
 #     rate-interval: 10m

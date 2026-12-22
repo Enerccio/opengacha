@@ -53,7 +53,7 @@ opengacha:
       bob: { token-sha256: [...], roles: [ADMIN] }        # approvals need two people
 ```
 
-Players log in through an identity provider: see [opengacha-account](../opengacha-account/README.md).
+Admins can also sign in as database users, with your own token service, or through Entra ID, Active Directory or CAS: see [staff-login.md](staff-login.md). Players log in through an identity provider: see [opengacha-account](../opengacha-account/README.md).
 
 **4. Migrate, then start.** This updates the schema and exits:
 
@@ -72,6 +72,7 @@ Send traffic to a server once `GET /actuator/health/readiness` answers 200. Use 
 - [ ] The proxy serves TLS and does **not** forward `/admin`, `/internal`, `/actuator` and `/console` from the internet.
 - [ ] `OPENGACHA_FORWARD_HEADERS=native`, the proxy has a private address, and clients cannot reach the servers past it. Otherwise all players appear to share the proxy's address, and 100 wrong promo codes from anyone lock everybody out of redeeming for a while.
 - [ ] `opengacha.limits.address-requests-per-minute` limits logins and new accounts per address. Leave room for many players behind one mobile network address.
+- [ ] Everybody has the same name in every [staff login](staff-login.md) they can use, or they could approve their own work.
 - [ ] Console passwords are `{bcrypt}` hashes. Secrets come from your secret store, not from the repository.
 - [ ] Backups run, and you have restored one.
 - [ ] The alerts below are set up.

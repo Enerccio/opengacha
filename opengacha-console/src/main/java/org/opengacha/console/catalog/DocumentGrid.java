@@ -34,7 +34,7 @@ class DocumentGrid extends LifecycleGrid {
         this.authentication = authentication;
         this.kind = kind;
         this.changed = changed;
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         refresh();

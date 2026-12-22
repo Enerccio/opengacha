@@ -9,4 +9,4 @@ The first release. It is complete enough to run a game on, but nobody has done t
 - **Rewards:** mail, campaigns, promo codes, chests and drops, grants from other game services.
 - **Payments:** Apple, Google and your own web shop; refunds and chargebacks with debts.
 - **Compliance:** real-money estimates, jurisdiction policies, minors, opting out of paid random rewards.
-- **Operations:** web console, admin API with roles and limits, a second person's approval, events to webhooks, metrics.
+- **Operations:** web console, admin API with roles and limits, staff login with database users, a token service, Entra ID, Active Directory or CAS, a second person's approval, events to webhooks, metrics.

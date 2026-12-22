@@ -44,6 +44,14 @@ public final class DisclosureRenderer {
                             + (tier.guaranteeAfterLosses() == 1 ? " miss" : " misses"))
                     .append(" |\n");
         }
+        for (Disclosure.TierOdds tier : disclosure.tiers()) {
+            Integer points = tier.targetAfterPoints();
+            if (points != null) {
+                out.append("\nYou can choose one of the featured ").append(tier.rarity()).append("★ items as your target. After ").append(points)
+                        .append(points == 1 ? " other result" : " other results").append(" of this rarity, the next one is your target. ")
+                        .append("Choosing another target starts the count again.\n");
+            }
+        }
         out.append("\nThe long-run rate counts pity: it is the share of all pulls that give this rarity over many pulls.\n\n");
         Disclosure.Simulation simulation = disclosure.simulation();
         if (simulation != null) {

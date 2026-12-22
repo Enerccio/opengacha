@@ -38,7 +38,7 @@ public class RateTablesView extends VerticalLayout {
         this.overview = overview;
         this.versions = versions;
         this.authentication = authentication;
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             grid.addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         add(new H2("Rate tables"),

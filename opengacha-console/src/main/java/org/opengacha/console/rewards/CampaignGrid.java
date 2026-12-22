@@ -47,7 +47,7 @@ class CampaignGrid extends Grid<Campaign> {
         addColumn(progress::apply).setHeader("Used").setAutoWidth(true);
         addColumn(c -> Format.at(c.definition().until())).setHeader("Until").setAutoWidth(true);
         addColumn(c -> c.author() + (c.approver() == null ? "" : " / " + c.approver())).setHeader("Author / approver").setAutoWidth(true);
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         setItemDetailsRenderer(new ComponentRenderer<>(CampaignGrid::details));

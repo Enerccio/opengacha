@@ -51,6 +51,7 @@ import org.opengacha.persistence.jooq.tables.Mail;
 import org.opengacha.persistence.jooq.tables.MailClaim;
 import org.opengacha.persistence.jooq.tables.PityCounter;
 import org.opengacha.persistence.jooq.tables.PityPool;
+import org.opengacha.persistence.jooq.tables.PityTarget;
 import org.opengacha.persistence.jooq.tables.Player;
 import org.opengacha.persistence.jooq.tables.PromoBatch;
 import org.opengacha.persistence.jooq.tables.PromoCode;
@@ -69,6 +70,8 @@ import org.opengacha.persistence.jooq.tables.ShopLimit;
 import org.opengacha.persistence.jooq.tables.ShopOffer;
 import org.opengacha.persistence.jooq.tables.ShopPurchase;
 import org.opengacha.persistence.jooq.tables.ShopVersion;
+import org.opengacha.persistence.jooq.tables.StaffChange;
+import org.opengacha.persistence.jooq.tables.StaffUser;
 import org.opengacha.persistence.jooq.tables.StoreProduct;
 import org.opengacha.persistence.jooq.tables.StoreProductGrant;
 import org.opengacha.persistence.jooq.tables.StoreProductListing;
@@ -334,6 +337,12 @@ public class DefaultSchema extends SchemaImpl {
     public final PityPool PITY_POOL = PityPool.PITY_POOL;
 
     /**
+     * One target per pity pool, as the points towards it are there too: points
+     * never count for another item than the one they were collected for.
+     */
+    public final PityTarget PITY_TARGET = PityTarget.PITY_TARGET;
+
+    /**
      * Player accounts. Every player transaction starts by locking this row
      * (SELECT ... FOR UPDATE).
      */
@@ -444,6 +453,18 @@ public class DefaultSchema extends SchemaImpl {
     public final ShopVersion SHOP_VERSION = ShopVersion.SHOP_VERSION;
 
     /**
+     * Requests to create a staff user or to give one access. One admin alone
+     * could otherwise create their own second person.
+     */
+    public final StaffChange STAFF_CHANGE = StaffChange.STAFF_CHANGE;
+
+    /**
+     * Operators who sign in with a password. Never deleted: their names are in
+     * the audit log.
+     */
+    public final StaffUser STAFF_USER = StaffUser.STAFF_USER;
+
+    /**
      * The table <code>store_product</code>.
      */
     public final StoreProduct STORE_PRODUCT = StoreProduct.STORE_PRODUCT;
@@ -532,6 +553,7 @@ public class DefaultSchema extends SchemaImpl {
             MailClaim.MAIL_CLAIM,
             PityCounter.PITY_COUNTER,
             PityPool.PITY_POOL,
+            PityTarget.PITY_TARGET,
             Player.PLAYER,
             PromoBatch.PROMO_BATCH,
             PromoCode.PROMO_CODE,
@@ -550,6 +572,8 @@ public class DefaultSchema extends SchemaImpl {
             ShopOffer.SHOP_OFFER,
             ShopPurchase.SHOP_PURCHASE,
             ShopVersion.SHOP_VERSION,
+            StaffChange.STAFF_CHANGE,
+            StaffUser.STAFF_USER,
             StoreProduct.STORE_PRODUCT,
             StoreProductGrant.STORE_PRODUCT_GRANT,
             StoreProductListing.STORE_PRODUCT_LISTING,

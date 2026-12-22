@@ -34,7 +34,7 @@ import org.opengacha.persistence.TransactionRunner;
  */
 @Route("import")
 @PageTitle("Import")
-@RolesAllowed(Roles.ADMIN)
+@RolesAllowed({Roles.CATALOG, Roles.ADMIN})
 public class ImportView extends VerticalLayout {
 
     private final TransactionRunner transactions;

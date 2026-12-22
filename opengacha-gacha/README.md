@@ -46,12 +46,18 @@ banner_types:
 The catalog keeps the pricing per banner type (`banner_type_pricing`, `banner_type_cost`), replaced
 on import; every pull records what it actually paid.
 
+## Targets
+
+On a banner whose rate table has a `targeted` distribution, the player can aim at one featured item. Each other result of that tier adds a point, and with enough points the next one is the target. The target is stored per pity pool, where its points are. Choosing another one sets the points to 0. Without a target, the banner works like a plain rate-up and points don't change. Every pull records the target it was made with.
+
 ## HTTP API (opengacha-server)
 
 | Request | Returns |
 |---|---|
 | `GET /banners` | Banners in the player's region not yet ended: status, schedule, rate table, cost, pull counts |
 | `GET /banners/{id}/rates` | The odds disclosure in effect now (JSON and Markdown), its rate table and content hash |
+| `GET /banners/{id}/target` | What the player may aim at, what they do aim at, and the points towards it |
+| `POST /banners/{id}/target {item}` | Aims at an item, or at nothing with `null`. Another target starts its points again |
 | `POST /gacha/pull {banner_id, count, idempotency_key}` | Payments and every roll with its outcome, rewards and secondary rolls |
 | `GET /me/pity` | Pity counters per pity pool (counters at 0 are left out) |
 | `GET /me/pulls?limit=100` | Pull history, newest first, at most 500 |

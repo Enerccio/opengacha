@@ -84,6 +84,7 @@ public record Disclosure(
      */
     public record Simulation(int players, int pullsPerPlayer, long seed) {}
 
+    /** @param targetAfterPoints for a tier whose target the player chooses: after so many other results the next one is the target */
     public record TierOdds(
             int rarity,
             int basePpm,
@@ -93,7 +94,8 @@ public record Disclosure(
             @Nullable Integer hardPity,
             @Nullable Integer featuredSharePpm,
             @Nullable Integer guaranteeAfterLosses,
-            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer consolidatedMarginPpm) {}
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer consolidatedMarginPpm,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer targetAfterPoints) {}
 
     public record ItemOdds(
             String item, String category, int rarity, boolean featured, List<String> sources,
@@ -192,7 +194,8 @@ public record Disclosure(
                     pity == null ? null : pity.hard(),
                     rateUp == null ? null : rateUp.featuredShare().value(),
                     rateUp == null || rateUp.guarantee() == null ? null : rateUp.guarantee().afterLosses(),
-                    tierMargin == null ? null : ppm(tierMargin.applyAsDouble(tier.rarity()))));
+                    tierMargin == null ? null : ppm(tierMargin.applyAsDouble(tier.rarity())),
+                    tier.distribution() instanceof Distribution.Targeted targeted ? targeted.pointsToGuarantee() : null));
         }
 
         List<ItemOdds> items = base.items().stream().map(Disclosure::itemOdds).toList();

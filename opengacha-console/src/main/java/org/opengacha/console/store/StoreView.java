@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.opengacha.gacha.BannerTarget;
 import org.opengacha.account.Account;
 import org.opengacha.account.Accounts;
 import org.opengacha.account.DevIdentityVerifier;
@@ -321,6 +322,9 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
                 }
                 buttons.add(new Button("Odds", click -> odds(banner)));
                 card.add(buttons);
+                if (banner.available() && !banner.rates().table().table().targeted().isEmpty()) {
+                    card.add(target(banner));
+                }
             }
             cards.add(card);
         }
@@ -329,6 +333,23 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
                     + "and a banner (as a second user)."));
         }
         return cards;
+    }
+
+    /** What the player aims at. Another choice starts its points again. */
+    private Component target(BannerView banner) {
+        BannerTarget now = transactions.inTransaction(dsl -> gacha.target(dsl, player.id(), banner.banner()));
+        ComboBox<ItemId> target = new ComboBox<>("Target");
+        target.setItems(now.choices().stream().flatMap(choice -> choice.items().stream()).distinct().toList());
+        target.setItemLabelGenerator(ItemId::value);
+        target.setClearButtonVisible(true);
+        target.setValue(now.target());
+        target.setHelperText(String.join(", ", now.choices().stream()
+                .map(choice -> "points " + choice.points() + " of " + choice.pointsToGuarantee()).toList()));
+        target.addValueChangeListener(change -> {
+            Actions.run(() -> transactions.inPlayerTransaction(player.id(), tx -> gacha.chooseTarget(tx, banner.banner(), change.getValue())), "Target set");
+            render();
+        });
+        return target;
     }
 
     private static Map<String, Integer> counters(PityState state) {

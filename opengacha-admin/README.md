@@ -4,12 +4,13 @@ What operators need on top of the domain modules: the catalog overview, finding 
 
 - **`AdminGrants`** makes grants (`admin_grant`) and sends mail (`mail`). An admin acts alone within the limits of their role and the grant source's `approval_above`. For more they propose it, and a second admin's approval carries it out. What the source would never allow is refused at once. Attachments count towards the limit when the mail is sent.
 - **`RateChanges`** gives a published banner another rate table version, now or later. One admin asks and a second one approves; rates that are worse for players also need a confirmation.
+- **`StaffUsers`** are admins with a password in the database. A second admin approves whatever gives somebody access; see [docs/staff-login.md](../docs/staff-login.md).
 - **`RateMonitor`** compares pulls with the published odds. Each pull is compared with the odds it had, given the player's pity, so a new banner does not look wrong just because nobody has reached pity yet. The result is in standard deviations.
 - **`Backlog`** counts work the background jobs should have done by now.
 
 ## Admin API (opengacha-server)
 
-Requests to `/admin` carry `Authorization: Bearer <token>`. Every role may read everything.
+Requests to `/admin` carry `Authorization: Bearer <token>`. The token is one from the configuration below, or comes from another [staff login](../docs/staff-login.md). Every role may read everything.
 
 | Role | May also |
 |---|---|
@@ -32,6 +33,8 @@ A role without limits has none beyond the grant source's policy. A role with lim
 
 | Request | Does |
 |---|---|
+| `POST /admin/sessions {name, password}` | A bearer token, for database users and Active Directory; `POST /admin/sessions/end` ends it |
+| `POST /admin/password {name, password, new_password}` | Sets a database user's password, with the current one or a setup code |
 | `GET /admin/me` | Your name, roles and limits |
 | `POST /admin/catalog/import {files: [{name, content}]}` | Imports a whole bundle |
 | `GET /admin/catalog/{kind}` | Versions. Kinds: `rate_table`, `banner`, `shop`, `price_catalog`, `jurisdiction_policies`, `drop_types` |
@@ -49,6 +52,9 @@ A role without limits has none beyond the grant source's policy. A role with lim
 | `POST /admin/players/{id}/grants {source_ref, items, reason?, ticket_ref?, propose?}` | Grants, or proposes with `"propose": true` |
 | `POST /admin/players/{id}/mail {source_ref, title, body?, items?, expires_at?, reason?, propose?}` | The same for mail |
 | `GET /admin/proposals?all=`, `POST /admin/proposals/{id}/approve\|reject` | The second person's part. Anyone may take back their own |
+| `GET /admin/staff`, `POST /admin/staff/{name}/disable {reason}` | Database users; only for `ADMIN` |
+| `POST /admin/staff-changes {action, name, roles?, reason}` | Asks to `create`, `enable`, change `roles` or `reset_password` |
+| `GET /admin/staff-changes?all=`, `POST /admin/staff-changes/{id}/approve\|reject` | The second person's part. Approving a new user or a reset returns the setup code, once |
 | `GET /admin/events?player_id=&type=&actor=&audit=&before=` | The event log, newest first |
 | `GET /admin/events/sinks`, `GET /admin/rates` | Receivers of events; pulls against their odds, as this server last measured them |
 
@@ -62,7 +68,7 @@ Metrics are at `/actuator/metrics` and, for Prometheus, `/actuator/prometheus`. 
 |---|---|---|
 | `opengacha.events` | `type` | everything that happens, such as `drop_collected` or `refund_flagged` per hour |
 | `opengacha.events.waiting`, `.waiting.age` | `sink` | growing: a receiver is down |
-| `opengacha.overdue` | `work`: `expired_lots`, `refunds`, `abandoned_drops`, `grant_proposals`, `rate_changes` | growing: a job is stuck or runs nowhere |
+| `opengacha.overdue` | `work`: `expired_lots`, `refunds`, `abandoned_drops`, `grant_proposals`, `rate_changes`, `staff_changes` | growing: a job is stuck or runs nowhere |
 | `opengacha.rates.deviation` | `rate_table`, `rarity` | beyond ±6: the odds and the pulls disagree |
 | `opengacha.reconciliation.mismatches` | | anything but 0 |
 

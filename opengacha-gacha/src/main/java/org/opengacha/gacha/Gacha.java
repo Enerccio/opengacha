@@ -2,6 +2,7 @@ package org.opengacha.gacha;
 
 import static org.opengacha.persistence.jooq.Tables.ACQUISITION;
 import static org.opengacha.persistence.jooq.Tables.PITY_COUNTER;
+import static org.opengacha.persistence.jooq.Tables.PITY_TARGET;
 import static org.opengacha.persistence.jooq.Tables.PULL;
 import static org.opengacha.persistence.jooq.Tables.PULL_REWARD;
 
@@ -51,6 +52,7 @@ import org.opengacha.engine.run.PityStates;
 import org.opengacha.engine.run.PullRecord;
 import org.opengacha.engine.run.PullRunner;
 import org.opengacha.engine.run.PullSetup;
+import org.opengacha.engine.table.RateTable;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.ItemAcquired;
 import org.opengacha.persistence.PlayerTransaction;
@@ -153,7 +155,8 @@ public final class Gacha {
         ConfiguredTable rates = banner.rates().table();
         PullSetup setup = new PullSetup(banner.context(), rates.table(), rates.rules(), banner.rates().catalog());
         PityStates before = pity(dsl, player);
-        BatchResult result = PullRunner.run(setup, before, fundingPerPull, rolls, null);
+        ItemId target = target(dsl, player, rates.table());
+        BatchResult result = PullRunner.run(setup, before, fundingPerPull, rolls, target);
 
         OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
         Set<PityPoolId> pools = new LinkedHashSet<>();
@@ -162,7 +165,7 @@ public final class Gacha {
         for (int i = 0; i < result.pulls().size(); i++) {
             PullRecord record = result.pulls().get(i);
             record.flatten().forEach(r -> pools.add(r.event().pityPool()));
-            pulls.add(save(tx, banner, terms, batchId, i, null, record, paymentPerPull.get(i), at, rows));
+            pulls.add(save(tx, banner, terms, batchId, i, null, record, target, paymentPerPull.get(i), at, rows));
         }
         dsl.batchInsert(rows.pulls()).execute(); // parents come before their children
         dsl.batchInsert(rows.rewards()).execute();
@@ -170,7 +173,7 @@ public final class Gacha {
         for (PityPoolId pool : pools) {
             savePity(dsl, player, pool, result.states().get(pool), at);
         }
-        PullBatch batch = new PullBatch(batchId, bannerId, banner.rates().ref(), banner.bindingId(), payments, pulls, now);
+        PullBatch batch = new PullBatch(batchId, bannerId, banner.rates().ref(), banner.bindingId(), target, payments, pulls, now);
         record(tx, batch);
         return batch;
     }
@@ -183,6 +186,7 @@ public final class Gacha {
                 .with("rate_table", batch.rates().id())
                 .with("rate_table_version", batch.rates().version())
                 .with("binding_id", batch.bindingId())
+                .with("target", batch.target())
                 .with("cost", batch.payments().stream().map(payment -> Events.map("currency", payment.currency(), "pulls", payment.pulls(),
                         "paid", payment.spend().paid(), "free", payment.spend().free())).toList())
                 .with("pulls", rolls).record(tx.dsl());
@@ -245,7 +249,7 @@ public final class Gacha {
     private record Rows(List<org.opengacha.persistence.jooq.tables.records.PullRecord> pulls, List<PullRewardRecord> rewards, List<Events> events) {}
 
     private PullResult save(PlayerTransaction tx, BannerView banner, PlayerTerms terms, UUID batchId, int index, @Nullable UUID parent,
-            PullRecord record, Payment payment, OffsetDateTime at, Rows rows) {
+            PullRecord record, @Nullable ItemId target, Payment payment, OffsetDateTime at, Rows rows) {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
         var event = record.event();
@@ -287,6 +291,7 @@ public final class Gacha {
         row.set(PULL.BRANCH_PATH, roll.branchPath().toArray(String[]::new));
         row.set(PULL.PITY_TRIGGERED, roll.pityTriggered().name());
         row.set(PULL.GUARANTEES_USED, roll.guaranteesUsed().stream().map(CounterKey::value).toArray(String[]::new));
+        row.set(PULL.TARGET_ITEM_ID, target == null ? null : target.value());
         row.set(PULL.PITY_BEFORE, format(record.pityBefore()));
         row.set(PULL.PITY_AFTER, format(record.pityAfter()));
         row.set(PULL.COST_CURRENCY_ID, main ? payment.currency().value() : null);
@@ -306,7 +311,7 @@ public final class Gacha {
         List<RewardGrant> rewards = rewards(tx, pullId, record.grants(), ref, rows);
         List<PullResult> secondary = new ArrayList<>();
         for (PullRecord child : record.secondary()) {
-            secondary.add(save(tx, banner, terms, batchId, index, pullId, child, payment, at, rows));
+            secondary.add(save(tx, banner, terms, batchId, index, pullId, child, null, payment, at, rows));
         }
         return new PullResult(pullId, parent, event.kind(), event.depth(), roll.item(), roll.category(), roll.rarity(),
                 roll.featured(), roll.pityTriggered(), acquisition, rewards, secondary);
@@ -358,6 +363,69 @@ public final class Gacha {
         Map<PityPoolId, PityState> states = new HashMap<>();
         pools.forEach((pool, values) -> states.put(pool, new PityState(values)));
         return new PityStates(states);
+    }
+
+    /** What the player may aim at on a banner that is open to them, and what they do aim at. */
+    public BannerTarget target(DSLContext dsl, PlayerId player, BannerId banner) {
+        return describe(dsl, player, banner, table(dsl, player, banner));
+    }
+
+    /**
+     * Chooses what the player aims at, or null for nothing. A new target starts without points:
+     * those of the old one would otherwise count for an item they were not collected for.
+     */
+    public BannerTarget chooseTarget(PlayerTransaction tx, BannerId banner, @Nullable ItemId target) {
+        DSLContext dsl = tx.dsl();
+        PlayerId player = tx.playerId();
+        RateTable table = table(dsl, player, banner);
+        if (table.targeted().isEmpty()) {
+            throw new DomainException(new DomainError.Conflict("Banner " + banner + " has no targets to choose"));
+        }
+        if (target != null && !table.targetableItems().contains(target)) {
+            throw new DomainException(new DomainError.Validation("item", "must be one of " + table.targetableItems()));
+        }
+        String pool = table.pityPool().value();
+        String before = dsl.select(PITY_TARGET.ITEM_ID).from(PITY_TARGET)
+                .where(PITY_TARGET.PLAYER_ID.eq(player.value()), PITY_TARGET.PITY_POOL_ID.eq(pool)).fetchOne(PITY_TARGET.ITEM_ID);
+        String after = target == null ? null : target.value();
+        if (!Objects.equals(before, after)) {
+            OffsetDateTime at = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+            dsl.insertInto(PITY_TARGET)
+                    .set(PITY_TARGET.PLAYER_ID, player.value())
+                    .set(PITY_TARGET.REGION_ID, (short) player.region().value())
+                    .set(PITY_TARGET.PITY_POOL_ID, pool)
+                    .set(PITY_TARGET.ITEM_ID, after)
+                    .set(PITY_TARGET.UPDATED_AT, at)
+                    .onConflict(PITY_TARGET.PLAYER_ID, PITY_TARGET.PITY_POOL_ID).doUpdate()
+                    .set(PITY_TARGET.ITEM_ID, after)
+                    .set(PITY_TARGET.UPDATED_AT, at)
+                    .execute();
+            dsl.deleteFrom(PITY_COUNTER).where(PITY_COUNTER.PLAYER_ID.eq(player.value()), PITY_COUNTER.PITY_POOL_ID.eq(pool),
+                    PITY_COUNTER.COUNTER_KEY.in(table.targeted().stream().map(targeted -> targeted.points().value()).toList())).execute();
+            Events.of(clock, "target_chosen").player(tx).with("banner", banner).with("pity_pool", pool).with("item", after).record(dsl);
+        }
+        return describe(dsl, player, banner, table);
+    }
+
+    private BannerTarget describe(DSLContext dsl, PlayerId player, BannerId banner, RateTable table) {
+        PityState state = pity(dsl, player).get(table.pityPool());
+        return new BannerTarget(banner, target(dsl, player, table), table.targeted().stream().map(targeted -> new BannerTarget.Choice(
+                List.copyOf(targeted.inner().featuredItems()), state.get(targeted.points()), targeted.pointsToGuarantee())).toList());
+    }
+
+    private RateTable table(DSLContext dsl, PlayerId player, BannerId banner) {
+        return banners.view(dsl, banner, player.region(), clock.instant()).filter(BannerView::available).map(view -> view.rates().table().table())
+                .orElseThrow(() -> new DomainException(new DomainError.NotFound("open banner", banner.value())));
+    }
+
+    /** The player's target if this table offers it. One chosen on an earlier banner of the pool may not be there any more. */
+    private static @Nullable ItemId target(DSLContext dsl, PlayerId player, RateTable table) {
+        if (table.targeted().isEmpty()) {
+            return null;
+        }
+        String item = dsl.select(PITY_TARGET.ITEM_ID).from(PITY_TARGET)
+                .where(PITY_TARGET.PLAYER_ID.eq(player.value()), PITY_TARGET.PITY_POOL_ID.eq(table.pityPool().value())).fetchOne(PITY_TARGET.ITEM_ID);
+        return item != null && table.targetableItems().contains(new ItemId(item)) ? new ItemId(item) : null;
     }
 
     private static void savePity(DSLContext dsl, PlayerId player, PityPoolId pool, PityState state, OffsetDateTime at) {

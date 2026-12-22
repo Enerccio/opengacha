@@ -44,16 +44,21 @@ public record RateTable(RateTableId id, int version, PityPoolId pityPool, Set<Co
     /** The items a player can choose as a target, from every targeted distribution in the table. */
     public Set<ItemId> targetableItems() {
         Set<ItemId> items = new LinkedHashSet<>();
-        for (Tier tier : tiers) {
-            collectTargetable(tier.distribution(), items);
-        }
+        targeted().forEach(targeted -> items.addAll(targeted.inner().featuredItems()));
         return items;
     }
 
-    private static void collectTargetable(Distribution distribution, Set<ItemId> items) {
+    /** Every targeted distribution in the table. */
+    public List<Distribution.Targeted> targeted() {
+        List<Distribution.Targeted> found = new ArrayList<>();
+        tiers.forEach(tier -> collectTargeted(tier.distribution(), found));
+        return found;
+    }
+
+    private static void collectTargeted(Distribution distribution, List<Distribution.Targeted> found) {
         switch (distribution) {
-            case Distribution.Targeted targeted -> items.addAll(targeted.inner().featuredItems());
-            case Distribution.Split split -> split.branches().forEach(branch -> collectTargetable(branch.then(), items));
+            case Distribution.Targeted targeted -> found.add(targeted);
+            case Distribution.Split split -> split.branches().forEach(branch -> collectTargeted(branch.then(), found));
             case Distribution.RateUp rateUp -> {}
             case Distribution.Uniform uniform -> {}
         }

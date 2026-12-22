@@ -7,6 +7,7 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.catalog.BannerView;
 import org.opengacha.catalog.PullPricing;
+import org.opengacha.gacha.BannerTarget;
 import org.opengacha.gacha.Payment;
 import org.opengacha.gacha.PullBatch;
 import org.opengacha.gacha.PullResult;
@@ -33,12 +34,13 @@ final class GachaApi {
     record RateTableRef(String id, int version) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record PullResponse(String batchId, String bannerId, RateTableRef rateTable, List<PaymentResponse> payments,
+    record PullResponse(String batchId, String bannerId, RateTableRef rateTable,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String target, List<PaymentResponse> payments,
             List<RollResponse> pulls, Instant at) {
 
         static PullResponse of(PullBatch batch) {
             return new PullResponse(batch.batchId().toString(), batch.banner().value(),
-                    new RateTableRef(batch.rates().id(), batch.rates().version()),
+                    new RateTableRef(batch.rates().id(), batch.rates().version()), batch.target() == null ? null : batch.target().value(),
                     batch.payments().stream().map(PaymentResponse::of).toList(),
                     batch.pulls().stream().map(RollResponse::of).toList(), batch.at());
         }
@@ -73,6 +75,21 @@ final class GachaApi {
                     pull.secondary().stream().map(RollResponse::of).toList());
         }
     }
+
+    /** @param item what to aim at; null for nothing */
+    record TargetRequest(@Nullable String item) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record TargetResponse(String bannerId, @Nullable String target, List<TargetChoice> choices) {
+
+        static TargetResponse of(BannerTarget target) {
+            return new TargetResponse(target.banner().value(), target.target() == null ? null : target.target().value(), target.choices().stream()
+                    .map(c -> new TargetChoice(c.items().stream().map(Object::toString).toList(), c.points(), c.pointsToGuarantee())).toList());
+        }
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record TargetChoice(List<String> items, int points, int pointsToGuarantee) {}
 
     /** An amount of a currency or copies of an item. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

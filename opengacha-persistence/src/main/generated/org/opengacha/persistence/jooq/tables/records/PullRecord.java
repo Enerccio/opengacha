@@ -530,6 +530,22 @@ public class PullRecord extends UpdatableRecordImpl<PullRecord> {
         return (Boolean) get(34);
     }
 
+    /**
+     * Setter for <code>pull.target_item_id</code>. What the player aimed at; it
+     * decides the odds together with the pity before.
+     */
+    public void setTargetItemId(String value) {
+        set(35, value);
+    }
+
+    /**
+     * Getter for <code>pull.target_item_id</code>. What the player aimed at; it
+     * decides the odds together with the pity before.
+     */
+    public String getTargetItemId() {
+        return (String) get(35);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -553,7 +569,7 @@ public class PullRecord extends UpdatableRecordImpl<PullRecord> {
     /**
      * Create a detached, initialised PullRecord
      */
-    public PullRecord(UUID pullId, UUID batchId, UUID parentPullId, Integer indexInBatch, Long playerId, Short regionId, String bannerId, Long bindingId, String rollKind, Integer depth, String rateTableId, Integer rateTableVersion, String rateTableHash, String pityPoolId, String itemId, String categoryId, Short rarity, Boolean featured, String[] branchPath, String pityTriggered, String[] guaranteesUsed, String pityBefore, String pityAfter, String costCurrencyId, Long costAmount, Long fundedPaid, Long fundedFree, String funding, Long acquisitionId, OffsetDateTime createdAt, Long estimateMinor, String estimateCurrency, String estimateMethod, Integer priceCatalogVersion, Boolean estimateShown) {
+    public PullRecord(UUID pullId, UUID batchId, UUID parentPullId, Integer indexInBatch, Long playerId, Short regionId, String bannerId, Long bindingId, String rollKind, Integer depth, String rateTableId, Integer rateTableVersion, String rateTableHash, String pityPoolId, String itemId, String categoryId, Short rarity, Boolean featured, String[] branchPath, String pityTriggered, String[] guaranteesUsed, String pityBefore, String pityAfter, String costCurrencyId, Long costAmount, Long fundedPaid, Long fundedFree, String funding, Long acquisitionId, OffsetDateTime createdAt, Long estimateMinor, String estimateCurrency, String estimateMethod, Integer priceCatalogVersion, Boolean estimateShown, String targetItemId) {
         super(Pull.PULL);
 
         setPullId(pullId);
@@ -591,6 +607,7 @@ public class PullRecord extends UpdatableRecordImpl<PullRecord> {
         setEstimateMethod(estimateMethod);
         setPriceCatalogVersion(priceCatalogVersion);
         setEstimateShown(estimateShown);
+        setTargetItemId(targetItemId);
         resetTouchedOnNotNull();
     }
 }

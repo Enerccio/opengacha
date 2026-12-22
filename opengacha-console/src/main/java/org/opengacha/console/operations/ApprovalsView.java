@@ -58,7 +58,7 @@ public class ApprovalsView extends VerticalLayout {
         grid.addComponentColumn(p -> new StateBadge(p.state().name())).setHeader("State").setAutoWidth(true).setFlexGrow(0);
         grid.addColumn(p -> p.decidedBy() == null ? "" : p.decidedBy() + ", " + Format.at(p.decidedAt())
                 + (p.decisionReason() == null ? "" : ": " + p.decisionReason())).setHeader("Decided").setAutoWidth(true);
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.admin(authentication)) {
             grid.addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         grid.setAllRowsVisible(true);
@@ -70,7 +70,7 @@ public class ApprovalsView extends VerticalLayout {
         rates.addColumn(RateChange::reason).setHeader("Reason").setAutoWidth(true);
         rates.addColumn(c -> c.proposedBy() + ", " + Format.at(c.proposedAt())).setHeader("Proposed").setAutoWidth(true);
         rates.addComponentColumn(c -> new StateBadge(c.state().name())).setHeader("State").setAutoWidth(true).setFlexGrow(0);
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             rates.addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         rates.setAllRowsVisible(true);

@@ -25,7 +25,7 @@ Events.of(clock, "mail_claimed").player(tx).ref(mailId).with("grant_id", grantId
 | `refund_*` | the steps of a refund, such as `refund_flagged` |
 | `currency_expired`, `currency_scope_ended` | currency that ran out |
 | `catalog_imported`, `catalog_changed`, `banner_region_changed`, `banner_rates_bound` | the catalog |
-| `campaign_changed`, `promo_codes_generated`, `grant_proposal_changed`, `rate_change_changed` | live operations |
+| `campaign_changed`, `promo_codes_generated`, `grant_proposal_changed`, `rate_change_changed`, `staff_change_changed`, `staff_user_changed` | live operations |
 
 ## Server
 

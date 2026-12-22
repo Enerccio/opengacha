@@ -53,6 +53,8 @@ import org.opengacha.persistence.jooq.tables.LoginIdentity.LoginIdentityPath;
 import org.opengacha.persistence.jooq.tables.Mail.MailPath;
 import org.opengacha.persistence.jooq.tables.MailClaim.MailClaimPath;
 import org.opengacha.persistence.jooq.tables.PityCounter.PityCounterPath;
+import org.opengacha.persistence.jooq.tables.PityPool.PityPoolPath;
+import org.opengacha.persistence.jooq.tables.PityTarget.PityTargetPath;
 import org.opengacha.persistence.jooq.tables.PromoCode.PromoCodePath;
 import org.opengacha.persistence.jooq.tables.PromoRedemption.PromoRedemptionPath;
 import org.opengacha.persistence.jooq.tables.Pull.PullPath;
@@ -438,6 +440,18 @@ public class Player extends TableImpl<PlayerRecord> {
         return _pityCounter;
     }
 
+    private transient PityTargetPath _pityTarget;
+
+    /**
+     * Get the implicit to-many join path to the <code>pity_target</code> table
+     */
+    public PityTargetPath pityTarget() {
+        if (_pityTarget == null)
+            _pityTarget = new PityTargetPath(this, null, Keys.PITY_TARGET__PITY_TARGET_PLAYER_ID_FKEY.getInverseKey());
+
+        return _pityTarget;
+    }
+
     private transient PromoCodePath _promoCode;
 
     /**
@@ -571,6 +585,14 @@ public class Player extends TableImpl<PlayerRecord> {
      */
     public ItemPath item() {
         return inventoryItem().item();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>pity_pool</code>
+     * table
+     */
+    public PityPoolPath pityPool() {
+        return pityTarget().pityPool();
     }
 
     @Override

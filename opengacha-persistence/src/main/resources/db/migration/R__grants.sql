@@ -74,6 +74,7 @@ begin
     execute format('grant select, insert, update on banner_type_pricing to %I', app_role);
     execute format('grant select, insert, delete on banner_type_cost to %I', app_role);
     execute format('grant select, insert, update, delete on pity_counter to %I', app_role);
+    execute format('grant select, insert, update on pity_target to %I', app_role);
     execute format('grant select, insert, update on shop_limit to %I', app_role);
     execute format('grant select, insert, update on debt to %I', app_role);
     execute format('grant select, insert, update on refund_incident to %I', app_role);
@@ -82,6 +83,8 @@ begin
     execute format('grant select, insert, update on event_sink to %I', app_role);
     execute format('grant select, insert, update on grant_proposal to %I', app_role);
     execute format('grant select, insert, update on rate_change to %I', app_role);
+    execute format('grant select, insert, update on staff_user to %I', app_role);
+    execute format('grant select, insert, update on staff_change to %I', app_role);
 
     -- delivered events can be deleted; a trigger keeps audit events
     execute format('grant select, insert, update, delete on event to %I', app_role);

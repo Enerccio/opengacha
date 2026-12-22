@@ -11,6 +11,7 @@ import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.BannerId;
 import org.opengacha.common.id.IdempotencyKey;
+import org.opengacha.common.id.ItemId;
 import org.opengacha.engine.run.PityStates;
 import org.opengacha.gacha.Gacha;
 import org.opengacha.persistence.IdempotencyStore;
@@ -31,6 +32,8 @@ import org.opengacha.server.gacha.GachaApi.PullRequest;
 import org.opengacha.server.gacha.GachaApi.PullResponse;
 import org.opengacha.server.gacha.GachaApi.RateTableRef;
 import org.opengacha.server.gacha.GachaApi.RatesResponse;
+import org.opengacha.server.gacha.GachaApi.TargetRequest;
+import org.opengacha.server.gacha.GachaApi.TargetResponse;
 import org.opengacha.server.pricing.MoneyContexts;
 import org.opengacha.server.pricing.PricingApi.Costs;
 import org.springframework.http.MediaType;
@@ -126,6 +129,27 @@ class GachaController {
                     record.contentHash(), record.from(), record.until(), odds, record.markdown(),
                     costs == null ? null : Costs.of(costs, terms));
         });
+    }
+
+    /** What the player may aim at on a banner, and what they do aim at. */
+    @GetMapping("/banners/{id}/target")
+    TargetResponse target(@PathVariable String id) {
+        AuthenticatedPlayer player = AuthenticatedPlayer.current();
+        return TargetResponse.of(transactions.inTransaction(dsl -> gacha.target(dsl, player.player(), banner(id))));
+    }
+
+    /** Aims at an item; choosing another one starts its points again at 0. */
+    @PostMapping("/banners/{id}/target")
+    TargetResponse chooseTarget(@PathVariable String id, @RequestBody TargetRequest request) {
+        AuthenticatedPlayer player = AuthenticatedPlayer.current();
+        BannerId banner = banner(id);
+        ItemId item;
+        try {
+            item = request.item() == null ? null : new ItemId(request.item());
+        } catch (RuntimeException e) {
+            throw new DomainException(new DomainError.Validation("item", "is not an item"));
+        }
+        return TargetResponse.of(transactions.inPlayerTransaction(player.player(), tx -> gacha.chooseTarget(tx, banner, item)));
     }
 
     @GetMapping("/me/pity")

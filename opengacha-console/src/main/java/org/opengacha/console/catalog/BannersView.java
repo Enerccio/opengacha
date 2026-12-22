@@ -64,7 +64,7 @@ public class BannersView extends VerticalLayout {
         this.clock = clock;
         this.rateChanges = rateChanges;
         this.authentication = authentication;
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             grid.addComponentColumn(this::actions).setHeader("Actions").setAutoWidth(true).setFrozenToEnd(true);
         }
         grid.setItemDetailsRenderer(new ComponentRenderer<>(this::regionDetails));
@@ -122,7 +122,7 @@ public class BannersView extends VerticalLayout {
         grid.addColumn(r -> Format.at(r.view().startsAt())).setHeader("Starts").setAutoWidth(true);
         grid.addColumn(r -> Format.at(r.view().endsAt())).setHeader("Ends").setAutoWidth(true);
         grid.addColumn(r -> r.view().rates().ref().toString()).setHeader("Rates").setAutoWidth(true);
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.catalog(authentication)) {
             grid.addComponentColumn(r -> r.view().paused()
                     ? new Button("Resume", click -> reason("Resume " + id + " in " + r.region().code(), (dsl, reason) ->
                             banners.resume(dsl, id, r.region().id(), Actions.actor(authentication), reason)))

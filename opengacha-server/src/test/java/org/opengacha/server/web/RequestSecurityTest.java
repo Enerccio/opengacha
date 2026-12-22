@@ -36,7 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 class RequestSecurityTest {
 
     /** The only endpoints that work without a token. Think twice before adding one. */
-    private static final Set<String> OPEN = Set.of("POST /accounts", "POST /accounts/directory", "POST /sessions", "POST /payments/{platform}/notifications");
+    private static final Set<String> OPEN = Set.of("POST /accounts", "POST /accounts/directory", "POST /sessions", "POST /payments/{platform}/notifications",
+            "POST /admin/sessions", "POST /admin/password"); // these two check a name and a password
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -93,7 +94,7 @@ class RequestSecurityTest {
                     if (send(method.name(), path, null, HttpRequest.BodyPublishers.ofString("{}"), "198.51.100.2").statusCode() != 401) {
                         open.add(endpoint);
                     }
-                    if (pattern.startsWith("/admin") || pattern.startsWith("/internal")) {
+                    if (pattern.startsWith("/admin") && !OPEN.contains(endpoint) || pattern.startsWith("/internal")) {
                         assertThat(send(method.name(), path, player, HttpRequest.BodyPublishers.ofString("{}"), "198.51.100.2").statusCode())
                                 .as("a player: " + endpoint).isEqualTo(401);
                     }

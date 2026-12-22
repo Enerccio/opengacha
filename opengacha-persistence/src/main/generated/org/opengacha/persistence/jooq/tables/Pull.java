@@ -257,6 +257,12 @@ public class Pull extends TableImpl<PullRecord> {
      */
     public final TableField<PullRecord, Boolean> ESTIMATE_SHOWN = createField(DSL.name("estimate_shown"), SQLDataType.BOOLEAN, this, "");
 
+    /**
+     * The column <code>pull.target_item_id</code>. What the player aimed at; it
+     * decides the odds together with the pity before.
+     */
+    public final TableField<PullRecord, String> TARGET_ITEM_ID = createField(DSL.name("target_item_id"), SQLDataType.CLOB, this, "What the player aimed at; it decides the odds together with the pity before.");
+
     private Pull(Name alias, Table<PullRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -336,7 +342,7 @@ public class Pull extends TableImpl<PullRecord> {
 
     @Override
     public List<ForeignKey<PullRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.PULL__PULL_ACQUISITION_ID_FKEY, Keys.PULL__PULL_BANNER_ID_FKEY, Keys.PULL__PULL_BINDING_ID_FKEY, Keys.PULL__PULL_COST_CURRENCY_ID_FKEY, Keys.PULL__PULL_ITEM_ID_FKEY, Keys.PULL__PULL_PARENT_PULL_ID_FKEY, Keys.PULL__PULL_PITY_POOL_ID_FKEY, Keys.PULL__PULL_PLAYER_ID_FKEY, Keys.PULL__PULL_RATE_TABLE_ID_RATE_TABLE_VERSION_FKEY, Keys.PULL__PULL_REGION_ID_FKEY);
+        return Arrays.asList(Keys.PULL__PULL_ACQUISITION_ID_FKEY, Keys.PULL__PULL_BANNER_ID_FKEY, Keys.PULL__PULL_BINDING_ID_FKEY, Keys.PULL__PULL_COST_CURRENCY_ID_FKEY, Keys.PULL__PULL_ITEM_ID_FKEY, Keys.PULL__PULL_PARENT_PULL_ID_FKEY, Keys.PULL__PULL_PITY_POOL_ID_FKEY, Keys.PULL__PULL_PLAYER_ID_FKEY, Keys.PULL__PULL_RATE_TABLE_ID_RATE_TABLE_VERSION_FKEY, Keys.PULL__PULL_REGION_ID_FKEY, Keys.PULL__PULL_TARGET_ITEM_ID_FKEY);
     }
 
     private transient AcquisitionPath _acquisition;
@@ -387,16 +393,17 @@ public class Pull extends TableImpl<PullRecord> {
         return _currency;
     }
 
-    private transient ItemPath _item;
+    private transient ItemPath _pullItemIdFkey;
 
     /**
-     * Get the implicit join path to the <code>item</code> table.
+     * Get the implicit join path to the <code>item</code> table, via the
+     * <code>pull_item_id_fkey</code> key.
      */
-    public ItemPath item() {
-        if (_item == null)
-            _item = new ItemPath(this, Keys.PULL__PULL_ITEM_ID_FKEY, null);
+    public ItemPath pullItemIdFkey() {
+        if (_pullItemIdFkey == null)
+            _pullItemIdFkey = new ItemPath(this, Keys.PULL__PULL_ITEM_ID_FKEY, null);
 
-        return _item;
+        return _pullItemIdFkey;
     }
 
     private transient PullPath _pull;
@@ -457,6 +464,19 @@ public class Pull extends TableImpl<PullRecord> {
             _region = new RegionPath(this, Keys.PULL__PULL_REGION_ID_FKEY, null);
 
         return _region;
+    }
+
+    private transient ItemPath _pullTargetItemIdFkey;
+
+    /**
+     * Get the implicit join path to the <code>item</code> table, via the
+     * <code>pull_target_item_id_fkey</code> key.
+     */
+    public ItemPath pullTargetItemIdFkey() {
+        if (_pullTargetItemIdFkey == null)
+            _pullTargetItemIdFkey = new ItemPath(this, Keys.PULL__PULL_TARGET_ITEM_ID_FKEY, null);
+
+        return _pullTargetItemIdFkey;
     }
 
     private transient PullRewardPath _pullReward;

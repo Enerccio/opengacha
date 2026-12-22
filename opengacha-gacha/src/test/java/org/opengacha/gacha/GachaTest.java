@@ -28,6 +28,7 @@ import org.opengacha.common.id.Actor;
 import org.opengacha.common.id.BannerId;
 import org.opengacha.common.id.CounterKey;
 import org.opengacha.common.id.CurrencyId;
+import org.opengacha.common.id.ItemId;
 import org.opengacha.common.id.PityPoolId;
 import org.opengacha.common.id.PlayerId;
 import org.opengacha.common.id.RegionId;
@@ -358,6 +359,70 @@ class GachaTest {
         // 4★ items repeat within 100 pulls: some are duplicates
         assertThat(pulls).extracting(p -> p.acquisition() == null ? null : p.acquisition().outcome())
                 .contains(AcquisitionOutcome.NEW, AcquisitionOutcome.DUPLICATE);
+    }
+
+    @Test
+    void aPlayerAimsAtOneOfTheFeaturedItems() {
+        BannerId weapons = new BannerId("weapon_2027_01");
+        VersionRef rates = new VersionRef("limited_weapon", 1);
+        runner.inTransaction(dsl -> {
+            RateTableVersions versions = new RateTableVersions(clock);
+            versions.approve(dsl, rates, BOB);
+            versions.publish(dsl, rates, BOB, null);
+            banners.approve(dsl, weapons, BOB);
+            banners.publish(dsl, weapons, BOB);
+            return null;
+        });
+        CurrencyId cost = runner.inTransaction(dsl -> banners.pricing(dsl, banners.view(dsl, weapons, asia, clock.instant()).orElseThrow().type()))
+                .orElseThrow().cost().getLast().currency();
+        free(cost, 1_000_000);
+        ItemId halberd = new ItemId("wpn_halberd");
+        ItemId bow = new ItemId("wpn_bow");
+        BannerTarget none = runner.inTransaction(dsl -> gacha.target(dsl, player, weapons));
+        assertThat(none.target()).isNull();
+        assertThat(none.choices()).containsExactly(new BannerTarget.Choice(List.of(halberd, bow), 0, 1));
+        assertThatExceptionOfType(DomainException.class).isThrownBy(() -> choose(weapons, new ItemId("hero_nobody")))
+                .satisfies(e -> assertThat(e.error()).isInstanceOf(DomainError.Validation.class));
+        assertThatExceptionOfType(DomainException.class).isThrownBy(() -> choose(ARIA, halberd)).as("no targets there")
+                .satisfies(e -> assertThat(e.error()).isInstanceOf(DomainError.Conflict.class));
+
+        assertThat(choose(weapons, halberd).target()).isEqualTo(halberd);
+        int misses = 0;
+        boolean sawGuarantee = false;
+        for (int batch = 0; batch < 60; batch++) {
+            PullBatch pulls = runner.inPlayerTransaction(player, tx -> gacha.pull(tx, weapons, 10));
+            assertThat(pulls.target()).isEqualTo(halberd);
+            for (PullResult pull : pulls.pulls()) {
+                if (pull.rarity() == 5) {
+                    if (misses == 1) {
+                        assertThat(pull.item()).as("after one miss").isEqualTo(halberd);
+                        sawGuarantee = true;
+                    }
+                    misses = pull.item().equals(halberd) ? 0 : misses + 1;
+                }
+            }
+            assertThat(points(weapons)).isEqualTo(misses);
+        }
+        assertThat(sawGuarantee).isTrue();
+        int stored = runner.inTransaction(dsl -> dsl.fetchCount(PULL, PULL.TARGET_ITEM_ID.eq("wpn_halberd")));
+        assertThat(stored).isEqualTo(600);
+
+        while (points(weapons) == 0) {
+            runner.inPlayerTransaction(player, tx -> gacha.pull(tx, weapons, 1));
+        }
+        assertThat(choose(weapons, halberd).choices().getFirst().points()).as("the same target again").isEqualTo(1);
+        assertThat(choose(weapons, bow).choices().getFirst().points()).as("another target").isZero();
+        assertThat(choose(weapons, null).target()).isNull();
+        PullBatch without = runner.inPlayerTransaction(player, tx -> gacha.pull(tx, weapons, 10));
+        assertThat(without.target()).isNull();
+    }
+
+    private BannerTarget choose(BannerId banner, @org.jspecify.annotations.Nullable ItemId item) {
+        return runner.inPlayerTransaction(player, tx -> gacha.chooseTarget(tx, banner, item));
+    }
+
+    private int points(BannerId banner) {
+        return runner.inTransaction(dsl -> gacha.target(dsl, player, banner)).choices().getFirst().points();
     }
 
     @Test

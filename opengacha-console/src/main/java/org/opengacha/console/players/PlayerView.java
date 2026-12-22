@@ -22,9 +22,10 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import jakarta.annotation.security.PermitAll;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -108,7 +109,8 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         this.policies = policies;
         this.values = values;
         this.grants = grants;
-        this.limits = admin.limits(Set.of(AdminRole.ADMIN)); // what the API allows the same role
+        this.limits = admin.limits(Arrays.stream(AdminRole.values()).filter(role -> authentication.hasRole(role.name()))
+                .collect(Collectors.toSet())); // the same as in the API
         this.mailbox = mailbox;
         this.drops = drops;
         this.catalog = catalog;
@@ -153,7 +155,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         tabs.add("Pity", pity());
         tabs.add("Account log", accountLog());
         tabs.add("Jurisdiction", jurisdiction(a));
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.support(authentication)) {
             tabs.add("Grant", grantForm());
             tabs.add("Account class", classForm(a.accountClass()));
             tabs.add("Account status", statusForm(a.disabled(), a.flaggedAt() != null));
@@ -244,7 +246,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         grid.setHeight("20rem");
         VerticalLayout layout = new VerticalLayout(grid);
         layout.setPadding(false);
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.support(authentication)) {
             layout.add(mailForm());
         }
         return layout;
@@ -331,7 +333,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private Component jurisdiction(Account account) {
         VerticalLayout layout = new VerticalLayout(Format.terms(transactions.inTransaction(dsl ->
                 policies.terms(dsl, player, MoneyContext.UNKNOWN))));
-        if (authentication.hasRole(Roles.ADMIN)) {
+        if (Roles.support(authentication)) {
             TextField country = new TextField("Jurisdiction (ISO country)");
             country.setValue(Format.orEmpty(account.jurisdiction()));
             ComboBox<AgeStatus> age = new ComboBox<>("Age", AgeStatus.values());
