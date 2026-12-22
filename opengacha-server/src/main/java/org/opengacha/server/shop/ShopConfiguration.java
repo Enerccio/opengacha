@@ -5,6 +5,7 @@ import org.opengacha.catalog.Banners;
 import org.opengacha.catalog.ShopVersions;
 import org.opengacha.common.random.RandomSource;
 import org.opengacha.inventory.Inventory;
+import org.opengacha.pricing.PlayerPolicies;
 import org.opengacha.shop.Shops;
 import org.opengacha.wallet.Wallet;
 import org.springframework.context.annotation.Bean;
@@ -20,7 +21,8 @@ class ShopConfiguration {
     }
 
     @Bean
-    Shops shops(Clock clock, RandomSource random, ShopVersions versions, Banners banners, Wallet wallet, Inventory inventory) {
-        return new Shops(clock, random, versions, banners, wallet, inventory);
+    Shops shops(Clock clock, RandomSource random, ShopVersions versions, Banners banners, Wallet wallet, Inventory inventory,
+            PlayerPolicies policies) {
+        return new Shops(clock, random, versions, banners, wallet, inventory, policies);
     }
 }

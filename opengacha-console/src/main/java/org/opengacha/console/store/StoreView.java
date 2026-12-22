@@ -59,7 +59,11 @@ import org.opengacha.payments.PurchaseSummary;
 import org.opengacha.payments.Refunds;
 import org.opengacha.payments.store.StoreNotification;
 import org.opengacha.payments.store.VerifiedPurchase;
+import org.opengacha.config.StoreProductsDef.Store;
 import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.pricing.MoneyContext;
+import org.opengacha.pricing.PlayerPolicies;
+import org.opengacha.pricing.PlayerTerms;
 import org.opengacha.persistence.region.Region;
 import org.opengacha.persistence.region.RegionStore;
 import org.opengacha.shop.OfferView;
@@ -89,6 +93,7 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
     private final Shops shops;
     private final Payments payments;
     private final Refunds refunds;
+    private final PlayerPolicies policies;
     private final Wallet wallet;
     private final Inventory inventory;
     private final Clock clock;
@@ -98,7 +103,7 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
 
     public StoreView(TransactionRunner transactions, ConsoleProperties properties, PlayerDirectory directory,
             RegionStore regions, Accounts accounts, Banners banners, Gacha gacha, Shops shops, Payments payments, Refunds refunds,
-            Wallet wallet, Inventory inventory, Clock clock) {
+            PlayerPolicies policies, Wallet wallet, Inventory inventory, Clock clock) {
         this.transactions = transactions;
         this.properties = properties;
         this.directory = directory;
@@ -109,6 +114,7 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         this.shops = shops;
         this.payments = payments;
         this.refunds = refunds;
+        this.policies = policies;
         this.wallet = wallet;
         this.inventory = inventory;
         this.clock = clock;
@@ -231,6 +237,10 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         return new VerticalLayout(cards, buy);
     }
 
+    private PlayerTerms terms() {
+        return transactions.inTransaction(dsl -> policies.terms(dsl, player.id(), new MoneyContext(Store.WEB, null)));
+    }
+
     /** What the store would do: report a refund, which is then processed as the clawback policy says. */
     private void refundLast() {
         PurchaseSummary last = transactions.inTransaction(dsl -> payments.history(dsl, player.id(), 100)).stream()
@@ -258,6 +268,7 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         transactions.inTransaction(dsl -> gacha.pity(dsl, player.id())).pools().forEach((pool, state) -> pity.put(pool.value(), counters(state)));
         Div cards = new Div();
         cards.addClassName("og-cards");
+        PlayerTerms terms = terms();
         for (BannerView banner : live) {
             PullPricing pricing = transactions.inTransaction(dsl -> banners.pricing(dsl, banner.type())).orElse(null);
             Div card = new Div();
@@ -271,7 +282,7 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
             card.add(new Div(info));
             if (pricing != null && !pricing.cost().isEmpty()) {
                 Span cost = new Span("cost per pull: " + String.join(" or ", pricing.cost().stream()
-                        .map(c -> c.amount() + " " + c.currency()).toList()));
+                        .map(c -> c.amount() + " " + c.currency() + Format.estimate(terms.shown(c.currency(), c.amount()))).toList()));
                 cost.addClassName("og-muted");
                 card.add(new Div(cost));
                 HorizontalLayout buttons = new HorizontalLayout();
@@ -385,11 +396,13 @@ public class StoreView extends VerticalLayout implements BeforeEnterObserver {
         }
         Div cards = new Div();
         cards.addClassName("og-cards");
+        PlayerTerms terms = terms();
         for (OfferView offer : offers) {
             Div card = new Div();
             card.addClassName("og-card");
             card.add(new H3(goods(offer.offer().goods())));
-            Span price = new Span(offer.offer().price().amount() + " " + offer.offer().price().currency());
+            Span price = new Span(offer.offer().price().amount() + " " + offer.offer().price().currency()
+                    + Format.estimate(terms.shown(offer.offer().price().currency(), offer.offer().price().amount())));
             price.getStyle().set("font-weight", "600");
             Span detail = new Span(offer.shopId() + " v" + offer.version() + " · " + offer.offer().id() + " · "
                     + (offer.remaining() == null ? "no limit" : offer.remaining() + " left ("

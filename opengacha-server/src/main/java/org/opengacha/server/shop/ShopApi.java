@@ -5,6 +5,8 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.config.ShopDef;
 import org.opengacha.inventory.ItemAcquired;
+import org.opengacha.pricing.PlayerTerms;
+import org.opengacha.server.pricing.PricingApi.Price;
 import org.opengacha.shop.OfferView;
 import org.opengacha.shop.Purchase;
 import org.opengacha.shop.PurchaseSummary;
@@ -34,11 +36,11 @@ final class ShopApi {
      *     items to pick from and {@code goods.item} is null
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record OfferResponse(String offerId, Amount goods, List<String> choices, Amount price, boolean available,
+    record OfferResponse(String offerId, Amount goods, List<String> choices, Price price, boolean available,
             @Nullable Integer limit, @Nullable String reset, @Nullable Integer remaining, @Nullable Instant availableFrom,
             @Nullable Instant availableTo, @Nullable String whileBannerLive) {
 
-        static OfferResponse of(OfferView view) {
+        static OfferResponse of(OfferView view, PlayerTerms terms) {
             ShopDef.Offer offer = view.offer();
             Amount goods = switch (offer.goods()) {
                 case ShopDef.Goods.Item item -> new Amount(null, item.item().value(), item.count());
@@ -46,7 +48,7 @@ final class ShopApi {
                 case ShopDef.Goods.Currency currency -> new Amount(currency.currency().value(), null, currency.amount());
             };
             return new OfferResponse(offer.id(), goods, view.choices().stream().map(Object::toString).toList(),
-                    new Amount(offer.price().currency().value(), null, offer.price().amount()), view.available(),
+                    Price.of(offer.price().currency(), offer.price().amount(), terms), view.available(),
                     offer.limit() == null ? null : offer.limit().perPlayer(),
                     offer.limit() == null ? null : offer.limit().reset().name(), view.remaining(),
                     offer.available().from(), offer.available().to(),
@@ -56,13 +58,13 @@ final class ShopApi {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record PurchaseResponse(String purchaseId, String shopId, int version, String offerId, int quantity, Amount unitPrice,
-            Amount price, long paid, long free, @Nullable Amount currency, List<AcquisitionResponse> items, Instant at) {
+            Price price, long paid, long free, @Nullable Amount currency, List<AcquisitionResponse> items, Instant at) {
 
         static PurchaseResponse of(Purchase purchase) {
             ShopDef.Price unit = purchase.price();
             return new PurchaseResponse(purchase.purchaseId().toString(), purchase.shopId(), purchase.version(),
                     purchase.offerId(), purchase.quantity(), new Amount(unit.currency().value(), null, unit.amount()),
-                    new Amount(unit.currency().value(), null, purchase.spend().paid().value() + purchase.spend().free().value()),
+                    Price.of(unit.currency(), purchase.spend().paid().value() + purchase.spend().free().value(), purchase.estimate()),
                     purchase.spend().paid().value(), purchase.spend().free().value(),
                     purchase.currency() == null ? null
                             : new Amount(purchase.currency().value(), null, purchase.granted().granted().value()),

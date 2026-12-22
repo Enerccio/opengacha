@@ -60,6 +60,18 @@ public sealed interface DomainError {
         }
     }
 
+    /**
+     * The rules of the player's jurisdiction, or the player's own choice, don't allow this.
+     *
+     * @param rule what is not allowed, such as {@code paid_random_rewards}
+     */
+    record Restricted(String rule, String message) implements DomainError {
+        @Override
+        public String code() {
+            return "restricted_by_policy";
+        }
+    }
+
     /** The account is disabled; only an admin can enable it again. */
     record AccountDisabled() implements DomainError {
         @Override

@@ -229,6 +229,34 @@ public class Pull extends TableImpl<PullRecord> {
      */
     public final TableField<PullRecord, OffsetDateTime> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
+    /**
+     * The column <code>pull.estimate_minor</code>. The money equivalent of this
+     * pull's cost, in minor units of estimate_currency; null if it has none.
+     * Always computed; estimate_shown says whether the player's policy showed
+     * it.
+     */
+    public final TableField<PullRecord, Long> ESTIMATE_MINOR = createField(DSL.name("estimate_minor"), SQLDataType.BIGINT, this, "The money equivalent of this pull's cost, in minor units of estimate_currency; null if it has none. Always computed; estimate_shown says whether the player's policy showed it.");
+
+    /**
+     * The column <code>pull.estimate_currency</code>.
+     */
+    public final TableField<PullRecord, String> ESTIMATE_CURRENCY = createField(DSL.name("estimate_currency"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>pull.estimate_method</code>.
+     */
+    public final TableField<PullRecord, String> ESTIMATE_METHOD = createField(DSL.name("estimate_method"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>pull.price_catalog_version</code>.
+     */
+    public final TableField<PullRecord, Integer> PRICE_CATALOG_VERSION = createField(DSL.name("price_catalog_version"), SQLDataType.INTEGER, this, "");
+
+    /**
+     * The column <code>pull.estimate_shown</code>.
+     */
+    public final TableField<PullRecord, Boolean> ESTIMATE_SHOWN = createField(DSL.name("estimate_shown"), SQLDataType.BOOLEAN, this, "");
+
     private Pull(Name alias, Table<PullRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -447,6 +475,7 @@ public class Pull extends TableImpl<PullRecord> {
     public List<Check<PullRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("pull_cost"), "((((cost_currency_id IS NULL) = (cost_amount IS NULL)) AND ((roll_kind = 'MAIN'::text) = (cost_currency_id IS NOT NULL))))", true),
+            Internal.createCheck(this, DSL.name("pull_estimate"), "(((num_nulls(estimate_minor, estimate_currency, estimate_method, price_catalog_version, estimate_shown) = ANY (ARRAY[0, 5])) AND (COALESCE(estimate_minor, (0)::bigint) >= 0)))", true),
             Internal.createCheck(this, DSL.name("pull_funded"), "(((funded_paid >= 0) AND (funded_free >= 0)))", true),
             Internal.createCheck(this, DSL.name("pull_kind"), "(((roll_kind = ANY (ARRAY['MAIN'::text, 'SECONDARY'::text])) AND ((roll_kind = 'MAIN'::text) = (depth = 0)) AND ((roll_kind = 'MAIN'::text) = (parent_pull_id IS NULL))))", true),
             Internal.createCheck(this, DSL.name("pull_pity_triggered"), "((pity_triggered = ANY (ARRAY['NONE'::text, 'SOFT'::text, 'HARD'::text])))", true),

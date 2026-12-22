@@ -29,6 +29,14 @@
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-config</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-account</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
             <artifactId>opengacha-testing</artifactId>
             <scope>test</scope>
         </dependency>

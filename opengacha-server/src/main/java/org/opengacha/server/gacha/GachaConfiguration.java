@@ -10,6 +10,7 @@ import org.opengacha.common.random.RandomSource;
 import org.opengacha.engine.event.Funding;
 import org.opengacha.gacha.Gacha;
 import org.opengacha.inventory.Inventory;
+import org.opengacha.pricing.PlayerPolicies;
 import org.opengacha.server.config.OpenGachaProperties;
 import org.opengacha.wallet.Wallet;
 import org.springframework.context.annotation.Bean;
@@ -39,7 +40,8 @@ class GachaConfiguration {
 
     /** Rolls and IDs both come from the server's SecureRandom-backed source. */
     @Bean
-    Gacha gacha(Clock clock, RandomSource random, Banners banners, Wallet wallet, Inventory inventory) {
-        return new Gacha(clock, random, random, banners, wallet, inventory);
+    Gacha gacha(Clock clock, RandomSource random, Banners banners, Wallet wallet, Inventory inventory,
+            PlayerPolicies policies) {
+        return new Gacha(clock, random, random, banners, wallet, inventory, policies);
     }
 }

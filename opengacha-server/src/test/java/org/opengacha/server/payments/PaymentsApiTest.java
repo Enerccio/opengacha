@@ -137,6 +137,87 @@ class PaymentsApiTest {
         assertThat(send("GET", "/me", token, null).status()).isEqualTo(200);
     }
 
+    @Autowired
+    org.opengacha.catalog.CatalogDocuments documents;
+
+    @Autowired
+    org.opengacha.catalog.ShopVersions shops;
+
+    @Test
+    void pricesInMoneyAndWhatAMinorMayDo() throws Exception {
+        Actor bob = new Actor("bob");
+        transactions.inTransaction(dsl -> importer.importConfig(dsl, ConfigLoader.load(List.of(new ConfigSource("payapi2.yaml", """
+                currencies: { payapi_gem: { kind: premium }, payapi_ticket: { kind: token } }
+                store_products:
+                  version: 1
+                  products: { payapi_100: { store_ids: { web: payapi_100 }, grants: { payapi_gem_paid: 100 } } }
+                price_catalog:
+                  version: 1
+                  default_currency: EUR
+                  packs: { payapi_100: { prices: { web: { EUR: 199, USD: 249 } } } }
+                jurisdiction_policies:
+                  version: 1
+                  policies:
+                    EU: { show_money_estimate: required, minors: { paid_currency: disabled, paid_random_rewards: disabled } }
+                    BR: { show_money_estimate: off, opt_out_paid_random_rewards: false }
+                shop:
+                  id: payapi_shop
+                  version: 1
+                  offers: [{ id: ticket, grant: { currency: payapi_ticket, amount: 1 }, price: { currency: payapi_gem, amount: 50 } }]
+                """))), new Actor("alice")));
+        transactions.inTransaction(dsl -> {
+            for (var kind : org.opengacha.config.VersionedDocument.Kind.values()) {
+                documents.approve(dsl, kind, 1, bob);
+                documents.publish(dsl, kind, 1, bob);
+            }
+            var shop = new org.opengacha.config.VersionRef("payapi_shop", 1);
+            shops.approve(dsl, shop, bob);
+            shops.publish(dsl, shop, bob);
+            return null;
+        });
+
+        String german = account("DE");
+        JsonNode estimate = offer(german).get("price").get("money_estimate");
+        assertThat(estimate.get("amount_minor").asLong()).as("99.5, half up").isEqualTo(100);
+        assertThat(estimate.get("currency").asString()).isEqualTo("EUR");
+        assertThat(estimate.get("approximate").asBoolean()).isTrue();
+        assertThat(estimate.get("method").asString()).isEqualTo("no_discount");
+        assertThat(estimate.get("price_catalog_version").asInt()).isEqualTo(1);
+        send("PATCH", "/me", german, "{\"store_country\": \"US\"}");
+        assertThat(offer(german).get("price").get("money_estimate").get("currency").asString()).isEqualTo("USD");
+
+        JsonNode products = send("GET", "/payments/web/products", german, null).body();
+        assertThat(products.get("can_buy").asBoolean()).isTrue();
+        assertThat(products.get("products").get(0).get("prices").get(0).get("amount_minor").asLong()).isEqualTo(199);
+        send("PATCH", "/me", german, "{\"age_status\": \"minor\"}");
+        assertThat(send("GET", "/payments/web/products", german, null).body().get("can_buy").asBoolean()).isFalse();
+        send("POST", "/payments/web/receipts", german, receipt("minor-" + System.nanoTime()));
+        Response refused = send("POST", "/shops/payapi_shop/buy", german, "{\"offer_id\": \"ticket\", \"idempotency_key\": \"m1\"}");
+        assertThat(refused.status()).as(refused.raw()).isEqualTo(403);
+        assertThat(refused.body().get("code").asString()).isEqualTo("restricted_by_policy");
+        assertThat(refused.body().get("rule").asString()).isEqualTo("paid_random_rewards");
+
+        String brazilian = account("BR");
+        assertThat(offer(brazilian).get("price").has("money_estimate")).isFalse();
+        assertThat(send("PATCH", "/me/policy", brazilian, "{\"paid_random_rewards\": false}").status()).isEqualTo(403);
+
+        String other = account("US");
+        JsonNode policy = send("PATCH", "/me/policy", other, "{\"paid_random_rewards\": false}").body();
+        assertThat(policy.get("opted_out").asBoolean()).isTrue();
+        assertThat(policy.get("paid_random_rewards").asBoolean()).isFalse();
+        assertThat(send("GET", "/me/policy", other, null).body()).isEqualTo(policy);
+    }
+
+    private String account(String jurisdiction) throws Exception {
+        return send("POST", "/accounts", null, "{\"provider\": \"dev\", \"credential\": \"price-" + System.nanoTime()
+                + "\", \"region\": \"asia\", \"jurisdiction\": \"" + jurisdiction + "\"}").body().get("token").asString();
+    }
+
+    private JsonNode offer(String token) throws Exception {
+        return send("GET", "/shops", token, null).body().get("shops").valueStream()
+                .filter(shop -> shop.get("shop_id").asString().equals("payapi_shop")).findFirst().orElseThrow().get("offers").get(0);
+    }
+
     @Test
     void thePolicyBindsAsDocumented() {
         assertThat(bind(Map.of("opengacha.payments.fake-stores", "false")).policy()).isEqualTo(RefundPolicy.DEFAULT);

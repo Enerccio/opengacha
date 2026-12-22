@@ -43,7 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
  * DELETE /sessions/current    log out
  * DELETE /sessions            log out everywhere
  * GET    /me                  the account
- * PATCH  /me                  change the display name, declare the age once
+ * PATCH  /me                  change the display name or store country, declare the age once
  * </pre>
  */
 @RestController
@@ -129,6 +129,9 @@ class AccountController {
             }
             if (age != null) {
                 updated = accounts.declareAge(tx, age);
+            }
+            if (request.storeCountry() != null) {
+                updated = accounts.setStoreCountry(tx, request.storeCountry());
             }
             return updated != null ? updated : accounts.find(tx.dsl(), tx.playerId()).orElseThrow();
         });

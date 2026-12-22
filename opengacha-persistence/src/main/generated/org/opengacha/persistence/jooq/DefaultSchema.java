@@ -25,6 +25,7 @@ import org.opengacha.persistence.jooq.tables.BannerRegionChange;
 import org.opengacha.persistence.jooq.tables.BannerType;
 import org.opengacha.persistence.jooq.tables.BannerTypeCost;
 import org.opengacha.persistence.jooq.tables.BannerTypePricing;
+import org.opengacha.persistence.jooq.tables.CatalogDocument;
 import org.opengacha.persistence.jooq.tables.Category;
 import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
@@ -160,6 +161,13 @@ public class DefaultSchema extends SchemaImpl {
      * each pull records what it paid.
      */
     public final BannerTypePricing BANNER_TYPE_PRICING = BannerTypePricing.BANNER_TYPE_PRICING;
+
+    /**
+     * Definitions stored whole: price catalogs and jurisdiction policies. DRAFT
+     * is editable, APPROVED waits for publish, PUBLISHED is frozen forever; the
+     * highest published version of a kind is in force.
+     */
+    public final CatalogDocument CATALOG_DOCUMENT = CatalogDocument.CATALOG_DOCUMENT;
 
     /**
      * Item categories. Never deleted: pull history and inventories refer to
@@ -402,6 +410,7 @@ public class DefaultSchema extends SchemaImpl {
             BannerType.BANNER_TYPE,
             BannerTypeCost.BANNER_TYPE_COST,
             BannerTypePricing.BANNER_TYPE_PRICING,
+            CatalogDocument.CATALOG_DOCUMENT,
             Category.CATEGORY,
             Currency.CURRENCY,
             CurrencyLot.CURRENCY_LOT,

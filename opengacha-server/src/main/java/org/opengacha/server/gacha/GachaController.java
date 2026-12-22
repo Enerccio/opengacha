@@ -16,6 +16,10 @@ import org.opengacha.gacha.Gacha;
 import org.opengacha.persistence.IdempotencyStore;
 import org.opengacha.persistence.RequestHash;
 import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.pricing.BannerCosts;
+import org.opengacha.pricing.MoneyContext;
+import org.opengacha.pricing.PlayerPolicies;
+import org.opengacha.pricing.PlayerTerms;
 import org.opengacha.server.account.AuthenticatedPlayer;
 import org.opengacha.server.gacha.GachaApi.BannerResponse;
 import org.opengacha.server.gacha.GachaApi.BannersResponse;
@@ -27,6 +31,8 @@ import org.opengacha.server.gacha.GachaApi.PullRequest;
 import org.opengacha.server.gacha.GachaApi.PullResponse;
 import org.opengacha.server.gacha.GachaApi.RateTableRef;
 import org.opengacha.server.gacha.GachaApi.RatesResponse;
+import org.opengacha.server.pricing.MoneyContexts;
+import org.opengacha.server.pricing.PricingApi.Costs;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +41,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -50,15 +57,17 @@ class GachaController {
     private final IdempotencyStore idempotency;
     private final Gacha gacha;
     private final Banners banners;
+    private final PlayerPolicies policies;
     private final Clock clock;
     private final JsonMapper json;
 
-    GachaController(TransactionRunner transactions, IdempotencyStore idempotency, Gacha gacha, Banners banners, Clock clock,
-            JsonMapper json) {
+    GachaController(TransactionRunner transactions, IdempotencyStore idempotency, Gacha gacha, Banners banners,
+            PlayerPolicies policies, Clock clock, JsonMapper json) {
         this.transactions = transactions;
         this.idempotency = idempotency;
         this.gacha = gacha;
         this.banners = banners;
+        this.policies = policies;
         this.clock = clock;
         this.json = json;
     }
@@ -80,8 +89,9 @@ class GachaController {
         BannerId banner = banner(request.bannerId());
         int count = request.count();
         RequestHash hash = RequestHash.of("gacha/pull\n" + banner + "\n" + count);
+        MoneyContext money = MoneyContexts.current();
         String body = transactions.inPlayerTransaction(player.player(), tx -> idempotency.execute(tx, key, hash,
-                () -> json.writeValueAsString(PullResponse.of(gacha.pull(tx, banner, count)))));
+                () -> json.writeValueAsString(PullResponse.of(gacha.pull(tx, banner, count, money)))));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
@@ -90,23 +100,32 @@ class GachaController {
         AuthenticatedPlayer player = AuthenticatedPlayer.current();
         return transactions.inTransaction(dsl -> {
             List<BannerResponse> result = new ArrayList<>();
+            PlayerTerms terms = policies.terms(dsl, player.player(), MoneyContexts.current());
             for (var view : banners.list(dsl, player.player().region(), clock.instant())) {
-                result.add(BannerResponse.of(view, banners.pricing(dsl, view.type()).orElse(null)));
+                result.add(BannerResponse.of(view, banners.pricing(dsl, view.type()).orElse(null), terms));
             }
             return new BannersResponse(result);
         });
     }
 
-    /** The odds disclosure in effect now in the player's region (design §7.5). */
+    /** The odds disclosure in effect now in the player's region (design §7.5), and what the odds mean in money. */
     @GetMapping("/banners/{id}/rates")
     RatesResponse rates(@PathVariable String id) {
         AuthenticatedPlayer player = AuthenticatedPlayer.current();
         BannerId banner = banner(id);
-        DisclosureRecord record = transactions.inTransaction(dsl ->
-                        banners.disclosure(dsl, banner, player.player().region(), clock.instant()))
-                .orElseThrow(() -> new DomainException(new DomainError.NotFound("banner", id)));
-        return new RatesResponse(id, new RateTableRef(record.rateTable().id(), record.rateTable().version()),
-                record.contentHash(), record.from(), record.until(), json.readTree(record.json()), record.markdown());
+        return transactions.inTransaction(dsl -> {
+            DisclosureRecord record = banners.disclosure(dsl, banner, player.player().region(), clock.instant())
+                    .orElseThrow(() -> new DomainException(new DomainError.NotFound("banner", id)));
+            JsonNode odds = json.readTree(record.json());
+            PlayerTerms terms = policies.terms(dsl, player.player(), MoneyContexts.current());
+            BannerCosts costs = terms.prices() == null || !terms.showsEstimates() ? null
+                    : banners.view(dsl, banner, player.player().region(), clock.instant())
+                            .flatMap(view -> banners.pricing(dsl, view.type()))
+                            .map(pricing -> BannerCosts.of(odds, pricing.cost(), terms.prices())).orElse(null);
+            return new RatesResponse(id, new RateTableRef(record.rateTable().id(), record.rateTable().version()),
+                    record.contentHash(), record.from(), record.until(), odds, record.markdown(),
+                    costs == null ? null : Costs.of(costs, terms));
+        });
     }
 
     @GetMapping("/me/pity")

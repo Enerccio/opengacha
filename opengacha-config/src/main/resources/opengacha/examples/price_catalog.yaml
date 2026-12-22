@@ -1,0 +1,16 @@
+# design.md §13.2: what the store products cost, in minor units and with taxes, per platform and
+# price currency. Money estimates ("this pull is about €2.66") come from here. Versions are
+# approved and published like rate tables; changing what a product grants needs a new version too.
+
+price_catalog:
+  version: 1
+  default_currency: EUR               # for players whose own price currency is unknown or has no prices
+  leftover_warning_percent: 20        # optional; the console flags prices that leave more than this unspent
+  packs:
+    gems_60:
+      prices: { apple: { EUR: 99, USD: 99 }, google: { EUR: 99, USD: 99 }, web: { EUR: 99, USD: 99 } }
+    gems_330:
+      prices: { apple: { EUR: 499, USD: 499 }, google: { EUR: 499, USD: 499 }, web: { EUR: 499, USD: 499 } }
+    starter_pack:
+      promotional: true               # never the basis of an estimate
+      prices: { apple: { EUR: 199, USD: 199 }, google: { EUR: 199, USD: 199 } }

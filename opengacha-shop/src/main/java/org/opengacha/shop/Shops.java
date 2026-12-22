@@ -34,9 +34,14 @@ import org.opengacha.config.ShopDef;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.ItemAcquired;
 import org.opengacha.persistence.PlayerTransaction;
+import org.opengacha.pricing.MoneyContext;
+import org.opengacha.pricing.MoneyEstimate;
+import org.opengacha.pricing.PlayerPolicies;
+import org.opengacha.pricing.PlayerTerms;
 import org.opengacha.wallet.DebtBlock;
 import org.opengacha.wallet.Grant;
 import org.opengacha.wallet.GrantResult;
+import org.opengacha.wallet.Restriction;
 import org.opengacha.wallet.SourceType;
 import org.opengacha.wallet.Spend;
 import org.opengacha.wallet.SpendResult;
@@ -61,14 +66,17 @@ public final class Shops {
     private final Banners banners;
     private final Wallet wallet;
     private final Inventory inventory;
+    private final PlayerPolicies policies;
 
-    public Shops(Clock clock, RandomSource ids, ShopVersions versions, Banners banners, Wallet wallet, Inventory inventory) {
+    public Shops(Clock clock, RandomSource ids, ShopVersions versions, Banners banners, Wallet wallet, Inventory inventory,
+            PlayerPolicies policies) {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.ids = Objects.requireNonNull(ids, "ids");
         this.versions = Objects.requireNonNull(versions, "versions");
         this.banners = Objects.requireNonNull(banners, "banners");
         this.wallet = Objects.requireNonNull(wallet, "wallet");
         this.inventory = Objects.requireNonNull(inventory, "inventory");
+        this.policies = Objects.requireNonNull(policies, "policies");
     }
 
     /** Every offer of every shop in force, as the player sees it now. */
@@ -110,6 +118,17 @@ public final class Shops {
      * @param choice the item picked, for a featured-items offer; must be null for other offers
      */
     public Purchase buy(PlayerTransaction tx, String shopId, String offerId, @Nullable ItemId choice, int quantity) {
+        return buy(tx, shopId, offerId, choice, quantity, MoneyContext.UNKNOWN);
+    }
+
+    /**
+     * As {@link #buy(PlayerTransaction, String, String, ItemId, int)}. A player who may not pay for
+     * random rewards with paid currency can't buy other currency with it either: that currency could pay
+     * for pulls. Items they can.
+     *
+     * @param money how the player buys currency, for the money estimate stored with the purchase
+     */
+    public Purchase buy(PlayerTransaction tx, String shopId, String offerId, @Nullable ItemId choice, int quantity, MoneyContext money) {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
         Instant now = clock.instant();
@@ -168,7 +187,17 @@ public final class Shops {
         UUID purchaseId = UuidV7.next(clock, ids);
         SourceRef ref = new SourceRef("shop:" + purchaseId);
         long price = Math.multiplyExact(offer.price().amount(), quantity);
-        SpendResult spend = wallet.spend(tx, Spend.of(offer.price().currency(), price, SourceType.SHOP, ref));
+        PlayerTerms terms = policies.terms(dsl, player, money);
+        Restriction restriction = currency != null && !terms.paidRandomRewards() ? Restriction.FREE_ONLY : Restriction.ANY;
+        if (restriction == Restriction.FREE_ONLY
+                && wallet.spendable(dsl, player, offer.price().currency(), restriction).value() < price
+                && wallet.spendable(dsl, player, offer.price().currency()).value() >= price) {
+            throw new DomainException(new DomainError.Restricted("paid_random_rewards", (terms.optedOut()
+                    ? "You switched off pulls with paid currency" : "Pulls with paid currency are not allowed for this account")
+                    + ", so it can't buy currency for them either"));
+        }
+        SpendResult spend = wallet.spend(tx, Spend.of(offer.price().currency(), price, SourceType.SHOP, ref).only(restriction));
+        MoneyEstimate estimate = terms.estimate(offer.price().currency(), price).orElse(null);
         OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
         dsl.insertInto(SHOP_PURCHASE)
                 .set(SHOP_PURCHASE.PURCHASE_ID, purchaseId)
@@ -187,6 +216,11 @@ public final class Shops {
                 .set(SHOP_PURCHASE.PRICE_AMOUNT, price)
                 .set(SHOP_PURCHASE.FUNDED_PAID, spend.paid().value())
                 .set(SHOP_PURCHASE.FUNDED_FREE, spend.free().value())
+                .set(SHOP_PURCHASE.ESTIMATE_MINOR, estimate == null ? null : estimate.money().minorUnits())
+                .set(SHOP_PURCHASE.ESTIMATE_CURRENCY, estimate == null ? null : estimate.money().currency().getCurrencyCode())
+                .set(SHOP_PURCHASE.ESTIMATE_METHOD, estimate == null ? null : estimate.method().name())
+                .set(SHOP_PURCHASE.PRICE_CATALOG_VERSION, estimate == null ? null : estimate.priceCatalogVersion())
+                .set(SHOP_PURCHASE.ESTIMATE_SHOWN, estimate == null ? null : terms.showsEstimates())
                 .set(SHOP_PURCHASE.CREATED_AT, at)
                 .execute();
 
@@ -215,7 +249,7 @@ public final class Shops {
                     .execute();
         }
         return new Purchase(purchaseId, shopId, shop.version(), offerId, quantity, item, acquisitions, currency, granted,
-                offer.price(), spend, now);
+                offer.price(), spend, terms.showsEstimates() ? estimate : null, now);
     }
 
     /** The player's purchases, newest first. */

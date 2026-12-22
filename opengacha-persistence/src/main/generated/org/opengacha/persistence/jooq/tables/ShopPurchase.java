@@ -152,6 +152,34 @@ public class ShopPurchase extends TableImpl<ShopPurchaseRecord> {
      */
     public final TableField<ShopPurchaseRecord, OffsetDateTime> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
+    /**
+     * The column <code>shop_purchase.estimate_minor</code>. The money
+     * equivalent of the whole price, in minor units of estimate_currency; null
+     * if it has none. Always computed; estimate_shown says whether the player's
+     * policy showed it.
+     */
+    public final TableField<ShopPurchaseRecord, Long> ESTIMATE_MINOR = createField(DSL.name("estimate_minor"), SQLDataType.BIGINT, this, "The money equivalent of the whole price, in minor units of estimate_currency; null if it has none. Always computed; estimate_shown says whether the player's policy showed it.");
+
+    /**
+     * The column <code>shop_purchase.estimate_currency</code>.
+     */
+    public final TableField<ShopPurchaseRecord, String> ESTIMATE_CURRENCY = createField(DSL.name("estimate_currency"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>shop_purchase.estimate_method</code>.
+     */
+    public final TableField<ShopPurchaseRecord, String> ESTIMATE_METHOD = createField(DSL.name("estimate_method"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>shop_purchase.price_catalog_version</code>.
+     */
+    public final TableField<ShopPurchaseRecord, Integer> PRICE_CATALOG_VERSION = createField(DSL.name("price_catalog_version"), SQLDataType.INTEGER, this, "");
+
+    /**
+     * The column <code>shop_purchase.estimate_shown</code>.
+     */
+    public final TableField<ShopPurchaseRecord, Boolean> ESTIMATE_SHOWN = createField(DSL.name("estimate_shown"), SQLDataType.BOOLEAN, this, "");
+
     private ShopPurchase(Name alias, Table<ShopPurchaseRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -311,6 +339,7 @@ public class ShopPurchase extends TableImpl<ShopPurchaseRecord> {
     @Override
     public List<Check<ShopPurchaseRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("shop_purchase_estimate"), "(((num_nulls(estimate_minor, estimate_currency, estimate_method, price_catalog_version, estimate_shown) = ANY (ARRAY[0, 5])) AND (COALESCE(estimate_minor, (0)::bigint) >= 0)))", true),
             Internal.createCheck(this, DSL.name("shop_purchase_goods"), "((num_nonnulls(item_id, grant_currency_id) = 1))", true),
             Internal.createCheck(this, DSL.name("shop_purchase_player_in_region"), "(((player_id >> 48) = region_id))", true),
             Internal.createCheck(this, DSL.name("shop_purchase_price"), "(((price_amount > 0) AND (funded_paid >= 0) AND (funded_free >= 0) AND ((funded_paid + funded_free) = price_amount)))", true),

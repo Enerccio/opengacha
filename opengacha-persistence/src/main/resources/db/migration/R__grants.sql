@@ -75,5 +75,6 @@ begin
     execute format('grant select, insert, update, delete on banner_overlay to %I', app_role);
     execute format('grant select, insert, update, delete on shop_version to %I', app_role);
     execute format('grant select, insert, update, delete on shop_offer to %I', app_role);
+    execute format('grant select, insert, update, delete on catalog_document to %I', app_role);
 end
 $$;

@@ -187,7 +187,30 @@ public final class Accounts {
                 row.getGuardianConsent(),
                 row.getCreatedAt().toInstant(),
                 row.getDisabledAt() == null ? null : row.getDisabledAt().toInstant(),
-                row.getFlaggedAt() == null ? null : row.getFlaggedAt().toInstant());
+                row.getFlaggedAt() == null ? null : row.getFlaggedAt().toInstant(),
+                row.getPaidRandomOptOut());
+    }
+
+    /** The storefront country the client reports (ISO code), or null if it no longer knows. It decides the price currency. */
+    public Account setStoreCountry(PlayerTransaction tx, @Nullable String country) {
+        String code = Countries.validated(country, "store_country");
+        Account account = find(tx.dsl(), tx.playerId()).orElseThrow();
+        if (!java.util.Objects.equals(account.storeCountry(), code)) {
+            AccountAdministration.write(tx, clock, "store_country", account.storeCountry(), code, "reported by the client",
+                    new Actor("player:" + tx.playerId()), update -> update.set(PLAYER.STORE_COUNTRY, code));
+        }
+        return find(tx.dsl(), tx.playerId()).orElseThrow();
+    }
+
+    /** The player switches paying for random rewards with paid currency off, or on again. */
+    public Account optOutOfPaidRandom(PlayerTransaction tx, boolean optOut) {
+        Account account = find(tx.dsl(), tx.playerId()).orElseThrow();
+        if (account.paidRandomOptOut() != optOut) {
+            AccountAdministration.write(tx, clock, "paid_random_opt_out", String.valueOf(account.paidRandomOptOut()),
+                    String.valueOf(optOut), "chosen by the player", new Actor("player:" + tx.playerId()),
+                    update -> update.set(PLAYER.PAID_RANDOM_OPT_OUT, optOut));
+        }
+        return find(tx.dsl(), tx.playerId()).orElseThrow();
     }
 
     private static DomainException conflict(LoginIdentity identity, RegionId region) {

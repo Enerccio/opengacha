@@ -1,5 +1,6 @@
 package org.opengacha.server.gacha;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,10 @@ import org.opengacha.gacha.PullResult;
 import org.opengacha.gacha.PullSummary;
 import org.opengacha.gacha.RewardGrant;
 import org.opengacha.inventory.ItemAcquired;
+import org.opengacha.pricing.PlayerTerms;
+import org.opengacha.server.pricing.PricingApi.Costs;
+import org.opengacha.server.pricing.PricingApi.Estimate;
+import org.opengacha.server.pricing.PricingApi.Price;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -40,11 +45,12 @@ final class GachaApi {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record PaymentResponse(String currency, long perPull, int pulls, long paid, long free) {
+    record PaymentResponse(String currency, long perPull, int pulls, long paid, long free,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Estimate moneyEstimate) {
 
         static PaymentResponse of(Payment payment) {
             return new PaymentResponse(payment.currency().value(), payment.perPull().value(), payment.pulls(),
-                    payment.spend().paid().value(), payment.spend().free().value());
+                    payment.spend().paid().value(), payment.spend().free().value(), Estimate.of(payment.estimate()));
         }
     }
 
@@ -83,22 +89,28 @@ final class GachaApi {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record BannerResponse(String bannerId, String type, List<String> tags, String status, boolean paused, boolean available,
-            Instant startsAt, Instant endsAt, RateTableRef rateTable, List<Amount> cost, List<Integer> pullCounts) {
+            Instant startsAt, Instant endsAt, RateTableRef rateTable, List<Price> cost, List<Integer> pullCounts,
+            List<PullPrice> prices) {
 
-        static BannerResponse of(BannerView view, @Nullable PullPricing pricing) {
+        static BannerResponse of(BannerView view, @Nullable PullPricing pricing, PlayerTerms terms) {
             return new BannerResponse(view.banner().value(), view.type().value(),
                     view.tags().stream().map(Object::toString).sorted().toList(), view.status().name(), view.paused(),
                     view.available(), view.startsAt(), view.endsAt(),
                     new RateTableRef(view.rates().ref().id(), view.rates().ref().version()),
                     pricing == null ? List.of() : pricing.cost().stream()
-                            .map(cost -> new Amount(cost.currency().value(), null, cost.amount())).toList(),
-                    pricing == null ? List.of() : pricing.pullCounts());
+                            .map(cost -> Price.of(cost.currency(), cost.amount(), terms)).toList(),
+                    pricing == null ? List.of() : pricing.pullCounts(),
+                    pricing == null ? List.of() : pricing.pullCounts().stream().map(count -> new PullPrice(count, pricing.cost().stream()
+                            .map(cost -> Price.of(cost.currency(), Math.multiplyExact(cost.amount(), (long) count), terms)).toList())).toList());
         }
     }
 
+    /** What a number of pulls costs in full with each way to pay. */
+    record PullPrice(int pulls, List<Price> cost) {}
+
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record RatesResponse(String bannerId, RateTableRef rateTable, String contentHash, Instant from, @Nullable Instant until,
-            JsonNode disclosure, String markdown) {}
+            JsonNode disclosure, String markdown, @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Costs costs) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record PityResponse(List<PoolResponse> pools) {}

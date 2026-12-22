@@ -24,7 +24,7 @@ final class AccountApi {
     record LoginRequest(@Nullable String provider, @Nullable String credential, @Nullable String region) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record UpdateAccountRequest(@Nullable String displayName, @Nullable String ageStatus) {}
+    record UpdateAccountRequest(@Nullable String displayName, @Nullable String ageStatus, @Nullable String storeCountry) {}
 
     /**
      * Account attributes a player may see. The account class is deliberately absent: an internal

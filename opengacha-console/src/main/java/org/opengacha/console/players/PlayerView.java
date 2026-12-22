@@ -3,6 +3,7 @@ package org.opengacha.console.players;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.grid.Grid;
@@ -25,10 +26,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.opengacha.account.Account;
 import org.opengacha.account.AccountAdministration;
 import org.opengacha.account.AccountChange;
 import org.opengacha.account.AccountClass;
 import org.opengacha.account.Accounts;
+import org.opengacha.account.AgeStatus;
 import org.opengacha.admin.CatalogOverview;
 import org.opengacha.common.id.PlayerId;
 import org.opengacha.console.Roles;
@@ -41,6 +44,9 @@ import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.OwnedItem;
 import org.opengacha.payments.Payments;
 import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.pricing.MoneyContext;
+import org.opengacha.pricing.PlayerPolicies;
+import org.opengacha.pricing.PurchaseValues;
 import org.opengacha.persistence.region.RegionStore;
 import org.opengacha.rewards.GrantLine;
 import org.opengacha.rewards.GrantRequest;
@@ -67,6 +73,8 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private final Gacha gacha;
     private final Shops shops;
     private final Payments payments;
+    private final PlayerPolicies policies;
+    private final PurchaseValues values;
     private final Grants grants;
     private final CatalogOverview catalog;
     private final AuthenticationContext authentication;
@@ -74,7 +82,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private PlayerId player;
 
     public PlayerView(TransactionRunner transactions, Accounts accounts, AccountAdministration administration, Wallet wallet,
-            Inventory inventory, Gacha gacha, Shops shops, Payments payments, Grants grants, CatalogOverview catalog,
+            Inventory inventory, Gacha gacha, Shops shops, Payments payments, PlayerPolicies policies, PurchaseValues values, Grants grants, CatalogOverview catalog,
             AuthenticationContext authentication, RegionStore regions) {
         this.regions = regions;
         this.transactions = transactions;
@@ -85,6 +93,8 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         this.gacha = gacha;
         this.shops = shops;
         this.payments = payments;
+        this.policies = policies;
+        this.values = values;
         this.grants = grants;
         this.catalog = catalog;
         this.authentication = authentication;
@@ -125,6 +135,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         tabs.add("Store purchases", storePurchases());
         tabs.add("Pity", pity());
         tabs.add("Account log", accountLog());
+        tabs.add("Jurisdiction", jurisdiction(a));
         if (authentication.hasRole(Roles.ADMIN)) {
             tabs.add("Grant", grantForm());
             tabs.add("Account class", classForm(a.accountClass()));
@@ -210,12 +221,44 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         grid.addColumn(p -> Format.at(p.creditedAt())).setHeader("At").setAutoWidth(true);
         grid.addColumn(p -> p.platform().name() + (p.sandbox() ? " (test)" : "")).setHeader("Store").setAutoWidth(true);
         grid.addColumn(p -> p.productId() + (p.quantity() == 1 ? "" : " ×" + p.quantity())).setHeader("Product").setAutoWidth(true);
-        grid.addColumn(p -> p.price() == null ? "" : p.price().toString()).setHeader("Price").setAutoWidth(true);
+        var worth = transactions.inTransaction(dsl -> values.values(dsl, player));
+        grid.addColumn(p -> {
+            PurchaseValues.Value value = worth.get(p.purchaseId());
+            return value == null ? "" : Format.money(value.total()) + (value.derived() ? " (from the price catalog)" : "");
+        }).setHeader("Price").setAutoWidth(true);
         grid.addColumn(p -> p.storeTransactionId()).setHeader("Transaction").setAutoWidth(true);
         grid.addColumn(p -> Format.at(p.refundedAt())).setHeader("Refunded").setAutoWidth(true);
         grid.setItems(rows);
         grid.setHeight("28rem");
-        return grid;
+        VerticalLayout layout = new VerticalLayout(grid);
+        transactions.inTransaction(dsl -> values.averages(dsl, player)).forEach(average -> layout.add(new Paragraph(
+                "Paid on average " + average.perUnit().toPlainString() + " " + average.moneyCurrency() + " minor units per " + average.currency()
+                        + ", over " + average.units() + " units" + (average.derived() ? " (some prices from the price catalog)" : ""))));
+        layout.setPadding(false);
+        return layout;
+    }
+
+    /** What applies to the player, and the attributes it depends on. */
+    private Component jurisdiction(Account account) {
+        VerticalLayout layout = new VerticalLayout(Format.terms(transactions.inTransaction(dsl ->
+                policies.terms(dsl, player, MoneyContext.UNKNOWN))));
+        if (authentication.hasRole(Roles.ADMIN)) {
+            TextField country = new TextField("Jurisdiction (ISO country)");
+            country.setValue(Format.orEmpty(account.jurisdiction()));
+            ComboBox<AgeStatus> age = new ComboBox<>("Age", AgeStatus.values());
+            age.setValue(account.ageStatus());
+            Checkbox consent = new Checkbox("Guardian consent", account.guardianConsent());
+            TextField reason = new TextField("Reason");
+            Button save = new Button("Change", click -> change(tx -> {
+                administration.setJurisdiction(tx, blankToNull(country.getValue()), Actions.actor(authentication), reason.getValue());
+                administration.setAgeStatus(tx, age.getValue(), consent.getValue(), Actions.actor(authentication), reason.getValue());
+                return true;
+            }));
+            HorizontalLayout form = new HorizontalLayout(country, age, consent, reason, save);
+            form.setAlignItems(com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.BASELINE);
+            layout.add(form);
+        }
+        return layout;
     }
 
     private Component pity() {

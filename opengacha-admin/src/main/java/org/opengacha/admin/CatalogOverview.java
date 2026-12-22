@@ -1,6 +1,7 @@
 package org.opengacha.admin;
 
 import static org.opengacha.persistence.jooq.Tables.BANNER;
+import static org.opengacha.persistence.jooq.Tables.CATALOG_DOCUMENT;
 import static org.opengacha.persistence.jooq.Tables.CURRENCY;
 import static org.opengacha.persistence.jooq.Tables.ITEM;
 import static org.opengacha.persistence.jooq.Tables.RATE_TABLE_VERSION;
@@ -38,6 +39,16 @@ public final class CatalogOverview {
         return dsl.selectFrom(SHOP_VERSION)
                 .orderBy(SHOP_VERSION.SHOP_ID, SHOP_VERSION.VERSION)
                 .fetch(row -> new VersionSummary(row.getShopId(), row.getVersion(), row.getState(), "",
+                        row.getAuthoredBy(), row.getAuthoredAt().toInstant(), row.getApprovedBy(), instant(row.getApprovedAt()),
+                        row.getPublishedBy(), instant(row.getPublishedAt())));
+    }
+
+    /** Price catalog or jurisdiction policy versions, by {@code VersionedDocument.Kind} name. */
+    public List<VersionSummary> documents(DSLContext dsl, String kind) {
+        return dsl.selectFrom(CATALOG_DOCUMENT)
+                .where(CATALOG_DOCUMENT.KIND.eq(kind))
+                .orderBy(CATALOG_DOCUMENT.VERSION)
+                .fetch(row -> new VersionSummary(row.getKind().toLowerCase(java.util.Locale.ROOT), row.getVersion(), row.getState(), "",
                         row.getAuthoredBy(), row.getAuthoredAt().toInstant(), row.getApprovedBy(), instant(row.getApprovedAt()),
                         row.getPublishedBy(), instant(row.getPublishedAt())));
     }

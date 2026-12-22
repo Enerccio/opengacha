@@ -16,6 +16,8 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 import org.opengacha.console.ConsoleProperties;
 import org.opengacha.console.catalog.BannersView;
 import org.opengacha.console.catalog.ImportView;
+import org.opengacha.console.catalog.PoliciesView;
+import org.opengacha.console.catalog.PricesView;
 import org.opengacha.console.catalog.RateTablesView;
 import org.opengacha.console.catalog.ShopsView;
 import org.opengacha.console.players.PlayersView;
@@ -44,6 +46,8 @@ public class MainLayout extends AppLayout {
         catalog.addItem(new SideNavItem("Rate tables", RateTablesView.class, VaadinIcon.TABLE.create()));
         catalog.addItem(new SideNavItem("Banners", BannersView.class, VaadinIcon.FLAG.create()));
         catalog.addItem(new SideNavItem("Shops", ShopsView.class, VaadinIcon.SHOP.create()));
+        catalog.addItem(new SideNavItem("Prices", PricesView.class, VaadinIcon.MONEY.create()));
+        catalog.addItem(new SideNavItem("Jurisdictions", PoliciesView.class, VaadinIcon.GLOBE.create()));
         SideNav operations = new SideNav("Live operations");
         operations.addItem(new SideNavItem("Players", PlayersView.class, VaadinIcon.USERS.create()));
         addToDrawer(catalog, operations);

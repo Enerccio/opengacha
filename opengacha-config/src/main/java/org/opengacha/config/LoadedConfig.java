@@ -30,7 +30,9 @@ public record LoadedConfig(
         Map<String, AcquisitionRulesDef> acquisitionRules,
         Map<String, GrantSourceDef> grantSources,
         Map<String, ShopDef> shops,
-        @Nullable StoreProductsDef storeProducts) {
+        @Nullable StoreProductsDef storeProducts,
+        @Nullable PriceCatalogDef priceCatalog,
+        @Nullable JurisdictionPoliciesDef jurisdictionPolicies) {
 
     public LoadedConfig {
         acquisitionRules = Map.copyOf(acquisitionRules);

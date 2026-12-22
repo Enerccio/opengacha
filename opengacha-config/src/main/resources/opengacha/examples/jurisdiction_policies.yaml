@@ -1,0 +1,17 @@
+# design.md §13.4: what players in a jurisdiction see and may do. A key is DEFAULT, EU, an ISO country
+# code, or any name with a list of `countries`. A country's own policy wins over EU, EU over DEFAULT.
+# Every setting is optional. An example, not legal advice.
+
+jurisdiction_policies:
+  version: 1
+  policies:
+    DEFAULT:
+      show_money_estimate: optional           # required | optional | off (players only; admins always see it)
+    EU:
+      show_money_estimate: required
+      money_estimate_method: no_discount      # no_discount | smallest_pack
+      minors:                                 # allowed | disabled_unless_guardian_consent | disabled
+        paid_currency: disabled_unless_guardian_consent
+        paid_random_rewards: disabled
+        unknown_age: adult                    # adult | minor: how players who never said are treated
+      opt_out_paid_random_rewards: true

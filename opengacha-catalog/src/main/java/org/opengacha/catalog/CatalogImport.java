@@ -1,5 +1,6 @@
 package org.opengacha.catalog;
 
+import org.jspecify.annotations.Nullable;
 import org.opengacha.common.id.Actor;
 import static org.opengacha.persistence.jooq.Tables.BANNER;
 import static org.opengacha.persistence.jooq.Tables.BANNER_OVERLAY;
@@ -9,6 +10,7 @@ import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULES_VERSION;
 import static org.opengacha.persistence.jooq.Tables.ACQUISITION_RULE_GRANT;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_COST;
 import static org.opengacha.persistence.jooq.Tables.BANNER_TYPE_PRICING;
+import static org.opengacha.persistence.jooq.Tables.CATALOG_DOCUMENT;
 import static org.opengacha.persistence.jooq.Tables.CATEGORY;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE;
 import static org.opengacha.persistence.jooq.Tables.GRANT_SOURCE_CHANGE;
@@ -53,12 +55,14 @@ import org.opengacha.config.LongRunRates;
 import org.opengacha.config.PityPoolDef;
 import org.opengacha.config.ShopDef;
 import org.opengacha.config.StoreProductsDef;
+import org.opengacha.config.VersionedDocument;
 import org.opengacha.config.VersionRef;
 import org.opengacha.simulator.ExactAnalysis;
 import org.opengacha.simulator.StateBound;
 import org.opengacha.simulator.StateLimitException;
 import org.opengacha.persistence.jooq.tables.records.BannerRecord;
 import org.opengacha.persistence.jooq.tables.records.BannerTypeRecord;
+import org.opengacha.persistence.jooq.tables.records.CatalogDocumentRecord;
 import org.opengacha.persistence.jooq.tables.records.CategoryRecord;
 import org.opengacha.persistence.jooq.tables.records.CurrencyRecord;
 import org.opengacha.persistence.jooq.tables.records.GrantSourceRecord;
@@ -75,7 +79,7 @@ import org.opengacha.persistence.jooq.tables.records.ShopVersionRecord;
  *   <li>Categories and items are created or updated. Ones the bundle no longer has are deprecated,
  *       never deleted; an item's category and rarity can never change.
  *   <li>Pity pools can gain tags and counters, never lose them. Banner types never change.
- *   <li>Rate tables, banners and shop versions become drafts. Re-importing an unchanged one changes nothing;
+ *   <li>Rate tables, banners, shop versions, price catalogs and jurisdiction policies become drafts. Re-importing an unchanged one changes nothing;
  *       a changed draft or approved one is replaced and is a draft again; a changed published one is
  *       refused: publish a new version instead.
  * </ul>
@@ -116,6 +120,8 @@ public final class CatalogImport {
         run.banners();
         run.shops();
         run.storeProducts();
+        run.document(config.priceCatalog());
+        run.document(config.jurisdictionPolicies());
         if (!run.problems.isEmpty()) {
             throw Db.conflict("The configuration cannot be imported", run.problems);
         }
@@ -349,6 +355,47 @@ public final class CatalogImport {
                 });
                 created.add(what);
             }
+        }
+
+        /** Price catalogs and policies are drafts with the same rules as shops. */
+        void document(@Nullable VersionedDocument document) {
+            if (document == null) {
+                return;
+            }
+            String what = document.kind().label() + " v" + document.version();
+            String hash = document.contentHash();
+            Integer published = dsl.select(DSL.max(CATALOG_DOCUMENT.VERSION)).from(CATALOG_DOCUMENT)
+                    .where(CATALOG_DOCUMENT.KIND.eq(document.kind().name()), CATALOG_DOCUMENT.STATE.eq(VersionState.PUBLISHED.name()))
+                    .fetchOne(0, Integer.class);
+            CatalogDocumentRecord row = dsl.selectFrom(CATALOG_DOCUMENT)
+                    .where(CATALOG_DOCUMENT.KIND.eq(document.kind().name()), CATALOG_DOCUMENT.VERSION.eq(document.version()))
+                    .fetchOne();
+            if (row != null && row.getContentHash().equals(hash)) {
+                unchanged.add(what);
+                return;
+            }
+            if (published != null && published > document.version()) {
+                problems.add(what + " is older than v" + published + ", which is already in force");
+                return;
+            }
+            if (row != null && row.getState().equals(VersionState.PUBLISHED.name())) {
+                problems.add(what + " is published and frozen, but the configuration changed it; give the change a new version");
+                return;
+            }
+            (row == null ? created : updated).add(what);
+            if (row == null) {
+                row = dsl.newRecord(CATALOG_DOCUMENT);
+                row.setKind(document.kind().name());
+                row.setVersion(document.version());
+            }
+            row.setState(VersionState.DRAFT.name());
+            row.setApprovedBy(null);
+            row.setApprovedAt(null);
+            row.setContent(document.canonical());
+            row.setContentHash(hash);
+            row.setAuthoredBy(actor.id());
+            row.setAuthoredAt(now);
+            row.store();
         }
 
         /** Store products are append-only versions, like acquisition rules. */

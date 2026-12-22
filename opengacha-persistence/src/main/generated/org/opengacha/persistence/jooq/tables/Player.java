@@ -147,6 +147,12 @@ public class Player extends TableImpl<PlayerRecord> {
      */
     public final TableField<PlayerRecord, OffsetDateTime> FLAGGED_AT = createField(DSL.name("flagged_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "Set while the account waits for an admin to review it. No effect on the player.");
 
+    /**
+     * The column <code>player.paid_random_opt_out</code>. The player switched
+     * off paying for random rewards with paid currency (§13.4).
+     */
+    public final TableField<PlayerRecord, Boolean> PAID_RANDOM_OPT_OUT = createField(DSL.name("paid_random_opt_out"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "The player switched off paying for random rewards with paid currency (§13.4).");
+
     private Player(Name alias, Table<PlayerRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

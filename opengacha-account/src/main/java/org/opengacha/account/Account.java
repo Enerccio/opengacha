@@ -12,6 +12,7 @@ import org.opengacha.common.id.RegionId;
  * @param storeCountry ISO 3166-1 alpha-2 country of the storefront they buy in, if known
  * @param disabledAt set while the account cannot log in or play
  * @param flaggedAt set while the account waits for an admin's review; never shown to the player
+ * @param paidRandomOptOut whether the player switched off paying for random rewards with paid currency
  */
 public record Account(
         PlayerId id,
@@ -24,7 +25,8 @@ public record Account(
         boolean guardianConsent,
         Instant createdAt,
         @Nullable Instant disabledAt,
-        @Nullable Instant flaggedAt) {
+        @Nullable Instant flaggedAt,
+        boolean paidRandomOptOut) {
 
     public boolean disabled() {
         return disabledAt != null;

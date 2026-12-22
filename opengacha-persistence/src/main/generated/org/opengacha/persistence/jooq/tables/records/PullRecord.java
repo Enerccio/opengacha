@@ -454,6 +454,82 @@ public class PullRecord extends UpdatableRecordImpl<PullRecord> {
         return (OffsetDateTime) get(29);
     }
 
+    /**
+     * Setter for <code>pull.estimate_minor</code>. The money equivalent of this
+     * pull's cost, in minor units of estimate_currency; null if it has none.
+     * Always computed; estimate_shown says whether the player's policy showed
+     * it.
+     */
+    public void setEstimateMinor(Long value) {
+        set(30, value);
+    }
+
+    /**
+     * Getter for <code>pull.estimate_minor</code>. The money equivalent of this
+     * pull's cost, in minor units of estimate_currency; null if it has none.
+     * Always computed; estimate_shown says whether the player's policy showed
+     * it.
+     */
+    public Long getEstimateMinor() {
+        return (Long) get(30);
+    }
+
+    /**
+     * Setter for <code>pull.estimate_currency</code>.
+     */
+    public void setEstimateCurrency(String value) {
+        set(31, value);
+    }
+
+    /**
+     * Getter for <code>pull.estimate_currency</code>.
+     */
+    public String getEstimateCurrency() {
+        return (String) get(31);
+    }
+
+    /**
+     * Setter for <code>pull.estimate_method</code>.
+     */
+    public void setEstimateMethod(String value) {
+        set(32, value);
+    }
+
+    /**
+     * Getter for <code>pull.estimate_method</code>.
+     */
+    public String getEstimateMethod() {
+        return (String) get(32);
+    }
+
+    /**
+     * Setter for <code>pull.price_catalog_version</code>.
+     */
+    public void setPriceCatalogVersion(Integer value) {
+        set(33, value);
+    }
+
+    /**
+     * Getter for <code>pull.price_catalog_version</code>.
+     */
+    public Integer getPriceCatalogVersion() {
+        return (Integer) get(33);
+    }
+
+    /**
+     * Setter for <code>pull.estimate_shown</code>.
+     */
+    public void setEstimateShown(Boolean value) {
+        set(34, value);
+    }
+
+    /**
+     * Getter for <code>pull.estimate_shown</code>.
+     */
+    public Boolean getEstimateShown() {
+        return (Boolean) get(34);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -477,7 +553,7 @@ public class PullRecord extends UpdatableRecordImpl<PullRecord> {
     /**
      * Create a detached, initialised PullRecord
      */
-    public PullRecord(UUID pullId, UUID batchId, UUID parentPullId, Integer indexInBatch, Long playerId, Short regionId, String bannerId, Long bindingId, String rollKind, Integer depth, String rateTableId, Integer rateTableVersion, String rateTableHash, String pityPoolId, String itemId, String categoryId, Short rarity, Boolean featured, String[] branchPath, String pityTriggered, String[] guaranteesUsed, String pityBefore, String pityAfter, String costCurrencyId, Long costAmount, Long fundedPaid, Long fundedFree, String funding, Long acquisitionId, OffsetDateTime createdAt) {
+    public PullRecord(UUID pullId, UUID batchId, UUID parentPullId, Integer indexInBatch, Long playerId, Short regionId, String bannerId, Long bindingId, String rollKind, Integer depth, String rateTableId, Integer rateTableVersion, String rateTableHash, String pityPoolId, String itemId, String categoryId, Short rarity, Boolean featured, String[] branchPath, String pityTriggered, String[] guaranteesUsed, String pityBefore, String pityAfter, String costCurrencyId, Long costAmount, Long fundedPaid, Long fundedFree, String funding, Long acquisitionId, OffsetDateTime createdAt, Long estimateMinor, String estimateCurrency, String estimateMethod, Integer priceCatalogVersion, Boolean estimateShown) {
         super(Pull.PULL);
 
         setPullId(pullId);
@@ -510,6 +586,11 @@ public class PullRecord extends UpdatableRecordImpl<PullRecord> {
         setFunding(funding);
         setAcquisitionId(acquisitionId);
         setCreatedAt(createdAt);
+        setEstimateMinor(estimateMinor);
+        setEstimateCurrency(estimateCurrency);
+        setEstimateMethod(estimateMethod);
+        setPriceCatalogVersion(priceCatalogVersion);
+        setEstimateShown(estimateShown);
         resetTouchedOnNotNull();
     }
 }

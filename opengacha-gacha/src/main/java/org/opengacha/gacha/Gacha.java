@@ -53,8 +53,13 @@ import org.opengacha.engine.run.PullSetup;
 import org.opengacha.inventory.Inventory;
 import org.opengacha.inventory.ItemAcquired;
 import org.opengacha.persistence.PlayerTransaction;
+import org.opengacha.pricing.MoneyContext;
+import org.opengacha.pricing.MoneyEstimate;
+import org.opengacha.pricing.PlayerPolicies;
+import org.opengacha.pricing.PlayerTerms;
 import org.opengacha.wallet.DebtBlock;
 import org.opengacha.wallet.FundingShare;
+import org.opengacha.wallet.Restriction;
 import org.opengacha.wallet.Spend;
 import org.opengacha.wallet.SourceType;
 import org.opengacha.wallet.SpendResult;
@@ -85,22 +90,35 @@ public final class Gacha {
     private final Banners banners;
     private final Wallet wallet;
     private final Inventory inventory;
+    private final PlayerPolicies policies;
 
     /**
      * @param rolls the randomness of rolls, and nothing else, so that a batch draws exactly what
      *     the pure engine would: SecureRandom-backed in production
      * @param ids the randomness of pull and batch IDs
+     * @param policies what the player may pay with, and what prices are worth in money
      */
-    public Gacha(Clock clock, RandomSource rolls, RandomSource ids, Banners banners, Wallet wallet, Inventory inventory) {
+    public Gacha(Clock clock, RandomSource rolls, RandomSource ids, Banners banners, Wallet wallet, Inventory inventory,
+            PlayerPolicies policies) {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.rolls = Objects.requireNonNull(rolls, "rolls");
         this.ids = Objects.requireNonNull(ids, "ids");
         this.banners = Objects.requireNonNull(banners, "banners");
         this.wallet = Objects.requireNonNull(wallet, "wallet");
         this.inventory = Objects.requireNonNull(inventory, "inventory");
+        this.policies = Objects.requireNonNull(policies, "policies");
     }
 
     public PullBatch pull(PlayerTransaction tx, BannerId bannerId, int count) {
+        return pull(tx, bannerId, count, MoneyContext.UNKNOWN);
+    }
+
+    /**
+     * @param money how the player buys currency, for the money estimate that is stored with each pull
+     * @throws DomainException with {@link DomainError.Restricted} if only paid currency could pay and
+     *     the player's policy, or their own choice, does not allow it
+     */
+    public PullBatch pull(PlayerTransaction tx, BannerId bannerId, int count, MoneyContext money) {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
         wallet.requireNoDebt(tx, DebtBlock.PULL);
@@ -118,8 +136,9 @@ public final class Gacha {
             throw new DomainException(new DomainError.Validation("count", "must be one of " + pricing.pullCounts()));
         }
 
+        PlayerTerms terms = policies.terms(dsl, player, money);
         UUID batchId = UuidV7.next(clock, ids);
-        List<Payment> payments = pay(tx, pricing, count, new SourceRef("batch:" + batchId));
+        List<Payment> payments = pay(tx, pricing, terms, count, new SourceRef("batch:" + batchId));
         List<List<Funding>> fundingPerPull = new ArrayList<>();
         List<Payment> paymentPerPull = new ArrayList<>();
         for (Payment payment : payments) {
@@ -140,7 +159,7 @@ public final class Gacha {
         for (int i = 0; i < result.pulls().size(); i++) {
             PullRecord record = result.pulls().get(i);
             record.flatten().forEach(r -> pools.add(r.event().pityPool()));
-            pulls.add(save(tx, banner, batchId, i, null, record, paymentPerPull.get(i), at));
+            pulls.add(save(tx, banner, terms, batchId, i, null, record, paymentPerPull.get(i), at));
         }
         for (PityPoolId pool : pools) {
             savePity(dsl, player, pool, result.states().get(pool), at);
@@ -152,38 +171,48 @@ public final class Gacha {
      * Pays for {@code count} pulls: as many as possible with the first cost option, then the next.
      * Nothing is spent unless all pulls can be paid.
      */
-    private List<Payment> pay(PlayerTransaction tx, PullPricing pricing, int count, SourceRef ref) {
-        int remaining = count;
-        Map<BannerTypeDef.PullCost, Integer> plan = new LinkedHashMap<>();
-        for (BannerTypeDef.PullCost option : pricing.cost()) {
-            if (remaining == 0) {
-                break;
-            }
-            long affordable = wallet.spendable(tx.dsl(), tx.playerId(), option.currency()).value() / option.amount();
-            int pulls = (int) Math.min(remaining, affordable);
-            if (pulls > 0) {
-                plan.put(option, pulls);
-                remaining -= pulls;
-            }
+    private List<Payment> pay(PlayerTransaction tx, PullPricing pricing, PlayerTerms terms, int count, SourceRef ref) {
+        Restriction restriction = terms.paidRandomRewards() ? Restriction.ANY : Restriction.FREE_ONLY;
+        Map<BannerTypeDef.PullCost, Integer> plan = plan(tx, pricing, count, restriction);
+        int remaining = count - plan.values().stream().mapToInt(Integer::intValue).sum();
+        if (remaining > 0 && restriction == Restriction.FREE_ONLY
+                && plan(tx, pricing, count, Restriction.ANY).values().stream().mapToInt(Integer::intValue).sum() == count) {
+            throw new DomainException(new DomainError.Restricted("paid_random_rewards", terms.optedOut()
+                    ? "You switched off pulls with paid currency" : "Pulls with paid currency are not allowed for this account"));
         }
         if (remaining > 0) {
             BannerTypeDef.PullCost last = pricing.cost().getLast();
             int onLast = plan.getOrDefault(last, 0) + remaining;
             throw new DomainException(new DomainError.InsufficientFunds(last.currency(),
                     new Amount(Math.multiplyExact(onLast, last.amount())),
-                    wallet.spendable(tx.dsl(), tx.playerId(), last.currency())));
+                    wallet.spendable(tx.dsl(), tx.playerId(), last.currency(), restriction)));
         }
         List<Payment> payments = new ArrayList<>();
         plan.forEach((option, pulls) -> {
             Amount perPull = new Amount(option.amount());
-            SpendResult spend = wallet.spend(tx, Spend.of(option.currency(), Math.multiplyExact(pulls, option.amount()),
-                    SourceType.PULL, ref));
-            payments.add(new Payment(option.currency(), perPull, pulls, spend));
+            long total = Math.multiplyExact(pulls, option.amount());
+            SpendResult spend = wallet.spend(tx, Spend.of(option.currency(), total, SourceType.PULL, ref).only(restriction));
+            payments.add(new Payment(option.currency(), perPull, pulls, spend, terms.shown(option.currency(), total)));
         });
         return payments;
     }
 
-    private PullResult save(PlayerTransaction tx, BannerView banner, UUID batchId, int index, @Nullable UUID parent,
+    /** How many pulls each cost option pays for, in order; fewer than {@code count} in all if the player can't afford them. */
+    private Map<BannerTypeDef.PullCost, Integer> plan(PlayerTransaction tx, PullPricing pricing, int count, Restriction restriction) {
+        int remaining = count;
+        Map<BannerTypeDef.PullCost, Integer> plan = new LinkedHashMap<>();
+        for (BannerTypeDef.PullCost option : pricing.cost()) {
+            long affordable = wallet.spendable(tx.dsl(), tx.playerId(), option.currency(), restriction).value() / option.amount();
+            int pulls = (int) Math.min(remaining, affordable);
+            if (pulls > 0) {
+                plan.put(option, pulls);
+                remaining -= pulls;
+            }
+        }
+        return plan;
+    }
+
+    private PullResult save(PlayerTransaction tx, BannerView banner, PlayerTerms terms, UUID batchId, int index, @Nullable UUID parent,
             PullRecord record, Payment payment, OffsetDateTime at) {
         DSLContext dsl = tx.dsl();
         PlayerId player = tx.playerId();
@@ -205,6 +234,7 @@ public final class Gacha {
                 free += funding.amount().value();
             }
         }
+        MoneyEstimate estimate = main ? terms.estimate(payment.currency(), payment.perPull().value()).orElse(null) : null;
         dsl.insertInto(PULL)
                 .set(PULL.PULL_ID, pullId)
                 .set(PULL.BATCH_ID, batchId)
@@ -234,6 +264,11 @@ public final class Gacha {
                 .set(PULL.FUNDED_PAID, main ? paid : 0L)
                 .set(PULL.FUNDED_FREE, main ? free : 0L)
                 .set(PULL.FUNDING, event.fundedBy().stream().map(f -> f.source() + "=" + f.amount()).collect(Collectors.joining(",")))
+                .set(PULL.ESTIMATE_MINOR, estimate == null ? null : estimate.money().minorUnits())
+                .set(PULL.ESTIMATE_CURRENCY, estimate == null ? null : estimate.money().currency().getCurrencyCode())
+                .set(PULL.ESTIMATE_METHOD, estimate == null ? null : estimate.method().name())
+                .set(PULL.PRICE_CATALOG_VERSION, estimate == null ? null : estimate.priceCatalogVersion())
+                .set(PULL.ESTIMATE_SHOWN, estimate == null ? null : terms.showsEstimates())
                 .set(PULL.ACQUISITION_ID, acquisition == null ? null : acquisition.acquisitionId())
                 .set(PULL.CREATED_AT, at)
                 .execute();
@@ -241,7 +276,7 @@ public final class Gacha {
         List<RewardGrant> rewards = rewards(tx, pullId, record.grants(), ref);
         List<PullResult> secondary = new ArrayList<>();
         for (PullRecord child : record.secondary()) {
-            secondary.add(save(tx, banner, batchId, index, pullId, child, payment, at));
+            secondary.add(save(tx, banner, terms, batchId, index, pullId, child, payment, at));
         }
         return new PullResult(pullId, parent, event.kind(), event.depth(), roll.item(), roll.category(), roll.rarity(),
                 roll.featured(), roll.pityTriggered(), acquisition, rewards, secondary);

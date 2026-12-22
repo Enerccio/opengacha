@@ -8,6 +8,7 @@ import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.ItemId;
 import org.opengacha.config.ShopDef;
 import org.opengacha.inventory.ItemAcquired;
+import org.opengacha.pricing.MoneyEstimate;
 import org.opengacha.wallet.GrantResult;
 import org.opengacha.wallet.SpendResult;
 
@@ -20,6 +21,7 @@ import org.opengacha.wallet.SpendResult;
  * @param granted what the wallet granted, for currency offers
  * @param price the price of one purchase
  * @param spend the payment for all of them, with its paid/free split
+ * @param estimate what the whole price is worth in money, if the player is shown it
  */
 public record Purchase(
         UUID purchaseId,
@@ -33,6 +35,7 @@ public record Purchase(
         @Nullable GrantResult granted,
         ShopDef.Price price,
         SpendResult spend,
+        @Nullable MoneyEstimate estimate,
         Instant at) {
 
     public Purchase {

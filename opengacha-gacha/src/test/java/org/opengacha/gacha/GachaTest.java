@@ -66,7 +66,7 @@ class GachaTest {
 
     private static final List<String> EXAMPLES = List.of("catalog.yaml", "limited_char.yaml", "limited_duo.yaml",
             "limited_spark.yaml", "limited_weapon.yaml", "rewards.yaml", "standard.yaml", "banners.yaml",
-            "currencies.yaml", "acquisition.yaml");
+            "currencies.yaml", "acquisition.yaml", "store_products.yaml", "price_catalog.yaml");
     private static final Actor ALICE = new Actor("alice");
     private static final Actor BOB = new Actor("bob");
     private static final BannerId ARIA = new BannerId("limited_aria_2027_01");
@@ -108,7 +108,9 @@ class GachaTest {
         });
         clock.set(Instant.parse("2027-01-20T00:00:00Z")); // live in asia
         wallet = new Wallet(clock, new SeededRandom(1));
-        gacha = new Gacha(clock, new SeededRandom(SEED), new SeededRandom(99), banners, wallet, new Inventory(clock, wallet));
+        gacha = new Gacha(clock, new SeededRandom(SEED), new SeededRandom(99), banners, wallet, new Inventory(clock, wallet),
+                new org.opengacha.pricing.PlayerPolicies(clock, new org.opengacha.account.Accounts(clock, new SeededRandom(7)),
+                new org.opengacha.catalog.CatalogDocuments(clock), new org.opengacha.catalog.ShopVersions(clock)));
         player = data.player(asia);
     }
 
@@ -226,6 +228,50 @@ class GachaTest {
                 .map(r -> r.event().result().item().value() + "/" + r.event().result().pityTriggered()).toList());
         PityStates saved = runner.inTransaction(dsl -> gacha.pity(dsl, player));
         assertThat(saved.get(LIMITED)).isEqualTo(states.get(LIMITED));
+    }
+
+    private void publishPrices() {
+        var documents = new org.opengacha.catalog.CatalogDocuments(clock);
+        runner.inTransaction(dsl -> {
+            documents.approve(dsl, org.opengacha.config.VersionedDocument.Kind.PRICE_CATALOG, 1, BOB);
+            documents.publish(dsl, org.opengacha.config.VersionedDocument.Kind.PRICE_CATALOG, 1, BOB);
+            return null;
+        });
+    }
+
+    @Test
+    void theMoneyEstimateIsShownAndStoredPerPull() {
+        publishPrices();
+        paid(1600);
+        PullBatch batch = pull(10);
+
+        assertThat(batch.payments().getFirst().estimate().money()).as("the whole price, rounded once").isEqualTo(Money.of(2661, "EUR"));
+        var stored = runner.inTransaction(dsl -> dsl.selectFrom(PULL).where(PULL.ROLL_KIND.eq("MAIN")).fetch());
+        assertThat(stored).hasSize(10).allSatisfy(row -> {
+            assertThat(row.getEstimateMinor()).isEqualTo(266);
+            assertThat(row.getEstimateCurrency()).isEqualTo("EUR");
+            assertThat(row.getPriceCatalogVersion()).isEqualTo(1);
+            assertThat(row.getEstimateShown()).isTrue();
+        });
+    }
+
+    @Test
+    void whoOptedOutPullsOnlyWithFreeCurrency() {
+        var accounts = new org.opengacha.account.Accounts(clock, new SeededRandom(7));
+        runner.inPlayerTransaction(player, tx -> accounts.optOutOfPaidRandom(tx, true));
+        paid(1600);
+        free(PREMIUM, 100);
+        assertThat(error(() -> pull(1))).as("not mixed either").isInstanceOfSatisfying(DomainError.Restricted.class,
+                restricted -> assertThat(restricted.rule()).isEqualTo("paid_random_rewards"));
+        assertThat(error(() -> pull(10))).as("enough in all").isInstanceOf(DomainError.Restricted.class);
+        free(PREMIUM, 60);
+        assertThat(pull(1).payments().getFirst().spend().paid().value()).isZero();
+        assertThat(balance(PREMIUM)).isEqualTo(1600);
+        free(TICKET, 1);
+        assertThat(pull(1).pulls()).hasSize(1);
+
+        runner.inPlayerTransaction(player, tx -> accounts.optOutOfPaidRandom(tx, false));
+        assertThat(pull(1).payments().getFirst().spend().paid().value()).isEqualTo(160);
     }
 
     @Test

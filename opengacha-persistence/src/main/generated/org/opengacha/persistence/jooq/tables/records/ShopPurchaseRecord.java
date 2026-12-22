@@ -259,6 +259,82 @@ public class ShopPurchaseRecord extends UpdatableRecordImpl<ShopPurchaseRecord> 
         return (OffsetDateTime) get(16);
     }
 
+    /**
+     * Setter for <code>shop_purchase.estimate_minor</code>. The money
+     * equivalent of the whole price, in minor units of estimate_currency; null
+     * if it has none. Always computed; estimate_shown says whether the player's
+     * policy showed it.
+     */
+    public void setEstimateMinor(Long value) {
+        set(17, value);
+    }
+
+    /**
+     * Getter for <code>shop_purchase.estimate_minor</code>. The money
+     * equivalent of the whole price, in minor units of estimate_currency; null
+     * if it has none. Always computed; estimate_shown says whether the player's
+     * policy showed it.
+     */
+    public Long getEstimateMinor() {
+        return (Long) get(17);
+    }
+
+    /**
+     * Setter for <code>shop_purchase.estimate_currency</code>.
+     */
+    public void setEstimateCurrency(String value) {
+        set(18, value);
+    }
+
+    /**
+     * Getter for <code>shop_purchase.estimate_currency</code>.
+     */
+    public String getEstimateCurrency() {
+        return (String) get(18);
+    }
+
+    /**
+     * Setter for <code>shop_purchase.estimate_method</code>.
+     */
+    public void setEstimateMethod(String value) {
+        set(19, value);
+    }
+
+    /**
+     * Getter for <code>shop_purchase.estimate_method</code>.
+     */
+    public String getEstimateMethod() {
+        return (String) get(19);
+    }
+
+    /**
+     * Setter for <code>shop_purchase.price_catalog_version</code>.
+     */
+    public void setPriceCatalogVersion(Integer value) {
+        set(20, value);
+    }
+
+    /**
+     * Getter for <code>shop_purchase.price_catalog_version</code>.
+     */
+    public Integer getPriceCatalogVersion() {
+        return (Integer) get(20);
+    }
+
+    /**
+     * Setter for <code>shop_purchase.estimate_shown</code>.
+     */
+    public void setEstimateShown(Boolean value) {
+        set(21, value);
+    }
+
+    /**
+     * Getter for <code>shop_purchase.estimate_shown</code>.
+     */
+    public Boolean getEstimateShown() {
+        return (Boolean) get(21);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -282,7 +358,7 @@ public class ShopPurchaseRecord extends UpdatableRecordImpl<ShopPurchaseRecord> 
     /**
      * Create a detached, initialised ShopPurchaseRecord
      */
-    public ShopPurchaseRecord(UUID purchaseId, Long playerId, Short regionId, String shopId, Integer shopVersion, String offerId, String period, Integer quantity, String itemId, Integer itemCount, String grantCurrencyId, Long grantAmount, String priceCurrencyId, Long priceAmount, Long fundedPaid, Long fundedFree, OffsetDateTime createdAt) {
+    public ShopPurchaseRecord(UUID purchaseId, Long playerId, Short regionId, String shopId, Integer shopVersion, String offerId, String period, Integer quantity, String itemId, Integer itemCount, String grantCurrencyId, Long grantAmount, String priceCurrencyId, Long priceAmount, Long fundedPaid, Long fundedFree, OffsetDateTime createdAt, Long estimateMinor, String estimateCurrency, String estimateMethod, Integer priceCatalogVersion, Boolean estimateShown) {
         super(ShopPurchase.SHOP_PURCHASE);
 
         setPurchaseId(purchaseId);
@@ -302,6 +378,11 @@ public class ShopPurchaseRecord extends UpdatableRecordImpl<ShopPurchaseRecord> 
         setFundedPaid(fundedPaid);
         setFundedFree(fundedFree);
         setCreatedAt(createdAt);
+        setEstimateMinor(estimateMinor);
+        setEstimateCurrency(estimateCurrency);
+        setEstimateMethod(estimateMethod);
+        setPriceCatalogVersion(priceCatalogVersion);
+        setEstimateShown(estimateShown);
         resetTouchedOnNotNull();
     }
 }

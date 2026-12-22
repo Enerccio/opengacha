@@ -95,6 +95,9 @@ public final class ConfigLoader {
     private final Map<String, ShopDef> shops = new LinkedHashMap<>();
     private final List<YamlNode> rawStoreProducts = new ArrayList<>();
     private @Nullable StoreProductsDef storeProducts;
+    private final List<YamlNode> rawPriceCatalogs = new ArrayList<>();
+    private @Nullable PriceCatalogDef priceCatalog;
+    private @Nullable JurisdictionPoliciesDef jurisdictionPolicies;
     private final Map<BannerId, BannerDef> banners = new LinkedHashMap<>();
     private final Map<CurrencyId, CurrencyDef> currencies = new LinkedHashMap<>();
     private final Set<PoolId> knownPoolIds = new HashSet<>();
@@ -118,7 +121,7 @@ public final class ConfigLoader {
         loader.rawRules.keySet().forEach(ref -> loader.ruleSets.get(ref).ifPresent(found -> rules.put(ref, found)));
         return new LoadedConfig(loader.categories, loader.items, loader.pools, loader.pityPools, tables, rules,
                 loader.bannerTypes, loader.banners, loader.currencies, loader.acquisitionRules, loader.grantSources,
-                loader.shops, loader.storeProducts);
+                loader.shops, loader.storeProducts, loader.priceCatalog, loader.jurisdictionPolicies);
     }
 
     public static LoadedConfig load(ConfigSource... sources) {
@@ -160,6 +163,14 @@ public final class ConfigLoader {
         YamlNode products = top.optional("store_products");
         if (products != null) {
             rawStoreProducts.add(products);
+        }
+        YamlNode prices = top.optional("price_catalog");
+        if (prices != null) {
+            rawPriceCatalogs.add(prices);
+        }
+        YamlNode policies = top.optional("jurisdiction_policies");
+        if (policies != null) {
+            jurisdictionPolicies(policies);
         }
         top.finish();
     }
@@ -275,6 +286,8 @@ public final class ConfigLoader {
             acquisitionRules(raw.entry(), raw.path());
         }
         rawStoreProducts.forEach(this::storeProducts);
+        rawPriceCatalogs.forEach(this::priceCatalog);
+        checkExchangeCycles();
     }
 
     // ---------------------------------------------------------------- acquisition rules
@@ -513,6 +526,260 @@ public final class ConfigLoader {
             problems.add(fields.location(), fields.path("grants"), "a product grants exactly one paid currency (<currency>_paid)");
         }
         return problems.size() > before ? null : new StoreProductsDef.Product(id, storeIds, grants, entry.keyLocation());
+    }
+
+    // ---------------------------------------------------------------- prices and policies
+
+    private void priceCatalog(YamlNode node) {
+        Fields fields = Fields.of(node, "price_catalog", problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        String defaultCurrency = values.parsed(fields.required("default_currency"), fields.path("default_currency"), ConfigLoader::moneyCurrency);
+        Integer warning = fields.has("leftover_warning_percent")
+                ? values.integer(fields.optional("leftover_warning_percent"), fields.path("leftover_warning_percent"), 0, 10_000)
+                : Integer.valueOf(20);
+        List<PriceCatalogDef.Pack> packs = new ArrayList<>();
+        forEachEntry(fields.required("packs"), fields.path("packs"), (entry, path) -> {
+            PriceCatalogDef.Pack pack = pricePack(entry, path);
+            if (pack != null) {
+                packs.add(pack);
+            }
+        });
+        fields.finish();
+        if (version == null || defaultCurrency == null || warning == null || problems.size() > before) {
+            return;
+        }
+        if (packs.isEmpty()) {
+            problems.add(fields.location(), fields.path("packs"), "a price catalog needs at least one pack");
+            return;
+        }
+        // an estimate needs a pack at its normal price wherever anything is sold, and the default currency everywhere
+        Set<String> sold = new java.util.TreeSet<>();
+        Set<String> normal = new HashSet<>();
+        for (PriceCatalogDef.Pack pack : packs) {
+            pack.prices().forEach((store, prices) -> {
+                String place = pack.currency() + " on " + store.name().toLowerCase(java.util.Locale.ROOT) + " in ";
+                sold.add(place + defaultCurrency);
+                prices.keySet().forEach(currency -> {
+                    sold.add(place + currency);
+                    if (!pack.promotional()) {
+                        normal.add(place + currency);
+                    }
+                });
+            });
+        }
+        sold.removeAll(normal);
+        if (!sold.isEmpty()) {
+            problems.add(fields.location(), fields.path("packs"), "no pack that is not promotional has a price for "
+                    + String.join(", ", sold) + ", so nothing there could be estimated");
+        } else if (priceCatalog != null) {
+            problems.add(fields.location(), "price_catalog", "a price catalog is already defined at " + priceCatalog.location()
+                    + "; a bundle holds one version");
+        } else {
+            priceCatalog = new PriceCatalogDef(version, defaultCurrency, warning, packs, fields.location());
+        }
+    }
+
+    private PriceCatalogDef.@Nullable Pack pricePack(YamlNode.Entry entry, String path) {
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (fields == null) {
+            return null;
+        }
+        int before = problems.size();
+        StoreProductsDef.Product product = storeProducts == null ? null
+                : storeProducts.products().stream().filter(p -> p.id().equals(entry.key())).findFirst().orElse(null);
+        if (product == null) {
+            problems.add(entry.keyLocation(), path, "unknown store product " + entry.key());
+        }
+        Boolean promotional = fields.has("promotional") ? values.bool(fields.optional("promotional"), fields.path("promotional")) : Boolean.FALSE;
+        Map<StoreProductsDef.Store, Map<String, Long>> prices = new LinkedHashMap<>();
+        Fields stores = Fields.of(fields.required("prices"), fields.path("prices"), problems);
+        if (stores != null) {
+            for (StoreProductsDef.Store store : StoreProductsDef.Store.values()) {
+                String key = store.name().toLowerCase(java.util.Locale.ROOT);
+                YamlNode node = stores.optional(key);
+                if (node == null) {
+                    continue;
+                }
+                if (product != null && !product.storeIds().containsKey(store)) {
+                    problems.add(stores.keyLocation(key), stores.path(key), "product " + product.id() + " is not sold there");
+                }
+                Map<String, Long> byCurrency = new LinkedHashMap<>();
+                forEachEntry(node, stores.path(key), (price, pricePath) -> {
+                    String currency = parse(price.key(), price.keyLocation(), pricePath, ConfigLoader::moneyCurrency);
+                    Long amount = values.integer(price.value(), pricePath, 1L, 1_000_000_000_000L);
+                    if (currency != null && amount != null) {
+                        byCurrency.put(currency, amount);
+                    }
+                });
+                if (!byCurrency.isEmpty()) {
+                    prices.put(store, byCurrency);
+                }
+            }
+            stores.finish();
+            if (prices.isEmpty() && problems.size() == before) {
+                problems.add(stores.location(), fields.path("prices"), "a pack needs a price in at least one store");
+            }
+        }
+        fields.finish();
+        if (product == null || promotional == null || problems.size() > before) {
+            return null;
+        }
+        StoreProductsDef.Grant paid = product.grants().stream().filter(StoreProductsDef.Grant::paid).findFirst().orElseThrow();
+        long bonus = product.grants().stream().filter(g -> !g.paid() && g.currency().equals(paid.currency()))
+                .mapToLong(StoreProductsDef.Grant::amount).sum();
+        return new PriceCatalogDef.Pack(product.id(), paid.currency(), paid.amount(), bonus, promotional, prices);
+    }
+
+    private static String moneyCurrency(String text) {
+        try {
+            return java.util.Currency.getInstance(text).getCurrencyCode();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("expected an ISO 4217 currency code such as EUR, got '" + text + "'");
+        }
+    }
+
+    private static String country(String text) {
+        if (!Set.of(java.util.Locale.getISOCountries()).contains(text)) {
+            throw new IllegalArgumentException("expected an ISO 3166-1 country code such as DE, got '" + text + "'");
+        }
+        return text;
+    }
+
+    private void jurisdictionPolicies(YamlNode node) {
+        Fields fields = Fields.of(node, "jurisdiction_policies", problems);
+        if (fields == null) {
+            return;
+        }
+        int before = problems.size();
+        Integer version = values.integer(fields.required("version"), fields.path("version"), 1, Integer.MAX_VALUE);
+        List<JurisdictionPoliciesDef.Policy> policies = new ArrayList<>();
+        Map<String, String> covered = new LinkedHashMap<>();
+        forEachEntry(fields.required("policies"), fields.path("policies"), (entry, path) -> {
+            JurisdictionPoliciesDef.Policy policy = policy(entry, path);
+            if (policy == null) {
+                return;
+            }
+            if (!policy.id().equals(JurisdictionPoliciesDef.EU)) {
+                for (String country : policy.countries()) {
+                    String other = covered.putIfAbsent(country, policy.id());
+                    if (other != null) {
+                        problems.add(entry.keyLocation(), path, "country " + country + " is already covered by policy " + other);
+                    }
+                }
+            }
+            policies.add(policy);
+        });
+        fields.finish();
+        if (version == null || problems.size() > before) {
+            return;
+        }
+        if (policies.isEmpty()) {
+            problems.add(fields.location(), fields.path("policies"), "at least one policy is needed");
+        } else if (jurisdictionPolicies != null) {
+            problems.add(fields.location(), "jurisdiction_policies", "jurisdiction policies are already defined at "
+                    + jurisdictionPolicies.location() + "; a bundle holds one version");
+        } else {
+            jurisdictionPolicies = new JurisdictionPoliciesDef(version, policies, fields.location());
+        }
+    }
+
+    private JurisdictionPoliciesDef.@Nullable Policy policy(YamlNode.Entry entry, String path) {
+        Fields fields = Fields.of(entry.value(), path, problems);
+        if (fields == null) {
+            return null;
+        }
+        int before = problems.size();
+        String id = entry.key();
+        List<String> countries = new ArrayList<>();
+        boolean fixed = id.equals(JurisdictionPoliciesDef.DEFAULT) || id.equals(JurisdictionPoliciesDef.EU) || id.matches("[A-Z]{2}");
+        if (id.equals(JurisdictionPoliciesDef.EU)) {
+            countries.addAll(JurisdictionPoliciesDef.EU_COUNTRIES);
+        } else if (id.matches("[A-Z]{2}")) {
+            String country = parse(id, entry.keyLocation(), path, ConfigLoader::country);
+            if (country != null) {
+                countries.add(country);
+            }
+        } else if (!fixed && !id.matches("[A-Za-z][A-Za-z0-9_]{0,63}")) {
+            problems.add(entry.keyLocation(), path, "a policy name has 1-64 letters, digits and underscores");
+        }
+        if (fixed && fields.has("countries")) {
+            fields.optional("countries");
+            problems.add(fields.keyLocation("countries"), fields.path("countries"), "only a policy with a name of its own lists countries");
+        } else if (!fixed) {
+            List<YamlNode> nodes = values.list(fields.required("countries"), fields.path("countries"));
+            for (YamlNode node : nodes == null ? List.<YamlNode>of() : nodes) {
+                String country = values.parsed(node, fields.path("countries"), ConfigLoader::country);
+                if (country != null) {
+                    countries.add(country);
+                }
+            }
+            if (nodes != null && nodes.isEmpty()) {
+                problems.add(fields.location(), fields.path("countries"), "at least one country is needed");
+            }
+        }
+        JurisdictionPoliciesDef.Policy none = JurisdictionPoliciesDef.Policy.NONE;
+        var display = setting(fields, "show_money_estimate", JurisdictionPoliciesDef.MoneyDisplay.class, none.moneyEstimate());
+        var method = setting(fields, "money_estimate_method", JurisdictionPoliciesDef.EstimateMethod.class, none.estimateMethod());
+        var paidCurrency = none.paidCurrency();
+        var paidRandom = none.paidRandomRewards();
+        boolean unknownIsMinor = none.unknownAgeIsMinor();
+        Fields minors = Fields.of(fields.optional("minors"), fields.path("minors"), problems);
+        if (minors != null) {
+            paidCurrency = setting(minors, "paid_currency", JurisdictionPoliciesDef.MinorRule.class, paidCurrency);
+            paidRandom = setting(minors, "paid_random_rewards", JurisdictionPoliciesDef.MinorRule.class, paidRandom);
+            if (minors.has("unknown_age")) {
+                unknownIsMinor = "minor".equals(values.choice(minors.optional("unknown_age"), minors.path("unknown_age"), List.of("adult", "minor")));
+            }
+            minors.finish();
+        }
+        Boolean optOut = fields.has("opt_out_paid_random_rewards")
+                ? values.bool(fields.optional("opt_out_paid_random_rewards"), fields.path("opt_out_paid_random_rewards"))
+                : Boolean.valueOf(none.optOut());
+        fields.finish();
+        return problems.size() > before || optOut == null ? null
+                : new JurisdictionPoliciesDef.Policy(id, countries, display, method, paidCurrency, paidRandom, unknownIsMinor, optOut);
+    }
+
+    /** An enum written in lower case; the fallback if the key is absent (or wrong, which is reported). */
+    private <E extends Enum<E>> E setting(Fields fields, String key, Class<E> type, E fallback) {
+        if (!fields.has(key)) {
+            return fallback;
+        }
+        List<String> choices = java.util.Arrays.stream(type.getEnumConstants()).map(e -> e.name().toLowerCase(java.util.Locale.ROOT)).toList();
+        String text = values.choice(fields.optional(key), fields.path(key), choices);
+        return text == null ? fallback : type.getEnumConstants()[choices.indexOf(text)];
+    }
+
+    /** Currencies sold for each other in a circle have no price, and could be exchanged forever. */
+    private void checkExchangeCycles() {
+        Map<CurrencyId, Set<CurrencyId>> soldFor = new TreeMap<>(java.util.Comparator.comparing(CurrencyId::value));
+        Map<CurrencyId, Location> where = new java.util.HashMap<>();
+        shops.values().forEach(shop -> shop.offers().forEach(offer -> {
+            // one offer selling a currency for itself is BundleChecks' to report
+            if (offer.goods() instanceof ShopDef.Goods.Currency goods && !goods.currency().equals(offer.price().currency())) {
+                soldFor.computeIfAbsent(goods.currency(), key -> new LinkedHashSet<>()).add(offer.price().currency());
+                where.putIfAbsent(goods.currency(), offer.location());
+            }
+        }));
+        for (CurrencyId start : soldFor.keySet()) {
+            Set<CurrencyId> reached = new LinkedHashSet<>();
+            Deque<CurrencyId> open = new ArrayDeque<>(soldFor.get(start));
+            while (!open.isEmpty()) {
+                CurrencyId next = open.pop();
+                if (reached.add(next)) {
+                    open.addAll(soldFor.getOrDefault(next, Set.of()));
+                }
+            }
+            if (reached.contains(start)) {
+                problems.add(where.get(start), "shop", "currency " + start + " can be exchanged for itself, through "
+                        + reached.stream().map(CurrencyId::value).sorted().collect(java.util.stream.Collectors.joining(", ")));
+                return;
+            }
+        }
     }
 
     // ---------------------------------------------------------------- shops

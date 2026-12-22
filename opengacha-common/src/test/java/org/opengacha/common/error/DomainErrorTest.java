@@ -16,6 +16,7 @@ class DomainErrorTest {
         assertThat(insufficientFunds().code()).isEqualTo("insufficient_funds");
         assertThat(new DomainError.Validation("count", "x").code()).isEqualTo("validation_failed");
         assertThat(new DomainError.Forbidden("x").code()).isEqualTo("forbidden");
+        assertThat(new DomainError.Restricted("a", "x").code()).isEqualTo("restricted_by_policy");
         assertThat(new DomainError.Unauthenticated("x").code()).isEqualTo("unauthenticated");
     }
 
@@ -35,6 +36,7 @@ class DomainErrorTest {
             case DomainError.Conflict e -> "conflict";
             case DomainError.InsufficientFunds e -> "funds";
             case DomainError.InDebt e -> "debt";
+            case DomainError.Restricted e -> "restricted";
             case DomainError.AccountDisabled e -> "disabled";
             case DomainError.Unavailable e -> "unavailable";
             case DomainError.Validation e -> "validation";

@@ -11,7 +11,11 @@ import org.opengacha.common.id.ItemId;
 import org.opengacha.persistence.IdempotencyStore;
 import org.opengacha.persistence.RequestHash;
 import org.opengacha.persistence.TransactionRunner;
+import org.opengacha.pricing.MoneyContext;
+import org.opengacha.pricing.PlayerPolicies;
+import org.opengacha.pricing.PlayerTerms;
 import org.opengacha.server.account.AuthenticatedPlayer;
+import org.opengacha.server.pricing.MoneyContexts;
 import org.opengacha.server.shop.ShopApi.BuyRequest;
 import org.opengacha.server.shop.ShopApi.HistoryEntry;
 import org.opengacha.server.shop.ShopApi.HistoryResponse;
@@ -40,12 +44,15 @@ class ShopController {
     private final TransactionRunner transactions;
     private final IdempotencyStore idempotency;
     private final Shops shops;
+    private final PlayerPolicies policies;
     private final JsonMapper json;
 
-    ShopController(TransactionRunner transactions, IdempotencyStore idempotency, Shops shops, JsonMapper json) {
+    ShopController(TransactionRunner transactions, IdempotencyStore idempotency, Shops shops, PlayerPolicies policies,
+            JsonMapper json) {
         this.transactions = transactions;
         this.idempotency = idempotency;
         this.shops = shops;
+        this.policies = policies;
         this.json = json;
     }
 
@@ -53,12 +60,14 @@ class ShopController {
     @GetMapping("/shops")
     ShopsResponse shops() {
         AuthenticatedPlayer player = AuthenticatedPlayer.current();
+        MoneyContext money = MoneyContexts.current();
+        PlayerTerms terms = transactions.inTransaction(dsl -> policies.terms(dsl, player.player(), money));
         List<OfferView> offers = transactions.inTransaction(dsl -> shops.offers(dsl, player.player()));
         Map<String, List<OfferView>> byShop = new LinkedHashMap<>();
         offers.forEach(offer -> byShop.computeIfAbsent(offer.shopId(), id -> new ArrayList<>()).add(offer));
         List<ShopResponse> result = new ArrayList<>();
         byShop.forEach((id, views) -> result.add(new ShopResponse(id, views.getFirst().version(),
-                views.stream().map(OfferResponse::of).toList())));
+                views.stream().map(view -> OfferResponse.of(view, terms)).toList())));
         return new ShopsResponse(result);
     }
 
@@ -77,8 +86,9 @@ class ShopController {
         int quantity = request.quantity() == null ? 1 : request.quantity();
         String offerId = request.offerId();
         RequestHash hash = RequestHash.of("shop/buy\n" + shopId + "\n" + offerId + "\n" + item + "\n" + quantity);
+        MoneyContext money = MoneyContexts.current();
         String body = transactions.inPlayerTransaction(player.player(), tx -> idempotency.execute(tx, key, hash,
-                () -> json.writeValueAsString(PurchaseResponse.of(shops.buy(tx, shopId, offerId, item, quantity)))));
+                () -> json.writeValueAsString(PurchaseResponse.of(shops.buy(tx, shopId, offerId, item, quantity, money)))));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(body);
     }
 

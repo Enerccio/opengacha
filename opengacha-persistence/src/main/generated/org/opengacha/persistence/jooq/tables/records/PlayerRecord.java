@@ -200,6 +200,22 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
         return (OffsetDateTime) get(11);
     }
 
+    /**
+     * Setter for <code>player.paid_random_opt_out</code>. The player switched
+     * off paying for random rewards with paid currency (§13.4).
+     */
+    public void setPaidRandomOptOut(Boolean value) {
+        set(12, value);
+    }
+
+    /**
+     * Getter for <code>player.paid_random_opt_out</code>. The player switched
+     * off paying for random rewards with paid currency (§13.4).
+     */
+    public Boolean getPaidRandomOptOut() {
+        return (Boolean) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -223,7 +239,7 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
     /**
      * Create a detached, initialised PlayerRecord
      */
-    public PlayerRecord(Long playerId, Short regionId, String accountClass, OffsetDateTime createdAt, String displayName, String jurisdiction, String storeCountry, String ageStatus, Boolean guardianConsent, OffsetDateTime updatedAt, OffsetDateTime disabledAt, OffsetDateTime flaggedAt) {
+    public PlayerRecord(Long playerId, Short regionId, String accountClass, OffsetDateTime createdAt, String displayName, String jurisdiction, String storeCountry, String ageStatus, Boolean guardianConsent, OffsetDateTime updatedAt, OffsetDateTime disabledAt, OffsetDateTime flaggedAt, Boolean paidRandomOptOut) {
         super(Player.PLAYER);
 
         setPlayerId(playerId);
@@ -238,6 +254,7 @@ public class PlayerRecord extends UpdatableRecordImpl<PlayerRecord> {
         setUpdatedAt(updatedAt);
         setDisabledAt(disabledAt);
         setFlaggedAt(flaggedAt);
+        setPaidRandomOptOut(paidRandomOptOut);
         resetTouchedOnNotNull();
     }
 }

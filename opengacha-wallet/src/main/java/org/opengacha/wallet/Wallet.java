@@ -543,10 +543,16 @@ public final class Wallet {
 
     /** How much of the currency the player can spend now: lots not yet expired. */
     public Amount spendable(DSLContext dsl, PlayerId player, CurrencyId currency) {
+        return spendable(dsl, player, currency, Restriction.ANY);
+    }
+
+    /** As {@link #spendable(DSLContext, PlayerId, CurrencyId)}, counting only the lots the restriction allows. */
+    public Amount spendable(DSLContext dsl, PlayerId player, CurrencyId currency, Restriction restriction) {
         java.math.BigDecimal sum = dsl.select(org.jooq.impl.DSL.sum(CURRENCY_LOT.REMAINING))
                 .from(CURRENCY_LOT)
                 .where(CURRENCY_LOT.PLAYER_ID.eq(player.value()),
                         CURRENCY_LOT.CURRENCY_ID.eq(currency.value()),
+                        CURRENCY_LOT.KIND.in(java.util.Arrays.stream(LotKind.values()).filter(restriction::allows).map(LotKind::name).toList()),
                         CURRENCY_LOT.REMAINING.gt(0L),
                         CURRENCY_LOT.EXPIRES_AT.isNull().or(CURRENCY_LOT.EXPIRES_AT.gt(at(clock.instant()))))
                 .fetchOne(0, java.math.BigDecimal.class);

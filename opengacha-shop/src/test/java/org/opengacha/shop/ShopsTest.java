@@ -98,7 +98,9 @@ class ShopsTest {
         publish(SHOP_V1);
         clock.set(Instant.parse("2027-01-20T00:00:00Z")); // the banner is live in asia
         wallet = new Wallet(clock, new SeededRandom(1));
-        shops = new Shops(clock, new SeededRandom(2), versions, banners, wallet, new Inventory(clock, wallet));
+        shops = new Shops(clock, new SeededRandom(2), versions, banners, wallet, new Inventory(clock, wallet),
+                new org.opengacha.pricing.PlayerPolicies(clock, new org.opengacha.account.Accounts(clock, new SeededRandom(7)),
+                new org.opengacha.catalog.CatalogDocuments(clock), versions));
         player = data.player(asia);
     }
 
@@ -143,6 +145,23 @@ class ShopsTest {
 
     private static DomainError error(Runnable action) {
         return assertThatExceptionOfType(DomainException.class).isThrownBy(action::run).actual().error();
+    }
+
+    @Test
+    void whoOptedOutCannotTurnPaidCurrencyIntoPulls() {
+        importBundle(text -> text.replace("version: 1", "version: 2")
+                .replace("currency: exchange_dust, amount: 300", "currency: premium, amount: 160")
+                .replace("currency: exchange_star, amount: 180", "currency: premium, amount: 180"));
+        publish(new VersionRef("exchange_shop", 2));
+        CurrencyId premium = new CurrencyId("premium");
+        runner.inPlayerTransaction(player, tx -> wallet.grant(tx, Grant.paid(premium, 400, new SourceRef("order"),
+                org.opengacha.wallet.Platform.WEB, org.opengacha.common.value.Money.of(1, "USD"))));
+        runner.inPlayerTransaction(player, tx -> new org.opengacha.account.Accounts(clock, new SeededRandom(7)).optOutOfPaidRandom(tx, true));
+
+        assertThat(error(() -> buy("dust_ticket", null, 1))).isInstanceOf(DomainError.Restricted.class);
+        assertThat(buy("star_standard_5", null, 1).spend().paid().value()).as("an item is no gamble").isEqualTo(180);
+        give(premium, 160);
+        assertThat(buy("dust_ticket", null, 1).spend().free().value()).isEqualTo(160);
     }
 
     @Test
