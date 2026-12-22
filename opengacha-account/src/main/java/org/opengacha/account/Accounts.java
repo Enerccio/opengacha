@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.Actor;
@@ -69,6 +70,7 @@ public final class Accounts {
         if (linked == 0) {
             throw conflict(identity, region); // created concurrently; this transaction rolls back
         }
+        Events.of(clock, "account_created").player(id).record(dsl);
         return find(dsl, id).orElseThrow();
     }
 

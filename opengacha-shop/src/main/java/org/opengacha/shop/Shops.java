@@ -18,6 +18,7 @@ import java.util.UUID;
 import org.jooq.DSLContext;
 import org.jooq.Record2;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.catalog.BannerStatus;
 import org.opengacha.catalog.BannerView;
 import org.opengacha.catalog.Banners;
@@ -248,6 +249,9 @@ public final class Shops {
                     .set(SHOP_LIMIT.UPDATED_AT, at)
                     .execute();
         }
+        Events.of(now, "shop_purchase_made").player(tx).ref(purchaseId).with("shop", shopId).with("shop_version", shop.version())
+                .with("offer", offerId).with("quantity", quantity).with("item", item).with("currency", currency).with("amount", amount)
+                .with("price_currency", offer.price().currency()).with("paid", spend.paid()).with("free", spend.free()).record(dsl);
         return new Purchase(purchaseId, shopId, shop.version(), offerId, quantity, item, acquisitions, currency, granted,
                 offer.price(), spend, terms.showsEstimates() ? estimate : null, now);
     }

@@ -3,9 +3,9 @@ package org.opengacha.server.rewards;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.config.CampaignDef;
+import org.opengacha.server.web.BearerTokens;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -22,8 +22,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 record RewardsProperties(@Nullable Map<String, Service> services, @Nullable PromoCodeSettings promoCodes, @Nullable Notices notices,
         @Nullable Duration jobInterval) {
 
-    private static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9_-]{0,62}");
-    private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
 
     /** @param tokenSha256 SHA-256 (hex) of the tokens it may present; two while one replaces the other */
     record Service(@Nullable List<String> tokenSha256) {}
@@ -53,27 +51,12 @@ record RewardsProperties(@Nullable Map<String, Service> services, @Nullable Prom
         }
     }
 
-    /** Service names by token hash. */
-    Map<String, String> tokens() {
-        Map<String, String> tokens = new java.util.HashMap<>();
-        (services == null ? Map.<String, Service>of() : services).forEach((name, service) -> {
-            String path = "opengacha.rewards.services." + name;
-            if (!NAME.matcher(name).matches()) {
-                throw new IllegalStateException(path + ": a service name has lower-case letters, digits, _ and -");
-            }
-            if (service.tokenSha256() == null || service.tokenSha256().isEmpty()) {
-                throw new IllegalStateException(path + ".token-sha256 is required");
-            }
-            for (String hash : service.tokenSha256()) {
-                if (!HASH.matcher(hash).matches()) {
-                    throw new IllegalStateException(path + ".token-sha256 must be SHA-256 in lower-case hex, not the token itself");
-                }
-                if (tokens.putIfAbsent(hash, name) != null) {
-                    throw new IllegalStateException(path + ".token-sha256: every service needs a token of its own");
-                }
-            }
-        });
-        return Map.copyOf(tokens);
+    BearerTokens tokens() {
+        BearerTokens tokens = new BearerTokens("opengacha.rewards.services");
+        if (services != null) {
+            services.forEach((name, service) -> tokens.add(name, service.tokenSha256()));
+        }
+        return tokens;
     }
 
     PromoCodeSettings promo() {

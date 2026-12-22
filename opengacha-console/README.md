@@ -10,7 +10,9 @@ An optional operator console: the OpenGacha server plus a web UI under `/console
 - **Jurisdictions**: jurisdiction policy versions, and a preview of what a player in a given country, of a given age, would see and may do.
 - **Drops**: drop type versions, with the chances of what is inside.
 - **Mail campaigns, Promo codes**: approve, publish and cancel campaigns, see how many were claimed, and generate single-use codes (shown once).
-- **Players**: search by ID or display name. A player's page shows the wallet, ledger, items, pulls, shop and store purchases, debts, pity counters and account log. It also lists their mail and drops. Admins can send the player mail, grant through the audited `admin_grant` source, change the account class, jurisdiction and age status, and disable, enable or flag the account.
+- **Approvals**: grants and mail an admin proposed because they are more than one person may give alone.
+- **Events**: what happened, filtered by type, player or operator, and how far the receivers of events are.
+- **Players**: search by ID or display name. A player's page shows the wallet, ledger, items, pulls, shop and store purchases, debts, pity counters and account log. It also lists their mail and drops. Admins can send the player mail or propose it to a second admin, grant through the audited `admin_grant` source, change the account class, jurisdiction and age status, and disable, enable or flag the account.
 - **Demo store** (off by default): the player side, played as any player. Create a demo player, buy the configured store products with simulated purchases, refund them to see the clawback policy work, pull on live banners (with their odds), buy from shops, claim mail, redeem codes, open chests and see the collection. Every action goes through the same services as the player API. Simulated purchases are credited as real ones, marked as tests, so never enable the demo store on a server with real players.
 
 ## Configuration

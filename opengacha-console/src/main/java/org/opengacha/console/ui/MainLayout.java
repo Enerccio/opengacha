@@ -21,6 +21,8 @@ import org.opengacha.console.catalog.PoliciesView;
 import org.opengacha.console.catalog.PricesView;
 import org.opengacha.console.catalog.RateTablesView;
 import org.opengacha.console.catalog.ShopsView;
+import org.opengacha.console.operations.ApprovalsView;
+import org.opengacha.console.operations.EventsView;
 import org.opengacha.console.players.PlayersView;
 import org.opengacha.console.rewards.MailCampaignsView;
 import org.opengacha.console.rewards.PromoCodesView;
@@ -56,6 +58,8 @@ public class MainLayout extends AppLayout {
         operations.addItem(new SideNavItem("Players", PlayersView.class, VaadinIcon.USERS.create()));
         operations.addItem(new SideNavItem("Mail campaigns", MailCampaignsView.class, VaadinIcon.ENVELOPE.create()));
         operations.addItem(new SideNavItem("Promo codes", PromoCodesView.class, VaadinIcon.TICKET.create()));
+        operations.addItem(new SideNavItem("Approvals", ApprovalsView.class, VaadinIcon.CHECK_CIRCLE.create()));
+        operations.addItem(new SideNavItem("Events", EventsView.class, VaadinIcon.LIST.create()));
         addToDrawer(catalog, operations);
         if (properties.demoStoreEnabled()) {
             SideNav demo = new SideNav("Demo");

@@ -326,7 +326,7 @@ public class Pull extends TableImpl<PullRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.PULL_BATCH_IDX, Indexes.PULL_PLAYER_IDX);
+        return Arrays.asList(Indexes.PULL_BATCH_IDX, Indexes.PULL_CREATED_IDX, Indexes.PULL_PLAYER_IDX);
     }
 
     @Override

@@ -79,7 +79,7 @@ public class ShopsView extends VerticalLayout {
             actions.add(new Button("Approve", click -> act(dsl -> versions.approve(dsl, ref, Actions.actor(authentication)), "Approved " + ref)));
         }
         if (state == VersionState.APPROVED) {
-            actions.add(new Button("Reject", click -> act(dsl -> versions.reject(dsl, ref), "Back to draft: " + ref)));
+            actions.add(new Button("Reject", click -> act(dsl -> versions.reject(dsl, ref, Actions.actor(authentication)), "Back to draft: " + ref)));
             actions.add(new Button("Publish", click -> act(dsl -> versions.publish(dsl, ref, Actions.actor(authentication)), "Published " + ref)));
         }
         return actions;

@@ -8,10 +8,12 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.jooq.DSLContext;
 import org.jooq.UpdateSetMoreStep;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.Actor;
@@ -24,6 +26,9 @@ import org.opengacha.persistence.jooq.tables.records.PlayerRecord;
  * who made it and why (design §11.5).
  */
 public final class AccountAdministration {
+
+    /** Fields whose values may leave the server; of the others, such as the age, an event only says that they changed. */
+    private static final Set<String> PLAIN_FIELDS = Set.of("account_class", "disabled", "flagged", "paid_random_opt_out");
 
     private final Clock clock;
 
@@ -143,5 +148,9 @@ public final class AccountAdministration {
                 .set(ACCOUNT_CHANGE.CHANGED_BY, actor.id())
                 .set(ACCOUNT_CHANGE.CHANGED_AT, now)
                 .execute();
+        boolean shown = PLAIN_FIELDS.contains(field);
+        Events event = Events.of(clock, "account_changed").player(tx).with("field", field)
+                .with("old", shown ? oldValue : null).with("new", shown ? newValue : null);
+        (actor.id().startsWith("player:") ? event.by(actor) : event.audit(actor)).record(tx.dsl());
     }
 }

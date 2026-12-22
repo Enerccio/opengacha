@@ -44,6 +44,16 @@ public sealed interface GrantLine {
         }).toList();
     }
 
+    /** Lines as JSON text, the way the database holds them. */
+    static String write(List<GrantLine> lines) {
+        return Db.write(lines);
+    }
+
+    /** Lines written by {@link #write}. */
+    static List<GrantLine> read(String json) {
+        return Db.read(json);
+    }
+
     static GrantLine currency(String currency, long amount) {
         return new Currency(new CurrencyId(currency), amount);
     }

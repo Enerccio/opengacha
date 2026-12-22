@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.catalog.CatalogDocuments;
 import org.opengacha.common.id.Actor;
 import org.opengacha.common.id.PlayerId;
@@ -91,6 +92,8 @@ public final class Drops {
         row.setOpenedAt(Db.now(clock));
         row.setAbandonAt(def.abandonAfter() == null ? null : Db.at(clock.instant().plus(def.abandonAfter())));
         row.insert();
+        Events.of(clock, "drop_opened").player(tx).by(actor).ref(row.getDropId()).with("source", source).with("source_ref", ref)
+                .with("drop_type", type).with("items", Db.items(lines)).record(dsl);
         return view(row);
     }
 
@@ -115,7 +118,7 @@ public final class Drops {
 
     private DropView claim(PlayerTransaction tx, RewardDropRecord row, Actor actor) {
         if (row.getState().equals(State.OPEN.name())) {
-            collect(tx, row, actor);
+            collect(tx, row, actor, "drop_claimed");
         }
         return view(row);
     }
@@ -191,22 +194,23 @@ public final class Drops {
 
     private void close(PlayerTransaction tx, RewardDropRecord row, Actor actor) {
         switch (OnAbandon.valueOf(row.getOnAbandon())) {
-            case AUTO_COLLECT -> collect(tx, row, actor);
+            case AUTO_COLLECT -> collect(tx, row, actor, "drop_collected");
             case MAIL -> {
                 CampaignDef.Mail text = java.util.Objects.requireNonNull(type(tx.dsl(), row).mail());
                 row.setMailId(mailbox.send(tx, new MailRequest(grant(row), text.title(), text.body(), null)));
-                finish(row, State.MAILED, actor);
+                finish(tx, row, State.MAILED, actor, "drop_mailed");
             }
-            case EXPIRE -> finish(row, State.EXPIRED, actor);
+            case EXPIRE -> finish(tx, row, State.EXPIRED, actor, "drop_expired");
             case PERSIST -> {
                 // stays where it is
             }
         }
     }
 
-    private void collect(PlayerTransaction tx, RewardDropRecord row, Actor actor) {
+    /** @param event claimed if somebody picked it up, collected if it was left behind */
+    private void collect(PlayerTransaction tx, RewardDropRecord row, Actor actor, String event) {
         row.setGrantId(grants.grant(tx, grant(row)).grantId());
-        finish(row, State.CLAIMED, actor);
+        finish(tx, row, State.CLAIMED, actor, event);
     }
 
     private static GrantRequest grant(RewardDropRecord row) {
@@ -214,11 +218,12 @@ public final class Drops {
         return new GrantRequest(source, new SourceRef("drop:" + row.getDropId()), Db.read(row.getContents()), new Actor(source), null, null, null);
     }
 
-    private void finish(RewardDropRecord row, State state, Actor actor) {
+    private void finish(PlayerTransaction tx, RewardDropRecord row, State state, Actor actor, String event) {
         row.setState(state.name());
         row.setClosedAt(Db.now(clock));
         row.setClosedBy(actor.id());
         row.update();
+        Events.of(clock, event).player(tx).by(actor).ref(row.getDropId()).with("drop_type", row.getTypeId()).record(tx.dsl());
     }
 
     /** The type as it was when the drop opened. */

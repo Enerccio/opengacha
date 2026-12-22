@@ -24,15 +24,19 @@ import jakarta.annotation.security.PermitAll;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.opengacha.account.Account;
 import org.opengacha.account.AccountAdministration;
 import org.opengacha.account.AccountChange;
 import org.opengacha.account.AccountClass;
 import org.opengacha.account.Accounts;
 import org.opengacha.account.AgeStatus;
+import org.opengacha.admin.AdminGrants;
 import org.opengacha.admin.CatalogOverview;
+import org.opengacha.admin.RoleLimits;
 import org.opengacha.common.id.PlayerId;
 import org.opengacha.console.Roles;
 import org.opengacha.console.ui.Actions;
@@ -49,13 +53,12 @@ import org.opengacha.pricing.PlayerPolicies;
 import org.opengacha.pricing.PurchaseValues;
 import org.opengacha.persistence.region.RegionStore;
 import org.opengacha.rewards.GrantLine;
-import org.opengacha.rewards.GrantRequest;
 import org.opengacha.rewards.DropView;
 import org.opengacha.rewards.Drops;
-import org.opengacha.rewards.MailRequest;
 import org.opengacha.rewards.MailView;
 import org.opengacha.rewards.Mailbox;
-import org.opengacha.rewards.Grants;
+import org.opengacha.server.admin.AdminProperties;
+import org.opengacha.server.admin.AdminRole;
 import org.opengacha.shop.PurchaseSummary;
 import org.opengacha.shop.Shops;
 import org.opengacha.wallet.BalanceView;
@@ -80,7 +83,8 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private final Payments payments;
     private final PlayerPolicies policies;
     private final PurchaseValues values;
-    private final Grants grants;
+    private final AdminGrants grants;
+    private final RoleLimits limits;
     private final Mailbox mailbox;
     private final Drops drops;
     private final CatalogOverview catalog;
@@ -89,7 +93,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
     private PlayerId player;
 
     public PlayerView(TransactionRunner transactions, Accounts accounts, AccountAdministration administration, Wallet wallet,
-            Inventory inventory, Gacha gacha, Shops shops, Payments payments, PlayerPolicies policies, PurchaseValues values, Grants grants,
+            Inventory inventory, Gacha gacha, Shops shops, Payments payments, PlayerPolicies policies, PurchaseValues values, AdminGrants grants, AdminProperties admin,
             Mailbox mailbox, Drops drops, CatalogOverview catalog,
             AuthenticationContext authentication, RegionStore regions) {
         this.regions = regions;
@@ -104,6 +108,7 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         this.policies = policies;
         this.values = values;
         this.grants = grants;
+        this.limits = admin.limits(Set.of(AdminRole.ADMIN)); // what the API allows the same role
         this.mailbox = mailbox;
         this.drops = drops;
         this.catalog = catalog;
@@ -256,18 +261,30 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         com.vaadin.flow.component.textfield.IntegerField amount = new com.vaadin.flow.component.textfield.IntegerField("Amount");
         amount.setMin(1);
         TextField reason = new TextField("Reason");
-        java.util.UUID ref = java.util.UUID.randomUUID(); // one form, one mail, however often it is clicked
-        Button send = new Button("Send mail", click -> {
+        String ref = "console:" + UUID.randomUUID(); // one form, one mail, however often it is clicked
+        java.util.function.Supplier<AdminGrants.@Nullable Request> request = () -> {
             if (currency.getValue() != null && (amount.getValue() == null || amount.getValue() < 1)) {
                 Actions.error("Say how much " + currency.getValue() + " to attach");
-                return;
+                return null;
             }
             List<GrantLine> lines = currency.getValue() == null ? List.of()
                     : List.of(GrantLine.currency(currency.getValue(), amount.getValue()));
-            change(tx -> mailbox.send(tx, new MailRequest(new GrantRequest("mail", new org.opengacha.common.id.SourceRef("console:" + ref), lines,
-                    Actions.actor(authentication), null, blankToNull(reason.getValue()), null), title.getValue(), body.getValue(), null)) != null);
+            return new AdminGrants.Request(lines, blankToNull(reason.getValue()), null);
+        };
+        Button send = new Button("Send mail", click -> {
+            AdminGrants.Request what = request.get();
+            if (what != null) {
+                change(tx -> grants.mail(tx, ref, what, new AdminGrants.Text(title.getValue(), body.getValue(), null),
+                        Actions.actor(authentication), limits) != null);
+            }
         });
-        HorizontalLayout form = new HorizontalLayout(title, body, currency, amount, reason, send);
+        Button propose = new Button("Propose", click -> {
+            AdminGrants.Request what = request.get();
+            if (what != null) {
+                propose(what, new AdminGrants.Text(title.getValue(), body.getValue(), null));
+            }
+        });
+        HorizontalLayout form = new HorizontalLayout(title, body, currency, amount, reason, send, propose);
         form.setAlignItems(com.vaadin.flow.component.orderedlayout.FlexComponent.Alignment.BASELINE);
         form.setWrap(true);
         return form;
@@ -377,25 +394,43 @@ public class PlayerView extends VerticalLayout implements BeforeEnterObserver {
         amount.setValue(1);
         TextField reason = new TextField("Reason");
         TextField ticket = new TextField("Ticket");
-        Button grant = new Button("Grant", click -> {
-            if (amount.getValue() == null || amount.getValue() < 1) {
-                Actions.error("Enter an amount");
-                return;
+        String ref = "console:" + UUID.randomUUID(); // one form, one grant, however often it is clicked
+        java.util.function.Supplier<AdminGrants.@Nullable Request> request = () -> {
+            boolean ofCurrency = kind.getValue().equals("Currency");
+            if (amount.getValue() == null || amount.getValue() < 1 || (ofCurrency ? currency : item).getValue() == null) {
+                Actions.error("Choose what to grant, and how much");
+                return null;
             }
-            GrantLine line = kind.getValue().equals("Currency")
-                    ? new GrantLine.Currency(new org.opengacha.common.id.CurrencyId(currency.getValue()), amount.getValue())
-                    : new GrantLine.Item(new org.opengacha.common.id.ItemId(item.getValue()), amount.getValue());
-            GrantRequest request = new GrantRequest("admin_grant", new org.opengacha.common.id.SourceRef("console:" + UUID.randomUUID()),
-                    List.of(line), Actions.actor(authentication), null, blankToNull(reason.getValue()), blankToNull(ticket.getValue()));
-            if (Actions.run(() -> transactions.inPlayerTransaction(player, tx -> grants.grant(tx, request)), "Granted")) {
+            return new AdminGrants.Request(List.of(ofCurrency ? GrantLine.currency(currency.getValue(), amount.getValue())
+                    : GrantLine.item(item.getValue(), amount.getValue())), blankToNull(reason.getValue()), blankToNull(ticket.getValue()));
+        };
+        Button grant = new Button("Grant", click -> {
+            AdminGrants.Request what = request.get();
+            if (what != null && Actions.run(() -> transactions.inPlayerTransaction(player, tx ->
+                    grants.grant(tx, ref, what, Actions.actor(authentication), limits)), "Granted")) {
                 render();
+            }
+        });
+        Button propose = new Button("Propose", click -> {
+            AdminGrants.Request what = request.get();
+            if (what != null) {
+                propose(what, null);
             }
         });
         grant.addThemeVariants(ButtonVariant.PRIMARY);
         FormLayout form = new FormLayout(kind, currency, item, amount, reason, ticket);
         VerticalLayout layout = new VerticalLayout(new Paragraph("Grants use the admin_grant source and its policy: what it may "
-                + "grant, its limits, required fields and the approval threshold."), form, grant);
+                + "grant, its limits, required fields and the approval threshold. For more than you may give alone, propose it; a second admin "
+                + "decides under Approvals."), form, new HorizontalLayout(grant, propose));
         return layout;
+    }
+
+    /** Asks a second admin; nothing is given until they approve. */
+    private void propose(AdminGrants.Request request, AdminGrants.@Nullable Text mail) {
+        if (Actions.run(() -> transactions.inPlayerTransaction(player, tx -> grants.propose(tx, request, mail, Actions.actor(authentication))),
+                "Proposed. A second admin finds it under Approvals")) {
+            render();
+        }
     }
 
     private Component classForm(AccountClass current) {

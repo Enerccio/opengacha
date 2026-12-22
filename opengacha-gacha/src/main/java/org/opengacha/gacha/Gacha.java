@@ -23,6 +23,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.catalog.BannerView;
 import org.opengacha.catalog.Banners;
 import org.opengacha.catalog.PullPricing;
@@ -164,7 +165,30 @@ public final class Gacha {
         for (PityPoolId pool : pools) {
             savePity(dsl, player, pool, result.states().get(pool), at);
         }
-        return new PullBatch(batchId, bannerId, banner.rates().ref(), banner.bindingId(), payments, pulls, now);
+        PullBatch batch = new PullBatch(batchId, bannerId, banner.rates().ref(), banner.bindingId(), payments, pulls, now);
+        record(tx, batch);
+        return batch;
+    }
+
+    private static void record(PlayerTransaction tx, PullBatch batch) {
+        List<Map<String, Object>> rolls = new ArrayList<>();
+        batch.pulls().forEach(pull -> describe(pull, rolls));
+        Events.of(batch.at(), "pulls_made").player(tx).ref(batch.batchId())
+                .with("banner", batch.banner())
+                .with("rate_table", batch.rates().id())
+                .with("rate_table_version", batch.rates().version())
+                .with("binding_id", batch.bindingId())
+                .with("cost", batch.payments().stream().map(payment -> Events.map("currency", payment.currency(), "pulls", payment.pulls(),
+                        "paid", payment.spend().paid(), "free", payment.spend().free())).toList())
+                .with("pulls", rolls).record(tx.dsl());
+    }
+
+    /** The pull, then the secondary rolls it caused. */
+    private static void describe(PullResult pull, List<Map<String, Object>> into) {
+        into.add(Events.map("pull_id", pull.pullId(), "parent_pull_id", pull.parentPullId(), "kind", pull.kind(), "item", pull.item(),
+                "rarity", pull.rarity(), "featured", pull.featured(), "pity", pull.pityTriggered(),
+                "outcome", pull.acquisition() == null ? null : pull.acquisition().outcome()));
+        pull.secondary().forEach(child -> describe(child, into));
     }
 
     /**

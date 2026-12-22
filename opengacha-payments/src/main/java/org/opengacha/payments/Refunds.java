@@ -18,6 +18,7 @@ import java.util.function.BiConsumer;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.account.AccountAdministration;
+import org.opengacha.audit.Events;
 import org.opengacha.common.id.Actor;
 import org.opengacha.common.id.CurrencyId;
 import org.opengacha.common.id.PlayerId;
@@ -316,6 +317,8 @@ public final class Refunds {
                 .set(REFUND_LOG.AMOUNT, amount)
                 .set(REFUND_LOG.CREATED_AT, Payments.at(clock.instant()))
                 .execute();
+        Events.of(clock, "refund_" + kind.toLowerCase(java.util.Locale.ROOT)).player(tx).by(SYSTEM).with("incident_id", incident)
+                .with("refund_event_id", event).with("currency", currency).with("amount", amount).record(tx.dsl());
     }
 
     // ---------------------------------------------------------------- grace periods

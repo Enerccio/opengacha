@@ -14,6 +14,7 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -34,6 +35,7 @@ import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.opengacha.persistence.jooq.DefaultSchema;
+import org.opengacha.persistence.jooq.Indexes;
 import org.opengacha.persistence.jooq.Keys;
 import org.opengacha.persistence.jooq.tables.GrantRecord.GrantRecordPath;
 import org.opengacha.persistence.jooq.tables.Player.PlayerPath;
@@ -210,6 +212,11 @@ public class Mail extends TableImpl<MailRecord> {
     @Override
     public Schema getSchema() {
         return aliased() ? null : DefaultSchema.DEFAULT_SCHEMA;
+    }
+
+    @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.MAIL_ACTOR_IDX);
     }
 
     @Override

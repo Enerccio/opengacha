@@ -19,6 +19,7 @@ import org.jooq.Record1;
 import org.jooq.Record2;
 import org.jooq.impl.DSL;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.CurrencyId;
@@ -148,6 +149,8 @@ public final class Inventory {
                 grants.add(wallet.grant(tx, Grant.free(new CurrencyId(grant.value1()), grant.value2(), SourceType.ACQUISITION, ref)));
             }
         }
+        Events.of(clock, "item_acquired").player(tx).ref(acquisitionId).with("item", item).with("outcome", outcome).with("copies", after)
+                .with("source_type", sourceType).with("source_ref", sourceRef).record(dsl);
         return new ItemAcquired(acquisitionId, item, outcome, before, after, rulesId, version, grants);
     }
 

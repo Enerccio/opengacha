@@ -100,7 +100,7 @@ class CampaignGrid extends Grid<Campaign> {
             case DRAFT -> actions.add(new Button("Approve", click ->
                     act(dsl -> campaigns.approve(dsl, kind, id, Actions.actor(authentication)), "Approved " + id)));
             case APPROVED -> actions.add(
-                    new Button("Reject", click -> act(dsl -> campaigns.reject(dsl, kind, id), "Back to draft: " + id)),
+                    new Button("Reject", click -> act(dsl -> campaigns.reject(dsl, kind, id, Actions.actor(authentication)), "Back to draft: " + id)),
                     new Button("Publish", click -> act(dsl -> campaigns.publish(dsl, kind, id, Actions.actor(authentication)), "Published " + id)));
             case PUBLISHED -> {
                 extraActions.accept(campaign, actions);

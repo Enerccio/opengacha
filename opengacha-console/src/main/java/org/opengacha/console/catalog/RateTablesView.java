@@ -68,7 +68,7 @@ public class RateTablesView extends VerticalLayout {
         if (state == VersionState.APPROVED) {
             actions.add(new Button("Reject", click -> {
                 Actions.run(() -> transactions.inTransaction(dsl -> {
-                    versions.reject(dsl, ref);
+                    versions.reject(dsl, ref, Actions.actor(authentication));
                     return null;
                 }), "Back to draft: " + ref);
                 refresh();

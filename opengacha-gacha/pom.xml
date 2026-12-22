@@ -25,6 +25,10 @@
         </dependency>
         <dependency>
             <groupId>org.opengacha</groupId>
+            <artifactId>opengacha-audit</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opengacha</groupId>
             <artifactId>opengacha-engine</artifactId>
         </dependency>
         <dependency>

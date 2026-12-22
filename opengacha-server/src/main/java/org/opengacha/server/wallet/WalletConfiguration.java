@@ -17,8 +17,8 @@ import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
 /**
- * Wires the wallet and schedules lot expiry every {@code opengacha.wallet.expiry-interval}. The
- * job is idempotent, so every server can run it.
+ * Wires the wallet and schedules lot expiry and the end of banners' currencies every
+ * {@code opengacha.wallet.expiry-interval}. The jobs are idempotent, so every server can run them.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
@@ -63,6 +63,13 @@ class WalletConfiguration {
                 } while (players == PLAYERS_PER_BATCH);
             } catch (RuntimeException e) {
                 LOG.error("Lot expiry failed; it will be retried", e);
+            }
+        }, interval);
+        registrar.addFixedDelayTask(() -> {
+            try {
+                jobs.endBannerScopes().forEach(ended -> LOG.info("Ended currency {} in region {}: {} players", ended.currency(), ended.region(), ended.players()));
+            } catch (RuntimeException e) {
+                LOG.error("Ending the currencies of ended banners failed; it will be retried", e);
             }
         }, interval);
     }

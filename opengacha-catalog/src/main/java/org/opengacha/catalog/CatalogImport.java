@@ -39,6 +39,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
+import org.opengacha.audit.Events;
 import org.opengacha.common.id.CounterKey;
 import org.opengacha.common.id.Tag;
 import org.opengacha.config.BannerDef;
@@ -131,6 +132,10 @@ public final class CatalogImport {
         config.campaigns().forEach(run::campaign);
         if (!run.problems.isEmpty()) {
             throw Db.conflict("The configuration cannot be imported", run.problems);
+        }
+        if (!run.created.isEmpty() || !run.updated.isEmpty() || !run.deprecated.isEmpty()) {
+            Events.of(clock, "catalog_imported").audit(actor).with("created", run.created).with("updated", run.updated)
+                    .with("deprecated", run.deprecated).record(dsl);
         }
         return new ImportReport(run.created, run.updated, run.unchanged, run.deprecated);
     }

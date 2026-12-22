@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.account.Account;
+import org.opengacha.audit.Events;
 import org.opengacha.common.id.Actor;
 import org.opengacha.config.CampaignDef;
 import org.opengacha.config.CampaignDef.Kind;
@@ -53,16 +54,18 @@ public final class Campaigns {
         row.setApprovedAt(Db.now(clock));
         check(dsl, read(row));
         row.store();
+        record(dsl, row, approver);
     }
 
     /** Sends an approved campaign back to draft. */
-    public void reject(DSLContext dsl, Kind kind, String id) {
+    public void reject(DSLContext dsl, Kind kind, String id, Actor actor) {
         CampaignRecord row = row(dsl, kind, id);
         require(row, State.APPROVED, "rejected");
         row.setState(State.DRAFT.name());
         row.setApprovedBy(null);
         row.setApprovedAt(null);
         row.store();
+        record(dsl, row, actor);
     }
 
     /** Publishes an approved campaign: players can claim it from its start on. */
@@ -86,6 +89,7 @@ public final class Campaigns {
         row.setPublishedBy(publisher.id());
         row.setPublishedAt(Db.now(clock));
         row.store();
+        record(dsl, row, publisher);
     }
 
     /** Ends a published campaign now. What players already claimed is theirs. */
@@ -100,6 +104,7 @@ public final class Campaigns {
         row.setCancelledAt(Db.now(clock));
         row.setCancelReason(reason.strip());
         row.store();
+        record(dsl, row, actor);
     }
 
     /** The published promo campaign with a shared code, whether or not it is open now. */
@@ -137,6 +142,11 @@ public final class Campaigns {
                 throw Db.conflict(def.kind().label() + " " + def.id() + " is for unknown region " + region);
             }
         }
+    }
+
+    private void record(DSLContext dsl, CampaignRecord row, Actor actor) {
+        Events.of(clock, "campaign_changed").audit(actor).ref(row.getCampaignId()).with("kind", Kind.valueOf(row.getKind()))
+                .with("state", State.valueOf(row.getState())).with("reason", row.getCancelReason()).record(dsl);
     }
 
     private static Campaign read(CampaignRecord row) {

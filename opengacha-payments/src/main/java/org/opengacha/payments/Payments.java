@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.UUID;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.CurrencyId;
@@ -112,6 +113,12 @@ public final class Payments {
                     platform, null, null));
             lines.add(new CreditOutcome.Line(line.currency(), line.paid(), line.granted(), result.debtPaid().value()));
         }
+        Events.of(clock, "store_purchase_credited").player(tx).ref(id).with("platform", platform).with("product", listing.getProductId())
+                .with("quantity", purchase.quantity()).with("sandbox", purchase.sandbox())
+                .with("price_minor", purchase.price() == null ? null : purchase.price().minorUnits())
+                .with("price_currency", purchase.price() == null ? null : purchase.price().currency().getCurrencyCode())
+                .with("granted", lines.stream().map(line -> Events.map("currency", line.currency(), "paid", line.paid(), "amount", line.granted())).toList())
+                .record(dsl);
         return new CreditOutcome(id, listing.getProductId(), purchase.quantity(), lines, false);
     }
 

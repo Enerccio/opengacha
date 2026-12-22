@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.CurrencyId;
@@ -438,6 +439,8 @@ public final class Wallet {
             entries.add(ledger(dsl, txn, player, id, -total, after, LedgerReason.EXPIRY, SourceType.EXPIRY, EXPIRY_REF,
                     null, null, now));
         });
+        Events.of(now, "currency_expired").player(tx).ref(txn)
+                .with("currencies", entries.stream().map(e -> Events.map("currency", e.currency(), "amount", -e.delta())).toList()).record(dsl);
         return entries;
     }
 

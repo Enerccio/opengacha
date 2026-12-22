@@ -55,7 +55,7 @@ class DocumentGrid extends LifecycleGrid {
                     "Approved " + name)));
         }
         if (state == VersionState.APPROVED) {
-            actions.add(new Button("Reject", click -> act(dsl -> documents.reject(dsl, kind, row.version()), "Back to draft: " + name)));
+            actions.add(new Button("Reject", click -> act(dsl -> documents.reject(dsl, kind, row.version(), Actions.actor(authentication)), "Back to draft: " + name)));
             actions.add(new Button("Publish", click -> act(dsl -> documents.publish(dsl, kind, row.version(), Actions.actor(authentication)),
                     "Published " + name)));
         }

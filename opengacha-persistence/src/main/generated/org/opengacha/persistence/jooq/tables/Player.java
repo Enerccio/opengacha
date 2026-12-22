@@ -42,6 +42,8 @@ import org.opengacha.persistence.jooq.tables.Balance.BalancePath;
 import org.opengacha.persistence.jooq.tables.Currency.CurrencyPath;
 import org.opengacha.persistence.jooq.tables.CurrencyLot.CurrencyLotPath;
 import org.opengacha.persistence.jooq.tables.Debt.DebtPath;
+import org.opengacha.persistence.jooq.tables.Event.EventPath;
+import org.opengacha.persistence.jooq.tables.GrantProposal.GrantProposalPath;
 import org.opengacha.persistence.jooq.tables.GrantRecord.GrantRecordPath;
 import org.opengacha.persistence.jooq.tables.Idempotency.IdempotencyPath;
 import org.opengacha.persistence.jooq.tables.InventoryItem.InventoryItemPath;
@@ -311,6 +313,31 @@ public class Player extends TableImpl<PlayerRecord> {
             _debt = new DebtPath(this, null, Keys.DEBT__DEBT_PLAYER_ID_FKEY.getInverseKey());
 
         return _debt;
+    }
+
+    private transient EventPath _event;
+
+    /**
+     * Get the implicit to-many join path to the <code>event</code> table
+     */
+    public EventPath event() {
+        if (_event == null)
+            _event = new EventPath(this, null, Keys.EVENT__EVENT_PLAYER_ID_FKEY.getInverseKey());
+
+        return _event;
+    }
+
+    private transient GrantProposalPath _grantProposal;
+
+    /**
+     * Get the implicit to-many join path to the <code>grant_proposal</code>
+     * table
+     */
+    public GrantProposalPath grantProposal() {
+        if (_grantProposal == null)
+            _grantProposal = new GrantProposalPath(this, null, Keys.GRANT_PROPOSAL__GRANT_PROPOSAL_PLAYER_ID_FKEY.getInverseKey());
+
+        return _grantProposal;
     }
 
     private transient GrantRecordPath _grantRecord;

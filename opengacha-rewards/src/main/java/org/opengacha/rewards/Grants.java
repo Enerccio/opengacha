@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.CurrencyId;
@@ -126,6 +127,9 @@ public final class Grants {
                 acquired.add(inventory.acquire(tx, item.item(), type, ref));
             }
         }
+        Events event = Events.of(clock, "grant_made").player(tx).ref(grantId).with("source", request.source()).with("source_ref", request.sourceRef())
+                .with("approved_by", request.approvedBy()).with("items", Db.items(request.lines()));
+        (type(request.source()).equals("admin_grant") ? event.audit(request.actor()) : event.by(request.actor())).record(dsl);
         return new GrantOutcome(grantId, false, granted, acquired);
     }
 

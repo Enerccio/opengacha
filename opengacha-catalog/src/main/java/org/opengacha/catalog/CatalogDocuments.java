@@ -45,16 +45,18 @@ public final class CatalogDocuments {
         row.setApprovedBy(approver.id());
         row.setApprovedAt(Db.now(clock));
         row.store();
+        Db.changed(dsl, clock, kind.name().toLowerCase(java.util.Locale.ROOT), "v" + version, row.getState(), approver);
     }
 
     /** Sends an approved version back to draft. */
-    public void reject(DSLContext dsl, Kind kind, int version) {
+    public void reject(DSLContext dsl, Kind kind, int version, Actor actor) {
         CatalogDocumentRecord row = row(dsl, kind, version);
         requireState(row, VersionState.APPROVED, "rejected");
         row.setState(VersionState.DRAFT.name());
         row.setApprovedBy(null);
         row.setApprovedAt(null);
         row.store();
+        Db.changed(dsl, clock, kind.name().toLowerCase(java.util.Locale.ROOT), "v" + version, row.getState(), actor);
     }
 
     /** Publishes an approved version, freezing it; it must be newer than the one in force. */
@@ -70,6 +72,7 @@ public final class CatalogDocuments {
         row.setPublishedBy(publisher.id());
         row.setPublishedAt(Db.now(clock));
         row.store();
+        Db.changed(dsl, clock, kind.name().toLowerCase(java.util.Locale.ROOT), "v" + version, row.getState(), publisher);
     }
 
     /** Any version, published or not, verified against its content hash. */

@@ -25,7 +25,10 @@ import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
 import org.opengacha.persistence.jooq.tables.Debt;
+import org.opengacha.persistence.jooq.tables.Event;
+import org.opengacha.persistence.jooq.tables.EventSink;
 import org.opengacha.persistence.jooq.tables.GrantLine;
+import org.opengacha.persistence.jooq.tables.GrantProposal;
 import org.opengacha.persistence.jooq.tables.GrantRecord;
 import org.opengacha.persistence.jooq.tables.GrantSource;
 import org.opengacha.persistence.jooq.tables.GrantSourceChange;
@@ -202,9 +205,28 @@ public class Tables {
     public static final Debt DEBT = Debt.DEBT;
 
     /**
+     * What happened, written in the transaction that did it. Delivered to the
+     * event sinks in order of position, then deleted after a while, except
+     * audit events, which are kept.
+     */
+    public static final Event EVENT = Event.EVENT;
+
+    /**
+     * How far each receiver of events has got. A server leases a sink while it
+     * delivers, so only one does at a time.
+     */
+    public static final EventSink EVENT_SINK = EventSink.EVENT_SINK;
+
+    /**
      * Append-only. What a grant contained: currency amounts and item copies.
      */
     public static final GrantLine GRANT_LINE = GrantLine.GRANT_LINE;
+
+    /**
+     * Grants and mail that one admin asked for and another must approve.
+     * Approving one makes the grant or sends the mail.
+     */
+    public static final GrantProposal GRANT_PROPOSAL = GrantProposal.GRANT_PROPOSAL;
 
     /**
      * Append-only. Every grant from a grant source (§11.4): idempotent per

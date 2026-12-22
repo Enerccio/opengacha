@@ -9,9 +9,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
+import org.opengacha.common.id.Actor;
 
 /** Small helpers shared by the catalog stores. */
 final class Db {
@@ -52,6 +55,11 @@ final class Db {
 
     static DomainException forbidden(String message) {
         return new DomainException(new DomainError.Forbidden(message));
+    }
+
+    /** Records an approval, a rejection (back to DRAFT) or a publication. */
+    static void changed(DSLContext dsl, Clock clock, String kind, Object ref, String state, Actor actor) {
+        Events.of(clock, "catalog_changed").audit(actor).ref(ref).with("kind", kind).with("state", VersionState.valueOf(state)).record(dsl);
     }
 
     static String requireReason(@Nullable String reason, String what) {

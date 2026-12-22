@@ -23,6 +23,7 @@ import org.jooq.impl.DSL;
 import org.jspecify.annotations.Nullable;
 import org.opengacha.account.Account;
 import org.opengacha.account.Accounts;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.Actor;
@@ -123,6 +124,7 @@ public final class PromoCodes {
                 rows.clear();
             }
         }
+        Events.of(clock, "promo_codes_generated").audit(actor).ref(campaignId).with("batch", batch).with("codes", count).record(dsl);
         return codes;
     }
 
@@ -186,6 +188,7 @@ public final class PromoCodes {
                 .returningResult(PROMO_REDEMPTION.REDEMPTION_ID)
                 .fetchSingle().value1();
         grants.grant(tx, campaign.grant("promo:" + def.id() + ":" + id));
+        Events.of(clock, "promo_code_redeemed").player(tx).ref(def.id()).with("redemption_id", id).with("platform", platform).record(dsl);
         return new Redemption(id, def.id(), GrantLine.of(def.rewards()), now.toInstant());
     }
 

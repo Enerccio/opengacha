@@ -14,6 +14,7 @@ import java.util.UUID;
 import org.jooq.DSLContext;
 import org.opengacha.account.Account;
 import org.opengacha.account.Accounts;
+import org.opengacha.audit.Events;
 import org.opengacha.common.id.Actor;
 import org.opengacha.common.id.PlayerId;
 import org.opengacha.common.id.SourceRef;
@@ -91,6 +92,8 @@ public final class Mailbox {
                 .set(MAIL.CREATED_AT, Db.now(clock))
                 .set(MAIL.EXPIRES_AT, request.expiresAt() == null ? null : Db.at(request.expiresAt()))
                 .execute();
+        Events.of(clock, "mail_sent").player(tx).by(grant.actor()).ref(id).with("source", grant.source()).with("source_ref", grant.sourceRef())
+                .with("approved_by", grant.approvedBy()).with("items", Db.items(grant.lines())).record(tx.dsl());
         return id;
     }
 
@@ -143,6 +146,7 @@ public final class Mailbox {
         }
         row.setClaimedAt(Db.now(clock));
         row.update();
+        Events.of(clock, "mail_claimed").player(tx).ref(mailId).with("grant_id", row.getGrantId()).record(tx.dsl());
         return view(row);
     }
 
@@ -169,6 +173,7 @@ public final class Mailbox {
                 .set(MAIL_CLAIM.GRANT_ID, grantId)
                 .set(MAIL_CLAIM.CLAIMED_AT, Db.at(now))
                 .execute();
+        Events.of(now, "mail_claimed").player(tx).ref(id).with("campaign", id).with("grant_id", grantId).record(dsl);
         return view(campaign, now);
     }
 

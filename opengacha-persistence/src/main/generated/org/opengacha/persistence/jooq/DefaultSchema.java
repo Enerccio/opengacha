@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.jooq.Catalog;
+import org.jooq.Sequence;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
@@ -32,7 +33,10 @@ import org.opengacha.persistence.jooq.tables.Currency;
 import org.opengacha.persistence.jooq.tables.CurrencyLot;
 import org.opengacha.persistence.jooq.tables.CurrencyScopeEnd;
 import org.opengacha.persistence.jooq.tables.Debt;
+import org.opengacha.persistence.jooq.tables.Event;
+import org.opengacha.persistence.jooq.tables.EventSink;
 import org.opengacha.persistence.jooq.tables.GrantLine;
+import org.opengacha.persistence.jooq.tables.GrantProposal;
 import org.opengacha.persistence.jooq.tables.GrantRecord;
 import org.opengacha.persistence.jooq.tables.GrantSource;
 import org.opengacha.persistence.jooq.tables.GrantSourceChange;
@@ -216,9 +220,28 @@ public class DefaultSchema extends SchemaImpl {
     public final Debt DEBT = Debt.DEBT;
 
     /**
+     * What happened, written in the transaction that did it. Delivered to the
+     * event sinks in order of position, then deleted after a while, except
+     * audit events, which are kept.
+     */
+    public final Event EVENT = Event.EVENT;
+
+    /**
+     * How far each receiver of events has got. A server leases a sink while it
+     * delivers, so only one does at a time.
+     */
+    public final EventSink EVENT_SINK = EventSink.EVENT_SINK;
+
+    /**
      * Append-only. What a grant contained: currency amounts and item copies.
      */
     public final GrantLine GRANT_LINE = GrantLine.GRANT_LINE;
+
+    /**
+     * Grants and mail that one admin asked for and another must approve.
+     * Approving one makes the grant or sends the mail.
+     */
+    public final GrantProposal GRANT_PROPOSAL = GrantProposal.GRANT_PROPOSAL;
 
     /**
      * Append-only. Every grant from a grant source (§11.4): idempotent per
@@ -454,6 +477,13 @@ public class DefaultSchema extends SchemaImpl {
     }
 
     @Override
+    public final List<Sequence<?>> getSequences() {
+        return Arrays.asList(
+            Sequences.EVENT_POSITION_SEQ
+        );
+    }
+
+    @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             AccountChange.ACCOUNT_CHANGE,
@@ -477,7 +507,10 @@ public class DefaultSchema extends SchemaImpl {
             CurrencyLot.CURRENCY_LOT,
             CurrencyScopeEnd.CURRENCY_SCOPE_END,
             Debt.DEBT,
+            Event.EVENT,
+            EventSink.EVENT_SINK,
             GrantLine.GRANT_LINE,
+            GrantProposal.GRANT_PROPOSAL,
             GrantRecord.GRANT_RECORD,
             GrantSource.GRANT_SOURCE,
             GrantSourceChange.GRANT_SOURCE_CHANGE,

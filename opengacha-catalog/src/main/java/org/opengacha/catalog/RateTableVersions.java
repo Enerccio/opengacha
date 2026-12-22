@@ -56,16 +56,18 @@ public final class RateTableVersions {
         row.setApprovedBy(approver.id());
         row.setApprovedAt(Db.now(clock));
         row.store();
+        Db.changed(dsl, clock, "rate_table", ref, row.getState(), approver);
     }
 
     /** Sends an approved version back to draft. */
-    public void reject(DSLContext dsl, VersionRef ref) {
+    public void reject(DSLContext dsl, VersionRef ref, Actor actor) {
         RateTableVersionRecord row = row(dsl, ref);
         requireState(row, VersionState.APPROVED, "rejected");
         row.setState(VersionState.DRAFT.name());
         row.setApprovedBy(null);
         row.setApprovedAt(null);
         row.store();
+        Db.changed(dsl, clock, "rate_table", ref, row.getState(), actor);
     }
 
     /**
@@ -104,6 +106,7 @@ public final class RateTableVersions {
         row.setPityDiff(previous == null ? null : text(diff));
         row.setConfirmation(confirmation == null || confirmation.isBlank() ? null : confirmation.strip());
         row.store();
+        Db.changed(dsl, clock, "rate_table", ref, row.getState(), publisher);
         return diff;
     }
 

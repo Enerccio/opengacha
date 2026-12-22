@@ -189,7 +189,7 @@ public class GrantRecord extends TableImpl<GrantRecordRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.GRANT_RECORD_DAILY_IDX);
+        return Arrays.asList(Indexes.GRANT_RECORD_ACTOR_IDX, Indexes.GRANT_RECORD_DAILY_IDX);
     }
 
     @Override

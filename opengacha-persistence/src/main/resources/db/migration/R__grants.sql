@@ -79,6 +79,13 @@ begin
     execute format('grant select, insert, update on refund_incident to %I', app_role);
     execute format('grant select, insert, update on refund_event to %I', app_role);
 
+    execute format('grant select, insert, update on event_sink to %I', app_role);
+    execute format('grant select, insert, update on grant_proposal to %I', app_role);
+
+    -- delivered events can be deleted; a trigger keeps audit events
+    execute format('grant select, insert, update, delete on event to %I', app_role);
+    execute format('grant usage on sequence event_position_seq to %I', app_role);
+
     -- drafts can be deleted; triggers refuse everything else
     execute format('grant select, insert, update, delete on rate_table_version to %I', app_role);
     execute format('grant select, insert, update, delete on banner_overlay to %I', app_role);

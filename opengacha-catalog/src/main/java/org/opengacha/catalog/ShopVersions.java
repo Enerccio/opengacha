@@ -42,16 +42,18 @@ public final class ShopVersions {
         row.setApprovedBy(approver.id());
         row.setApprovedAt(Db.now(clock));
         row.store();
+        Db.changed(dsl, clock, "shop", ref, row.getState(), approver);
     }
 
     /** Sends an approved version back to draft. */
-    public void reject(DSLContext dsl, VersionRef ref) {
+    public void reject(DSLContext dsl, VersionRef ref, Actor actor) {
         ShopVersionRecord row = row(dsl, ref);
         requireState(row, VersionState.APPROVED, "rejected");
         row.setState(VersionState.DRAFT.name());
         row.setApprovedBy(null);
         row.setApprovedAt(null);
         row.store();
+        Db.changed(dsl, clock, "shop", ref, row.getState(), actor);
     }
 
     /** Publishes an approved version, freezing it; it must be newer than the one in force. */
@@ -69,6 +71,7 @@ public final class ShopVersions {
         row.setPublishedBy(publisher.id());
         row.setPublishedAt(Db.now(clock));
         row.store();
+        Db.changed(dsl, clock, "shop", ref, row.getState(), publisher);
     }
 
     /** Any version, published or not, verified against its content hash. */

@@ -123,3 +123,18 @@ logging:
 #         counts: [chargeback, refund]
 #         action: flag
 #       during-debt: flag
+#   events:                      # what happened, for the outside (see opengacha-audit)
+#     interval: 5s               # how often this server delivers; 0 to not do it here
+#     retention: 30d
+#     log: false
+#     webhooks:
+#       analytics: { url: "https://analytics.example.com/opengacha", secret: "${OPENGACHA_ANALYTICS_SECRET}" }
+#   admin:                       # the admin API; nobody can use it until there are users (see opengacha-admin)
+#     users:
+#       alice: { token-sha256: [<sha-256 of the token>], roles: [ADMIN] }   # VIEWER | SUPPORT | CATALOG | ADMIN
+#     limits:
+#       support: { premium: 1000 }
+#   monitoring:                  # 0 switches a check off on this server
+#     interval: 1m
+#     rate-interval: 10m
+#     reconciliation-interval: 1d

@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
+import org.opengacha.audit.Events;
 import org.opengacha.common.error.DomainError;
 import org.opengacha.common.error.DomainException;
 import org.opengacha.common.id.Actor;
@@ -98,15 +99,17 @@ public final class Banners {
         row.setApprovedBy(approver.id());
         row.setApprovedAt(Db.now(clock));
         row.store();
+        Db.changed(dsl, clock, "banner", id, row.getState(), approver);
     }
 
-    public void reject(DSLContext dsl, BannerId id) {
+    public void reject(DSLContext dsl, BannerId id, Actor actor) {
         BannerRecord row = banner(dsl, id);
         requireState(row, VersionState.APPROVED, "rejected");
         row.setState(VersionState.DRAFT.name());
         row.setApprovedBy(null);
         row.setApprovedAt(null);
         row.store();
+        Db.changed(dsl, clock, "banner", id, row.getState(), actor);
     }
 
     /**
@@ -123,6 +126,7 @@ public final class Banners {
         row.setPublishedBy(publisher.id());
         row.setPublishedAt(now);
         row.store();
+        Db.changed(dsl, clock, "banner", id, row.getState(), publisher);
         Set<Tag> tags = tags(dsl, row);
         // the disclosure depends on the banner and the rate table version, not the region: build it once per version
         Map<VersionRef, Disclosure> disclosures = new HashMap<>();
@@ -255,8 +259,11 @@ public final class Banners {
                         diff.unfavourable().stream().map(PityChange::toString).toList());
             }
         }
-        return insertBinding(dsl, id, tags(dsl, banner), region, table, Db.at(effectiveFrom), why,
+        long bindingId = insertBinding(dsl, id, tags(dsl, banner), region, table, Db.at(effectiveFrom), why,
                 requestedBy.id(), approvedBy.id(), diff, confirmation, new HashMap<>());
+        Events.of(clock, "banner_rates_bound").audit(requestedBy).region(region).ref(id).with("binding_id", bindingId).with("rate_table", table)
+                .with("effective_from", effectiveFrom).with("approved_by", approvedBy).with("reason", why).record(dsl);
+        return bindingId;
     }
 
     /** The banner as region {@code region} sees it at {@code at}; empty if not published there, or no rates yet. */
@@ -458,6 +465,7 @@ public final class Banners {
                 .set(BANNER_REGION_CHANGE.CHANGED_BY, actor.id())
                 .set(BANNER_REGION_CHANGE.CHANGED_AT, Db.now(clock))
                 .execute();
+        Events.of(clock, "banner_region_changed").audit(actor).region(region).ref(id).with("change", change).with("reason", reason).record(dsl);
     }
 
     private static Set<Tag> tags(DSLContext dsl, BannerRecord banner) {
